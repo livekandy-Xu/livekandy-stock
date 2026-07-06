@@ -234,8 +234,17 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .sg-narrative { margin-top:8px; padding:8px 10px; background:#fbfaff; border-left:3px solid #8e44ad; border-radius:4px; font-size:13px; color:#333; }
 .sg-narr-label { font-weight:700; color:#8e44ad; margin-right:6px; }
 .sg-pending { color:#999; font-style:italic; }
+.sg-gen { color:#8e44ad; font-style:italic; }
+.sg-gen::after { content:''; display:inline-block; width:9px; height:9px; margin-left:6px; border:2px solid #d6b3e8; border-top-color:#8e44ad; border-radius:50%; animation:sg-spin .7s linear infinite; vertical-align:middle; }
+@keyframes sg-spin { to { transform:rotate(360deg); } }
+.sg-llm { color:#2d2d3a; line-height:1.6; }
+.sg-extra { margin-top:12px; padding:12px 14px; background:#fffdf8; border:1px solid #f0e2c8; border-radius:10px; }
+.sg-extra-title { font-size:12px; font-weight:700; color:#b8860b; margin-bottom:6px; letter-spacing:.5px; }
+.sg-mirror { font-size:13px; color:#444; line-height:1.7; }
+.sg-mirror b { color:#b8860b; }
+.sg-quote { margin-top:10px; font-size:13px; color:#555; font-style:italic; line-height:1.6; border-left:3px solid #d4b106; padding-left:10px; }
+.sg-quote-author { display:block; margin-top:4px; font-size:12px; color:#999; font-style:normal; }
 .sg-note { margin-top:6px; font-size:12px; color:#999; }
-.sg-quote { margin-top:6px; font-size:13px; color:#555; font-style:italic; }
 .sg-overall { display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:10px; margin-top:12px; font-weight:600; border:1px solid #e8e8ec; }
 .sg-overall-label { font-size:12px; opacity:.75; }
 .sg-overall-val { font-size:18px; }
@@ -1816,186 +1825,6 @@ function isParadigmIndustry(s) {
   return { boost: 0, horizon: 10, label: '成熟行业（稳定现金流）' };
 }
 
-// 击球区判断：价格落入击球区=便宜，贴近内在价值=合理，高于=偏贵
-function masterVerdict(price, iv, buyZone) {
-  if (iv <= 0) return { text: 'N/A', cls: 'judge-invalid' };
-  if (buyZone > 0 && price <= buyZone) return { text: '击球区', cls: 'judge-negative' };
-  if (price <= iv * 1.03) return { text: '合理', cls: 'judge-close' };
-  return { text: '偏贵', cls: 'judge-positive' };
-}
-
-function calcMasterIntrinsicValues(s) {
-  const eps = s.eps_ttm || 0;
-  const price = s.current_price || 0;
-  const cur = s.currency || '¥';
-  const q = getBusinessQuality(s);
-  const g = q.g;
-  const valG = Math.max(-5, Math.min(g, 6)); // 估值用"可持续增长"：封顶6%，避免永续折现率附近数值爆炸
-  const results = [];
-
-  // 1) 巴菲特：所有者收益永续 + 安全边际 + 反向DCF
-  const ownerEarnings = eps * (1 - q.capex);
-  const bR = 10, bTG = 2.0;
-  const bG = Math.max(-10, Math.min(g * 0.8, 6)); // 永续增长封顶6%，避免折现率附近数值爆炸
-  const buffettIV = ownerEarnings * (1 + bG/100) / ((bR - bG)/100);
-  const buffettMOS = 0.5 - q.qualityPct/100 * 0.3; // 质量越高，要求安全边际越低(0.2~0.5)
-  const buffettBuy = buffettIV * (1 - buffettMOS);
-  const impliedG = reverseDCF(price, ownerEarnings, bR, bTG, 10);
-  results.push({
-    master: '巴菲特', icon: '🛡️',
-    lens: '经济护城河 · 所有者收益 · 安全边际',
-    iv: buffettIV, buyZone: buffettBuy, mos: buffettMOS,
-    verdict: masterVerdict(price, buffettIV, buffettBuy),
-    extra: '反向DCF隐含增长 ' + (impliedG != null ? impliedG.toFixed(1) + '%' : '—') + '（实际≈' + g.toFixed(1) + '%）',
-    reasoning: '扣' + (q.capex*100).toFixed(0) + '%资本支出后所有者收益' + cur + ownerEarnings.toFixed(2) + '，10%折现永续内在价值' + cur + (buffettIV > 0 ? buffettIV.toFixed(2) : 'N/A(增长过快)') + '。要求' + (buffettMOS*100).toFixed(0) + '%安全边际，击球区≤' + cur + buffettBuy.toFixed(2) + '。护城河与能力圈是前提，价格须显著低于内在价值才出手。'
-  });
-
-  // 2) 芒格：质量溢价 + 坐等投资 + 逆向思考
-  const mR = Math.max(7, 10 - q.qualityPct/100 * 3); // 优质企业折现率更低
-  const mungerIV = dcfIV(eps, valG, mR, 2.5, 10);
-  const mungerBuy = mungerIV * 0.85;
-  let mungerRisk = [];
-  if (q.roe < 15) mungerRisk.push('ROE<15% 护城河不足');
-  if (q.netMargin < 15) mungerRisk.push('净利率偏低');
-  if (g < 5) mungerRisk.push('增长乏力');
-  if (q.paidYears < 3) mungerRisk.push('分红记录短');
-  results.push({
-    master: '芒格', icon: '🔭',
-    lens: '质量复利 · 坐等投资 · 逆向思考',
-    iv: mungerIV, buyZone: mungerBuy, mos: 0.15,
-    verdict: masterVerdict(price, mungerIV, mungerBuy),
-    extra: mungerRisk.length ? ('逆向风险：' + mungerRisk.join('；')) : '逆向检验通过：未现明显失败路径',
-    reasoning: '为优质企业支付合理溢价，折现率按质量降至' + mR.toFixed(1) + '%。DCF内在价值' + cur + (mungerIV > 0 ? mungerIV.toFixed(2) : 'N/A') + '。伟大生意可于≤' + cur + mungerBuy.toFixed(2) + '从容买入、然后坐等。芒格最关心：我最可能在哪里犯错？'
-  });
-
-  // 3) 段永平：对的生意 · 对的人 · 对的价格（三要素）
-  const duanG = Math.min(g, 15); // 合理PE对增长封顶，避免极端
-  const fairPE = Math.max(12, duanG) * (0.8 + q.qualityPct/200);
-  const duanIV = eps * fairPE;
-  const duanMOS = 0.3 - q.qualityPct/100 * 0.15;
-  const duanBuy = duanIV * (1 - duanMOS);
-  const priceScore = s.pe_ttm > 0 ? Math.round(Math.min(100, Math.max(0, fairPE / s.pe_ttm * 100))) : 0;
-  results.push({
-    master: '段永平', icon: '🎯',
-    lens: '对的生意 · 对的人 · 对的价格',
-    iv: duanIV, buyZone: duanBuy, mos: duanMOS,
-    verdict: masterVerdict(price, duanIV, duanBuy),
-    extra: '生意分' + q.qualityPct + ' · 价格分' + priceScore + '（PE' + s.pe_ttm.toFixed(1) + '/合理' + fairPE.toFixed(1) + '）',
-    reasoning: '合理PE=' + fairPE.toFixed(1) + '倍（增长' + duanG.toFixed(1) + '%×质量' + q.qualityPct + '分）。内在价值' + cur + duanIV.toFixed(2) + '，好生意好价格击球区≤' + cur + duanBuy.toFixed(2) + '。买股票就是买公司，若股市关闭5年也敢拿。'
-  });
-
-  // 4) 李录：文明演进 + 20年视角 + 技术×价值
-  const para = isParadigmIndustry(s);
-  const lR = 9.5;
-  const liLuTG = Math.min(2.0 + para.boost, lR - 0.5); // 永续增长须 < 折现率
-  const liLuIV = dcfIV(eps, valG, lR, liLuTG, para.horizon);
-  const liLuBuy = liLuIV * 0.8;
-  results.push({
-    master: '李录', icon: '🌅',
-    lens: '文明演进 · 20年视角 · 技术×价值',
-    iv: liLuIV, buyZone: liLuBuy, mos: 0.20,
-    verdict: masterVerdict(price, liLuIV, liLuBuy),
-    extra: para.label + ' · 永续g=' + (2.0 + para.boost).toFixed(1) + '% · 视野' + para.horizon + '年',
-    reasoning: '按"' + para.label + '"给长期DCF：折现' + lR + '%，永续增长' + (2.0 + para.boost).toFixed(1) + '%，视野' + para.horizon + '年。内在价值' + cur + (liLuIV > 0 ? liLuIV.toFixed(2) : 'N/A') + '，20年击球区≤' + cur + liLuBuy.toFixed(2) + '。站在20年后回看，这是"标准石油"还是"昙花一现"？'
-  });
-
-  // 共识：取四位内在价值中位数 + 击球区中位数
-  const validIVs = results.filter(r => r.iv > 0).map(r => r.iv);
-  let consensus = 0, consensusBuy = 0;
-  if (validIVs.length) {
-    const sorted = [...validIVs].sort((a, b) => a - b);
-    consensus = sorted.length % 2 ? sorted[(sorted.length - 1) / 2]
-                                  : (sorted[sorted.length/2 - 1] + sorted[sorted.length/2]) / 2;
-    const buys = results.filter(r => r.buyZone > 0).map(r => r.buyZone);
-    const sb = [...buys].sort((a, b) => a - b);
-    consensusBuy = sb.length % 2 ? sb[(sb.length - 1) / 2]
-                                : (sb[sb.length/2 - 1] + sb[sb.length/2]) / 2;
-  }
-  const lowCount = results.filter(r => r.verdict.cls === 'judge-negative').length;
-  const highCount = results.filter(r => r.verdict.cls === 'judge-positive').length;
-  let consensusVerdict;
-  if (validIVs.length && price <= consensus * 0.85) consensusVerdict = { text: '四位一致低估', cls: 'judge-negative' };
-  else if (lowCount >= 3) consensusVerdict = { text: '多数认为低估', cls: 'judge-negative' };
-  else if (highCount >= 3) consensusVerdict = { text: '多数认为高估', cls: 'judge-positive' };
-  else if (validIVs.length && price <= consensus * 1.1) consensusVerdict = { text: '合理偏谨慎', cls: 'judge-close' };
-  else consensusVerdict = { text: '多数认为偏贵', cls: 'judge-positive' };
-
-  return { q, results, consensus, consensusBuy, consensusVerdict, lowCount, highCount };
-}
-
-function updateMasterView(s) {
-  const el = document.getElementById('masterValueBox');
-  if (!el) return;
-  const m = calcMasterIntrinsicValues(s);
-  const cur = s.currency || '¥';
-  const price = s.current_price || 0;
-
-  const rows = m.results.map((r, i) => {
-    const devPct = r.iv > 0 && price > 0 ? (r.iv - price) / price * 100 : 0;
-    const devSign = devPct >= 0 ? '+' : '';
-    const devCls = devPct > 0 ? 'up' : devPct < 0 ? 'down' : 'flat';
-    return `
-      <tr>
-        <td style="font-weight:600;white-space:nowrap">${r.icon} ${r.master}</td>
-        <td class="lens-cell">${r.lens}</td>
-        <td class="num">${cur}${r.iv > 0 ? r.iv.toFixed(2) : 'N/A'}</td>
-        <td class="num ${devCls}">${r.iv > 0 ? devSign + devPct.toFixed(1) + '%' : '—'}</td>
-        <td class="num" style="color:#27ae60;font-weight:600">${r.buyZone > 0 ? cur + r.buyZone.toFixed(2) : '—'}</td>
-        <td><span class="iv-verdict ${r.verdict.cls}">${r.verdict.text}</span></td>
-        <td class="extra-cell">${r.extra}</td>
-        <td><button class="iv-expand-btn" onclick="toggleMasterReasoning(${i})">▶理由</button></td>
-      </tr>
-      <tr class="master-reasoning-row" id="masterReasoning${i}">
-        <td colspan="8"><div class="iv-reasoning">${r.reasoning}</div></td>
-      </tr>`;
-  }).join('');
-
-  const consDev = m.consensus > 0 && price > 0 ? (m.consensus - price) / price * 100 : 0;
-  const consSign = consDev >= 0 ? '+' : '';
-  const consCls = consDev >= 0 ? 'up' : 'down';
-
-  el.innerHTML = `
-    <div class="section-title">四位大师推荐内在价值 <span style="font-size:12px;font-weight:400;color:#999">· AI伯克希尔框架（巴菲特 / 芒格 / 段永平 / 李录）</span></div>
-    <table class="iv-table master-table">
-      <thead><tr>
-        <th>大师</th><th>核心理念</th><th class="num">推荐内在价值</th>
-        <th class="num">偏离现价</th><th class="num">击球区(买价)</th><th>判断</th><th>备注</th><th></th>
-      </tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
-    <div class="master-consensus">
-      <div class="mc-item">
-        <span class="mc-label">大师共识内在价值（中位数）</span>
-        <span class="mc-val">${cur}${m.consensus > 0 ? m.consensus.toFixed(2) : 'N/A'}</span>
-        <span class="mc-dev ${consCls}">${m.consensus > 0 ? consSign + consDev.toFixed(1) + '%' : ''}</span>
-      </div>
-      <div class="mc-item">
-        <span class="mc-label">共识击球区（买价）</span>
-        <span class="mc-val" style="color:#27ae60">${m.consensusBuy > 0 ? cur + m.consensusBuy.toFixed(2) : 'N/A'}</span>
-      </div>
-      <div class="mc-item">
-        <span class="mc-label">综合判断</span>
-        <span class="iv-verdict ${m.consensusVerdict.cls}">${m.consensusVerdict.text}</span>
-      </div>
-      <div class="mc-item mc-vote">${m.lowCount}位低估 · ${m.highCount}位高估 · 生意质量分 ${m.q.qualityPct}/100</div>
-    </div>
-    <div class="note">四位大师镜头不同：巴菲特重安全边际与反向DCF、芒格重质量复利与逆向、段永平重"生意/人/价格"三要素、李录重文明演进与长期范式。推荐内在价值由各自主流模型测算，击球区 = 内在价值 × (1 − 要求安全边际)。本模块为基于可得财务数据的程序化启发式，非个性化研究，请结合一手财报与能力圈判断。</div>
-  `;
-}
-
-function toggleMasterReasoning(i) {
-  const row = document.getElementById('masterReasoning' + i);
-  if (!row) return;
-  const btn = row.previousElementSibling.querySelector('.iv-expand-btn');
-  if (row.classList.contains('show')) {
-    row.classList.remove('show');
-    btn.textContent = '▶理由';
-  } else {
-    row.classList.add('show');
-    btn.textContent = '▼理由';
-  }
-}
-
 // ============= SIX-GATE CHECKLIST (AI伯克希尔 巴菲特六关) =============
 function stars(n) { n = Math.max(1, Math.min(5, Math.round(n))); return '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n); }
 function sgOverall(pass, fail) {
@@ -2140,7 +1969,7 @@ function updateSixGateView(s) {
         <span class="sg-verdict ${g.verdict.cls}">${g.verdict.text}</span>
       </div>
       <div class="sg-gate-body">${mh}${sh}
-        <div class="sg-narrative"><span class="sg-narr-label">定性</span> <span class="sg-pending">${g.narrative.text}</span></div>
+        <div class="sg-narrative"><span class="sg-narr-label">定性</span> <span id="sg-narr-${g.no}" class="sg-pending">${g.narrative.text}</span></div>
         ${g.note ? `<div class="sg-note">${g.note}</div>` : ''}
       </div></div>`;
   }).join('');
@@ -2148,8 +1977,109 @@ function updateSixGateView(s) {
   el.innerHTML = `<div class="section-title">巴菲特六关 Checklist <span style="font-size:12px;font-weight:400;color:#999">· AI伯克希尔框架（六关为骨架，标注四位大师视角）</span></div>
     ${info}
     <div class="sg-gates">${gatesHtml}</div>
+    <div id="sg-extra"></div>
     <div class="sg-overall ${oc}"><span class="sg-overall-label">综合判断</span><span class="sg-overall-val">${d.overall.text}</span><span class="sg-overall-sub">好生意${d.g2fail ? '有短板' : '达标'} · 护城河${d.gates[2].verdict.text} · 安全边际${d.gates[4].verdict.text} · 纪律${d.g6fail ? '有否决' : '过关'}</span></div>
-    <div class="note">六关打分由 real_data.js 年报财务字段程序化计算（ROE/毛利率/负债率/现金流等），星标=达标项数量。能力圈/管理层/护城河定性、镜子测试、大师金句为定性内容，将运行时由 LLM 生成（待接入）。本模块为结构化启发式，非个性化研究，请结合一手财报与能力圈独立判断。</div>`;
+    <div class="note">六关打分由 real_data.js 年报财务字段程序化计算（ROE/毛利率/负债率/现金流等），星标=达标项数量。能力圈/管理层/护城河定性、镜子测试、大师金句为定性内容，运行时由 LLM 生成（需配置后端 LLM_API_KEY）。本模块为结构化启发式，非个性化研究，请结合一手财报与能力圈独立判断。</div>`;
+  generateSixGateNarratives(s);
+}
+
+// ============= SIX-GATE LLM NARRATIVES =============
+let sgNarrToken = 0;
+
+function buildNarrContext(s, d) {
+  const sg = s.sixgate;
+  const lines = [];
+  lines.push(`名称：${s.name}（${s.symbol}）`);
+  lines.push(`现价：${d.cur}${d.price}  市值：${d.mcap ? d.mcap + '亿' : '—'}  PE：${d.pe || '—'}  PB：${d.pb || '—'}  股息率：${d.dy ? d.dy + '%' : '—'}`);
+  if (sg) {
+    lines.push(`六关财务（年报期 ${sg.fetched_period || '—'}）：ROE=${sg.roe != null ? sg.roe + '%' : '—'}  毛利率=${sg.gross_margin != null ? sg.gross_margin + '%' : '—'}  净利率=${sg.net_margin != null ? sg.net_margin + '%' : '—'}  资产负债率=${sg.debt_ratio != null ? sg.debt_ratio + '%' : '—'}  经营现金流/净利润=${sg.ocf_to_profit != null ? sg.ocf_to_profit + 'x' : '—'}  资本开支/营收=${sg.capex_to_revenue != null ? sg.capex_to_revenue + '%' : '—'}  净利增速=${sg.profit_growth != null ? sg.profit_growth + '%' : '—'}`);
+    lines.push(`程序化判定：第二关=${d.gates[1].verdict.text}  第三关=${d.gates[2].verdict.text}  第五关=${d.gates[4].verdict.text}  第六关=${d.gates[5].verdict.text}`);
+  } else {
+    lines.push(`六关财务数据缺失（港股或未拉取），请基于公开行业认知与价格指标做定性判断，并提示数据局限。`);
+  }
+  return lines.join('\n');
+}
+
+function parseLLMJson(text) {
+  if (!text) return null;
+  let t = text.trim();
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) t = fence[1].trim();
+  const start = t.indexOf('{'), end = t.lastIndexOf('}');
+  if (start >= 0 && end > start) t = t.slice(start, end + 1);
+  try { return JSON.parse(t); } catch (e) { return null; }
+}
+
+function generateSixGateNarratives(s) {
+  const box = document.getElementById('masterValueBox');
+  if (!box) return;
+  const token = ++sgNarrToken;
+
+  for (let i = 1; i <= 6; i++) {
+    const el = document.getElementById('sg-narr-' + i);
+    if (el) { el.className = 'sg-gen'; el.textContent = '生成中…'; }
+  }
+  const extra = document.getElementById('sg-extra');
+  if (extra) extra.innerHTML = '';
+
+  const d = calcSixGate(s);
+  const ctx = buildNarrContext(s, d);
+  const system = '你是遵循巴菲特/芒格/段永平/李录方法论的价值投资研究助手。语言简洁、有洞察、拒绝空话套话；不编造数据；引用大师原话须真实可信。';
+  const prompt = `下面是${s.name}（${s.symbol}）的六关 Checklist 数据与程序化判定。请生成每关的定性叙述，语言精炼（每关1-3句），并给出镜子测试与一句大师金句。\n\n${ctx}\n\n请返回如下 JSON（字段均为字符串）：\n{\n  "g1": "能力圈/生意本质一句话（段永平视角：这门生意我是否真的懂）",\n  "g2": "好生意定性（芒格/巴菲特视角，结合 ROE 与毛利率说明赚钱是否轻松、是否持续）",\n  "g3": "护城河类型与趋势（巴菲特视角：品牌/网络/转换成本/规模等，宽窄与变化方向）",\n  "g4": "管理层评价（段永平/巴菲特视角，结合分红/回购判断是否为股东着想）",\n  "g5": "三情景文字（悲观/中性/乐观下的核心假设与驱动逻辑，1-2句）",\n  "g6": "镜子测试（第一人称，约60-90字：如果这是我家唯一一笔投资，我能否夜安枕持有，为什么）",\n  "master_quote": "一句贴切真实的大师金句",\n  "quote_author": "金句作者（巴菲特/芒格/段永平/李录）"\n}`;
+
+  fetch('/api/llm', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ system, prompt, json: true, temperature: 0.6, max_tokens: 1400 })
+  })
+    .then(r => r.json())
+    .then(res => {
+      if (token !== sgNarrToken) return;
+      if (!res.ok) {
+        const msg = res.notConfigured ? '待补充（LLM 未配置）' : '待补充（生成失败）';
+        for (let i = 1; i <= 6; i++) {
+          const el = document.getElementById('sg-narr-' + i);
+          if (el) { el.className = 'sg-pending'; el.textContent = msg; }
+        }
+        if (extra) {
+          if (res.notConfigured) {
+            extra.innerHTML = `<div class="sg-note">💡 定性叙述（能力圈/护城河/镜子测试/大师金句）需后端配置 LLM_API_KEY 后由 LLM 运行时生成；当前仅展示数据驱动的六关打分。</div>`;
+          } else {
+            extra.innerHTML = `<div class="sg-note">定性叙述生成失败：${(res.error || '未知错误')}</div>`;
+          }
+        }
+        return;
+      }
+      applyNarratives(parseLLMJson(res.text), token);
+    })
+    .catch(err => {
+      if (token !== sgNarrToken) return;
+      for (let i = 1; i <= 6; i++) {
+        const el = document.getElementById('sg-narr-' + i);
+        if (el) { el.className = 'sg-pending'; el.textContent = '待补充（网络错误）'; }
+      }
+    });
+}
+
+function applyNarratives(obj, token) {
+  if (token !== sgNarrToken) return;
+  const map = { 1: 'g1', 2: 'g2', 3: 'g3', 4: 'g4', 5: 'g5', 6: 'g6' };
+  for (let i = 1; i <= 6; i++) {
+    const el = document.getElementById('sg-narr-' + i);
+    const txt = obj ? obj[map[i]] : null;
+    if (el) {
+      if (txt) { el.className = 'sg-llm'; el.textContent = txt; }
+      else { el.className = 'sg-pending'; el.textContent = '待补充'; }
+    }
+  }
+  const extra = document.getElementById('sg-extra');
+  if (!extra) return;
+  let html = '';
+  if (obj && obj.master_quote) {
+    const author = obj.quote_author || '';
+    html += `<div class="sg-quote">“${obj.master_quote}”<span class="sg-quote-author">— ${author}</span></div>`;
+  }
+  extra.innerHTML = html;
 }
 
 // ============= DATA STATUS DISPLAY =============

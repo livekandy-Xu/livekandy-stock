@@ -277,15 +277,57 @@ def fetch_dividends_hk(code):
         return []
 
 
+# ============== LLM Proxy ==============
+
+def call_llm(messages, temperature=0.6, max_tokens=1200, timeout=60):
+    """Call an OpenAI-compatible /chat/completions endpoint.
+
+    Reads configuration from environment variables:
+      LLM_API_KEY  (required) - API key, never exposed to the frontend
+      LLM_BASE_URL (optional) - default https://api.openai.com/v1
+      LLM_MODEL    (optional) - default gpt-4o-mini
+    Returns the assistant message content (str) on success, raises on failure.
+    """
+    api_key = os.environ.get("LLM_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("LLM_API_KEY not configured")
+
+    base_url = os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    model = os.environ.get("LLM_MODEL", "gpt-4o-mini").strip()
+    url = f"{base_url}/chat/completions"
+
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+        method="POST",
+    )
+    resp = urllib.request.urlopen(req, timeout=timeout)
+    raw = resp.read().decode("utf-8", errors="replace")
+    data = json.loads(raw)
+    return data["choices"][0]["message"]["content"]
+
+
 # ============== HTTP Server ==============
 
 class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
-    """Handles static files + /api/fetch endpoint."""
+    """Handles static files + /api/fetch + /api/llm endpoints."""
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/fetch":
             self._handle_fetch()
+        elif parsed.path == "/api/llm":
+            self._handle_llm()
         else:
             self.send_error(404, "Not Found")
 
@@ -331,6 +373,48 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
             import traceback
             traceback.print_exc()
             self._send_json(500, {"error": str(e)})
+
+    def _handle_llm(self):
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(content_length)
+            params = json.loads(body.decode("utf-8", errors="replace"))
+
+            system = params.get("system", "").strip()
+            prompt = params.get("prompt", "").strip()
+            want_json = bool(params.get("json", False))
+            temperature = float(params.get("temperature", 0.6))
+            max_tokens = int(params.get("max_tokens", 1200))
+
+            if not prompt:
+                self._send_json(400, {"ok": False, "error": "Missing prompt parameter"})
+                return
+
+            # Detect configuration first so we can return a clean, non-500 signal
+            if not os.environ.get("LLM_API_KEY", "").strip():
+                self._send_json(200, {
+                    "ok": False,
+                    "notConfigured": True,
+                    "error": "LLM_API_KEY 未配置，无法生成定性叙述。请在环境变量中设置 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL。",
+                })
+                return
+
+            messages = []
+            if system:
+                messages.append({"role": "system", "content": system})
+            user_content = prompt
+            if want_json:
+                user_content += "\n\n请仅返回一个合法的 JSON 对象（不要使用 markdown 代码块，不要额外解释）。"
+            messages.append({"role": "user", "content": user_content})
+
+            print(f"[LLM] Request received (json={want_json}, model={os.environ.get('LLM_MODEL', 'gpt-4o-mini')})")
+            text = call_llm(messages, temperature=temperature, max_tokens=max_tokens)
+            self._send_json(200, {"ok": True, "text": text})
+
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self._send_json(200, {"ok": False, "error": str(e)})
 
     def _send_json(self, status, data):
         self.send_response(status)
