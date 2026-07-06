@@ -1,0 +1,17 @@
+node_modules/
+data/
+dist/
+.venv/
+*.pyc
+__pycache__/
+*.b64
+*.bak
+.env
+
+# React/Vite scaffold (not the prototype tool)
+src/
+server/
+py-backend/
+*.map
+package-lock.json
+real_stock_data.json

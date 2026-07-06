@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""StockInsight Data Server - serves static files + data fetch API.
+Usage: python data_server.py [port]
+Default port: 8090
+"""
+import sys
+import os
+# Force UTF-8 encoding on Windows
+if sys.platform == 'win32':
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
+import http.server
+import json
+import re
+import threading
+import urllib.parse
+import urllib.request
+import time
+from datetime import datetime, timedelta
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8090
+ROOT = os.path.dirname(os.path.abspath(__file__))
+
+
+# ============== Data Fetch Functions ==============
+
+def fetch_quote(market, code):
+    """Fetch real-time quote from Tencent Finance"""
+    url = f"https://qt.gtimg.cn/q={market}{code}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    resp = urllib.request.urlopen(req, timeout=15)
+    raw = resp.read().decode("gbk", errors="replace")
+    values = raw.strip().split('="')[1].strip('";').split("~")
+
+    price = float(values[3]) if values[3] else 0
+    prev_close = float(values[4]) if values[4] else 0
+
+    if market != "hk":
+        pe_ttm = float(values[39]) if len(values) > 39 and values[39] else 0
+        total_mc = float(values[45]) if len(values) > 45 and values[45] else 0
+        pb = float(values[46]) if len(values) > 46 and values[46] else 0
+    else:
+        pe_ttm = float(values[39]) if len(values) > 39 and values[39] else 0
+        total_mc = float(values[44]) if len(values) > 44 and values[44] else 0
+        pb = 0
+
+    total_shares = round(total_mc / price, 4) if price > 0 else 0
+    eps_ttm = round(price / pe_ttm, 4) if pe_ttm > 0 else 0
+
+    return {
+        "current_price": price,
+        "prev_close": prev_close,
+        "pe_ttm": pe_ttm,
+        "pb": pb,
+        "total_market_cap_yi": total_mc,
+        "total_shares_yi": total_shares,
+        "eps_ttm": eps_ttm,
+    }
+
+
+def fetch_dividends_sina(code):
+    """Fetch A-share dividends from Sina Finance"""
+    url = f"https://vip.stock.finance.sina.com.cn/corp/go.php/vISSUE_ShareBonus/stockid/{code}/type/0.phtml"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        resp = urllib.request.urlopen(req, timeout=20)
+        text = resp.read().decode("gbk", errors="replace")
+
+        dividends = []
+        all_rows = re.findall(r'<tr[^>]*>(.*?)</tr>', text, re.DOTALL)
+        for row_html in all_rows:
+            cells = re.findall(r'<td[^>]*>(.*?)</td>', row_html, re.DOTALL)
+            if len(cells) >= 4:
+                date_match = re.search(r'(\d{4}-\d{2}-\d{2})', cells[0])
+                if date_match:
+                    date_str = date_match.group(1)
+                    year = int(date_str[:4])
+                    for cell in cells[1:]:
+                        clean = re.sub(r'<[^>]+>', '', cell).strip()
+                        amounts = re.findall(r'^([\d.]+)$', clean)
+                        if amounts:
+                            val = float(amounts[0])
+                            if 0 < val < 100:
+                                dividends.append({
+                                    "date": date_str,
+                                    "dps": round(val / 10, 4),
+                                    "year": year,
+                                })
+                                break
+
+        dividends.sort(key=lambda x: x["date"], reverse=True)
+        return dividends
+    except Exception as e:
+        print(f"  Sina dividend error: {e}")
+        return []
+
+
+def fetch_prices_chunked(market, code):
+    """Fetch 5+ years of daily K-line data in chunks"""
+    chunks = [
+        ("2019-01-01", "2021-06-30"),
+        ("2021-07-01", "2023-12-31"),
+        ("2024-01-01", "2026-12-31"),
+    ]
+
+    all_prices = []
+    prefix = market if market != "hk" else "hk"
+
+    for start, end in chunks:
+        url = f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={prefix}{code},day,{start},{end},640,qfq"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            resp = urllib.request.urlopen(req, timeout=20)
+            raw_bytes = resp.read()
+            try:
+                data = json.loads(raw_bytes.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                data = json.loads(raw_bytes.decode("gbk", errors="replace"))
+            key = f"{prefix}{code}"
+            if key in data.get("data", {}):
+                kline = data["data"][key].get("qfqday") or data["data"][key].get("day") or []
+                for row in kline:
+                    all_prices.append({
+                        "date": row[0],
+                        "open": round(float(row[1]), 2),
+                        "close": round(float(row[2]), 2),
+                        "high": round(float(row[3]), 2),
+                        "low": round(float(row[4]), 2),
+                    })
+            time.sleep(0.3)
+        except Exception as e:
+            print(f"  K-line chunk error {start}-{end}: {e}")
+
+    # Remove duplicates, sort
+    seen = set()
+    unique = []
+    for p in all_prices:
+        if p["date"] not in seen:
+            seen.add(p["date"])
+            unique.append(p)
+    unique.sort(key=lambda x: x["date"])
+    return unique
+
+
+def calc_ttm_dividends(dividends):
+    """Calculate trailing 12 months DPS"""
+    cutoff = datetime.now() - timedelta(days=365)
+    ttm_dps = 0.0
+    for d in dividends:
+        try:
+            d_date = datetime.strptime(d["date"], "%Y-%m-%d")
+            if d_date > cutoff:
+                ttm_dps += d["dps"]
+        except Exception:
+            pass
+    return round(ttm_dps, 4)
+
+
+def fetch_stock_full_data(code, market):
+    """Fetch complete data for a single stock"""
+    print(f"\n[FETCH] Full data: {market}{code}...")
+
+    # Determine symbol format
+    if market == "sh":
+        symbol = f"{code}.SH"
+    elif market == "sz":
+        symbol = f"{code}.SZ"
+    else:
+        symbol = f"{code}.HK"
+
+    currency = "HK$" if market == "hk" else "\u00a5"
+
+    # 1. Real-time quote
+    print(f"  [1/3] Fetching quote...")
+    q = fetch_quote(market, code)
+    print(f"    Price: {currency}{q['current_price']}, PE: {q['pe_ttm']}, Market cap: {q['total_market_cap_yi']}亿")
+
+    # 2. Dividends
+    print("  [2/3] Fetching dividends...")
+    if market != "hk":
+        dividends = fetch_dividends_sina(code)
+    else:
+        dividends = fetch_dividends_hk(code)
+    print(f"    Found {len(dividends)} dividend records")
+
+    # TTM dividends
+    ttm_dps = calc_ttm_dividends(dividends)
+    dividend_yield = round(ttm_dps / q["current_price"] * 100, 2) if q["current_price"] > 0 else 0
+
+    # Annual summary
+    annual = {}
+    for d in dividends:
+        yr = d["year"]
+        if yr > 0:
+            annual[yr] = round(annual.get(yr, 0) + d["dps"], 4)
+    annual_dividends = {k: v for k, v in sorted(annual.items(), reverse=True)}
+
+    # 3. K-line history
+    print("  [3/3] Fetching K-line history...")
+    prices = fetch_prices_chunked(market, code)
+    print(f"    {len(prices)} trading days, {prices[0]['date'] if prices else 'N/A'} ~ {prices[-1]['date'] if prices else 'N/A'}")
+
+    # Build result
+    recent_divs = [dv for dv in dividends if dv["year"] >= 2021]
+
+    result = {
+        "symbol": symbol,
+        "name": "",  # Will be filled by frontend
+        "market": market,
+        "currency": currency,
+        "current_price": round(q["current_price"], 2),
+        "prev_close": round(q["prev_close"], 2),
+        "pe_ttm": round(q["pe_ttm"], 2),
+        "pb": round(q.get("pb", 0), 2),
+        "eps_ttm": round(q["eps_ttm"], 4),
+        "total_market_cap_yi": round(q["total_market_cap_yi"], 2),
+        "total_shares_yi": round(q["total_shares_yi"], 4),
+        "dps_ttm": ttm_dps,
+        "dividend_yield": dividend_yield,
+        "dividends": recent_divs,
+        "annual_dividends": annual_dividends,
+        "price_history": {
+            "dates": [p["date"] for p in prices],
+            "closes": [p["close"] for p in prices],
+            "highs": [p["high"] for p in prices],
+            "lows": [p["low"] for p in prices],
+        },
+    }
+
+    print(f"  [OK] Complete! {len(prices)} days, {len(dividends)} dividends")
+    return result
+
+
+def fetch_dividends_hk(code):
+    """Fetch HK stock dividends from Tencent"""
+    url = f"https://web.ifzq.gtimg.cn/appstock/app/HkFinance/Dividend/get?code={code}"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        resp = urllib.request.urlopen(req, timeout=15)
+        raw_bytes = resp.read()
+        try:
+            data = json.loads(raw_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            data = json.loads(raw_bytes.decode("gbk", errors="replace"))
+        inner = data.get("data")
+        if isinstance(inner, str):
+            try:
+                inner = json.loads(inner)
+            except Exception:
+                pass
+        items = inner if isinstance(inner, list) else inner.get("list", []) if isinstance(inner, dict) else []
+        dividends = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            date_val = item.get("ndate") or item.get("date") or item.get("exdate") or ""
+            amount_val = item.get("bonus") or item.get("cash") or item.get("amt") or 0
+            if date_val and amount_val:
+                try:
+                    amount = float(amount_val)
+                    if amount > 0:
+                        date_str = str(date_val)[:10]
+                        dps = amount / 10 if amount > 1 else amount
+                        dividends.append({
+                            "date": date_str,
+                            "dps": round(dps, 4),
+                            "year": int(date_str[:4]) if len(date_str) >= 4 else 0,
+                        })
+                except (ValueError, TypeError):
+                    pass
+        dividends.sort(key=lambda x: x["date"], reverse=True)
+        return dividends
+    except Exception as e:
+        print(f"  HK dividend error: {e}")
+        return []
+
+
+# ============== HTTP Server ==============
+
+class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
+    """Handles static files + /api/fetch endpoint."""
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/fetch":
+            self._handle_fetch()
+        else:
+            self.send_error(404, "Not Found")
+
+    def do_GET(self):
+        # Health check
+        if self.path == "/api/health":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(json.dumps({"status": "ok", "message": "StockInsight data server running"}).encode())
+            return
+        super().do_GET()
+
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+    def _handle_fetch(self):
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(content_length)
+            params = json.loads(body.decode("utf-8", errors="replace"))
+            code = params.get("code", "")
+            market = params.get("market", "")
+            name_hint = params.get("name", "")
+
+            if not code or not market:
+                self._send_json(400, {"error": "Missing code or market parameter"})
+                return
+
+            # Fetch full data (synchronous, ~3-5 seconds)
+            print(f"\n[API] Fetch request: code={code}, market={market}")
+            data = fetch_stock_full_data(code, market)
+            data["name"] = name_hint  # Use the name from frontend
+
+            self._send_json(200, data)
+
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self._send_json(500, {"error": str(e)})
+
+    def _send_json(self, status, data):
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(json.dumps(data, ensure_ascii=False).encode())
+
+    def log_message(self, format, *args):
+        # Suppress default log, use custom
+        if "/api/" in (args[0] if args else ""):
+            print(f"  API: {args[0]}")
+        else:
+            pass  # Suppress static file logs
+
+
+def main():
+    print("=" * 50)
+    print("  StockInsight Data Server")
+    print("  Data Fetch + Static Files")
+    print("=" * 50)
+    print(f"  Root: {ROOT}")
+    print(f"  Port: {PORT}")
+    print(f"  API:  http://localhost:{PORT}/api/fetch")
+    print(f"  Home: http://localhost:{PORT}/prototype.html")
+    print("\n  Press Ctrl+C to stop\n")
+
+    os.chdir(ROOT)  # Change to root directory so SimpleHTTPRequestHandler serves from there
+    server = http.server.HTTPServer(("0.0.0.0", PORT), StockInsightHandler)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\n  Server stopped.")
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
