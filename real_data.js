@@ -7362,6 +7362,7 @@ const REAL_STOCK_DATA = [
     "symbol": "601318.SH",
     "name": "中国平安",
     "market": "sh",
+    "is_financial": true,
     "currency": "¥",
     "current_price": 49.53,
     "prev_close": 47.74,

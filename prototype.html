@@ -1837,7 +1837,7 @@ function calcSixGate(s) {
   const sg = s.sixgate || null, cur = s.currency || '¥', price = s.current_price || 0;
   const pe = s.pe_ttm || 0, pb = s.pb || 0, dy = s.dividend_yield || 0, eps = s.eps_ttm || 0;
   const shares = s.total_shares_yi || 0, mcap = s.total_market_cap_yi || 0;
-  const profit_yi = eps * shares, financial = !!(sg && sg.gross_margin == null);
+  const profit_yi = eps * shares, financial = !!(s.is_financial || (sg && sg.gross_margin == null));
   const roe = sg ? sg.roe : null, gm = sg ? sg.gross_margin : null, nm = sg ? sg.net_margin : null;
   const ocfp = sg ? sg.ocf_to_profit : null, capex = sg ? sg.capex_to_revenue : null, dr = sg ? sg.debt_ratio : null;
   const profG = sg ? sg.profit_growth : null;
@@ -1847,9 +1847,9 @@ function calcSixGate(s) {
   const M = (l, v, st, stt) => ({ label: l, value: v == null ? '—' : v, std: st, status: stt || 'na' });
   const roeSt = roe == null ? 'na' : roe >= 15 ? 'pass' : roe >= 10 ? 'warn' : 'fail';
   const gmSt = financial || gm == null ? 'na' : gm >= 40 ? 'pass' : gm >= 30 ? 'warn' : 'fail';
-  const nmSt = nm == null ? 'na' : nm >= 5 ? 'pass' : nm >= 0 ? 'warn' : 'fail';
+  const nmSt = financial || nm == null ? 'na' : nm >= 5 ? 'pass' : nm >= 0 ? 'warn' : 'fail';
   const ocfSt = ocfp == null ? 'na' : ocfp >= 1 ? 'pass' : ocfp >= 0 ? 'warn' : 'fail';
-  const capSt = capex == null ? 'na' : capex <= 10 ? 'pass' : capex <= 20 ? 'warn' : 'fail';
+  const capSt = financial || capex == null ? 'na' : capex <= 10 ? 'pass' : capex <= 20 ? 'warn' : 'fail';
   const drSt = financial || dr == null ? 'na' : dr <= 50 ? 'pass' : dr <= 65 ? 'warn' : 'fail';
 
   // 第一关 能力圈
@@ -1879,6 +1879,10 @@ function calcSixGate(s) {
   if (roe != null && gm != null) {
     if (roe >= 15 && gm >= 40) { moat = '宽'; mStars = 5; mCls = 'sg-pass'; }
     else if (roe >= 10 && gm >= 30) { moat = '中'; mStars = 3; mCls = 'sg-warn'; }
+  } else if (financial && roe != null) {
+    if (roe >= 12) { moat = '宽'; mStars = 5; mCls = 'sg-pass'; }
+    else if (roe >= 9) { moat = '中'; mStars = 3; mCls = 'sg-warn'; }
+    else { moat = '窄'; mStars = 2; mCls = 'sg-fail'; }
   } else if (noData) { moat = '—'; mStars = 3; mCls = 'sg-na'; }
   const g3 = { no: 3, name: '护城河够不够深？', icon: '🏰', masterTag: '巴菲特', masterIcon: '🛡️',
     metrics: [
@@ -1900,9 +1904,13 @@ function calcSixGate(s) {
     narrative: { status: 'pending', text: '待 LLM 生成（管理层评价）' }, note: '' };
 
   // 第五关 安全边际 + 三情景
-  const peP = pe > 0 ? Math.max(8, +(pe * 0.7).toFixed(1)) : null, peB = pe > 0 ? pe : null, peO = pe > 0 ? Math.min(+(pe * 1.3).toFixed(1), 40) : null;
-  const priceP = (eps && peP) ? +(eps * peP).toFixed(2) : null, priceB = (eps && peB) ? +(eps * peB).toFixed(2) : null, priceO = (eps && peO) ? +(eps * peO).toFixed(2) : null;
+  const showScenario = !noData && pe > 0 && eps > 0;
+  let peP = null, peB = null, peO = null, priceP = null, priceB = null, priceO = null;
   const pc = p => (p && price > 0) ? +((price - p) / price * 100).toFixed(1) : null;
+  if (showScenario) {
+    peP = +(pe * 0.7).toFixed(1); peB = pe; peO = Math.min(+(pe * 1.3).toFixed(1), 40);
+    priceP = +(eps * peP).toFixed(2); priceB = +(eps * peB).toFixed(2); priceO = +(eps * peO).toFixed(2);
+  }
   const peSt = pe == 0 ? 'na' : pe <= 12 ? 'pass' : pe <= 20 ? 'warn' : 'fail';
   const pbSt = pb == 0 ? 'na' : pb <= 1.5 ? 'pass' : pb <= 3 ? 'warn' : 'fail';
   const dySt = dy == 0 ? 'na' : dy >= 3 ? 'pass' : dy >= 1 ? 'warn' : 'fail';
@@ -1918,7 +1926,7 @@ function calcSixGate(s) {
   const g5 = { no: 5, name: '价格是否足够便宜？（安全边际）', icon: '🛡️', masterTag: '巴菲特 / 段永平', masterIcon: '🛡️',
     metrics: g5m, stars: g5pass >= 3 ? 5 : g5pass >= 2 ? 4 : g5pass >= 1 ? 3 : 2,
     verdict: { text: cheap ? '便宜' : '偏贵', cls: cheap ? 'sg-pass' : 'sg-warn' },
-    scenario: { peP, priceP, peB, priceB, peO, priceO, pP: pc(priceP), pB: pc(priceB), pO: pc(priceO) },
+    scenario: showScenario ? { peP, priceP, peB, priceB, peO, priceO, pP: pc(priceP), pB: pc(priceB), pO: pc(priceO) } : null,
     narrative: { status: 'pending', text: '待 LLM 生成（三情景文字）' }, note: '' };
 
   // 第六关 纪律（快速否决清单）
@@ -1980,11 +1988,12 @@ function updateSixGateView(s) {
     <div id="sg-extra"></div>
     <div class="sg-overall ${oc}"><span class="sg-overall-label">综合判断</span><span class="sg-overall-val">${d.overall.text}</span><span class="sg-overall-sub">好生意${d.g2fail ? '有短板' : '达标'} · 护城河${d.gates[2].verdict.text} · 安全边际${d.gates[4].verdict.text} · 纪律${d.g6fail ? '有否决' : '过关'}</span></div>
     <div class="note">六关打分由 real_data.js 年报财务字段程序化计算（ROE/毛利率/负债率/现金流等），星标=达标项数量。能力圈/管理层/护城河定性、镜子测试、大师金句为定性内容，运行时由 LLM 生成（需配置后端 LLM_API_KEY）。本模块为结构化启发式，非个性化研究，请结合一手财报与能力圈独立判断。</div>`;
-  generateSixGateNarratives(s);
+  generateSixGateNarratives(s, d);
 }
 
 // ============= SIX-GATE LLM NARRATIVES =============
 let sgNarrToken = 0;
+const sgNarrCache = new Map();
 
 function buildNarrContext(s, d) {
   const sg = s.sixgate;
@@ -2010,7 +2019,7 @@ function parseLLMJson(text) {
   try { return JSON.parse(t); } catch (e) { return null; }
 }
 
-function generateSixGateNarratives(s) {
+function generateSixGateNarratives(s, d) {
   const box = document.getElementById('masterValueBox');
   if (!box) return;
   const token = ++sgNarrToken;
@@ -2022,7 +2031,9 @@ function generateSixGateNarratives(s) {
   const extra = document.getElementById('sg-extra');
   if (extra) extra.innerHTML = '';
 
-  const d = calcSixGate(s);
+  const cached = sgNarrCache.get(s.symbol);
+  if (cached) { applyNarratives(cached, token); return; }
+  if (!d) d = calcSixGate(s);
   const ctx = buildNarrContext(s, d);
   const system = '你是遵循巴菲特/芒格/段永平/李录方法论的价值投资研究助手。语言简洁、有洞察、拒绝空话套话；不编造数据；引用大师原话须真实可信。';
   const prompt = `下面是${s.name}（${s.symbol}）的六关 Checklist 数据与程序化判定。请生成每关的定性叙述，语言精炼（每关1-3句），并给出镜子测试与一句大师金句。\n\n${ctx}\n\n请返回如下 JSON（字段均为字符串）：\n{\n  "g1": "能力圈/生意本质一句话（段永平视角：这门生意我是否真的懂）",\n  "g2": "好生意定性（芒格/巴菲特视角，结合 ROE 与毛利率说明赚钱是否轻松、是否持续）",\n  "g3": "护城河类型与趋势（巴菲特视角：品牌/网络/转换成本/规模等，宽窄与变化方向）",\n  "g4": "管理层评价（段永平/巴菲特视角，结合分红/回购判断是否为股东着想）",\n  "g5": "三情景文字（悲观/中性/乐观下的核心假设与驱动逻辑，1-2句）",\n  "g6": "镜子测试（第一人称，约60-90字：如果这是我家唯一一笔投资，我能否夜安枕持有，为什么）",\n  "master_quote": "一句贴切真实的大师金句",\n  "quote_author": "金句作者（巴菲特/芒格/段永平/李录）"\n}`;
@@ -2050,7 +2061,9 @@ function generateSixGateNarratives(s) {
         }
         return;
       }
-      applyNarratives(parseLLMJson(res.text), token);
+      const parsed = parseLLMJson(res.text);
+      if (parsed) sgNarrCache.set(s.symbol, parsed);
+      applyNarratives(parsed, token);
     })
     .catch(err => {
       if (token !== sgNarrToken) return;

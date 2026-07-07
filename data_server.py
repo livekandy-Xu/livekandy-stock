@@ -279,6 +279,29 @@ def fetch_dividends_hk(code):
 
 # ============== LLM Proxy ==============
 
+import hashlib
+import time
+
+_LLM_CACHE = {}
+_LLM_CACHE_TTL = 3600  # 1 hour
+
+def _llm_cache_key(system, prompt, temperature, max_tokens):
+    h = hashlib.sha256()
+    h.update(f"{system}|{prompt}|{temperature}|{max_tokens}".encode("utf-8"))
+    return h.hexdigest()
+
+def _llm_cache_get(key):
+    if key in _LLM_CACHE:
+        ts, text = _LLM_CACHE[key]
+        if time.time() - ts < _LLM_CACHE_TTL:
+            return text
+        del _LLM_CACHE[key]
+    return None
+
+def _llm_cache_set(key, text):
+    _LLM_CACHE[key] = (time.time(), text)
+
+
 def call_llm(messages, temperature=0.6, max_tokens=1200, timeout=60):
     """Call an OpenAI-compatible /chat/completions endpoint.
 
@@ -407,8 +430,15 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
                 user_content += "\n\n请仅返回一个合法的 JSON 对象（不要使用 markdown 代码块，不要额外解释）。"
             messages.append({"role": "user", "content": user_content})
 
+            cache_key = _llm_cache_key(system, prompt, temperature, max_tokens)
+            cached = _llm_cache_get(cache_key)
+            if cached is not None:
+                self._send_json(200, {"ok": True, "text": cached, "cached": True})
+                return
+
             print(f"[LLM] Request received (json={want_json}, model={os.environ.get('LLM_MODEL', 'gpt-4o-mini')})")
             text = call_llm(messages, temperature=temperature, max_tokens=max_tokens)
+            _llm_cache_set(cache_key, text)
             self._send_json(200, {"ok": True, "text": text})
 
         except Exception as e:
