@@ -249,6 +249,24 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .sg-overall-label { font-size:12px; opacity:.75; }
 .sg-overall-val { font-size:18px; }
 .sg-overall-sub { font-size:12px; font-weight:400; opacity:.85; }
+
+/* ===== 六关视图切换 + 跨公司总览对比表 ===== */
+.sg-toggle { display:flex; gap:8px; margin:14px 0 6px; }
+.sg-toggle-btn { padding:5px 14px; border:1px solid #ddd; background:#fff; border-radius:16px; cursor:pointer; font-size:13px; color:#555; }
+.sg-toggle-btn.active { background:#8e44ad; color:#fff; border-color:#8e44ad; }
+.sg-ov-wrap { overflow-x:auto; }
+.sg-ov-table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+.sg-ov-table th, .sg-ov-table td { border:1px solid #eee; padding:7px 10px; text-align:center; white-space:nowrap; }
+.sg-ov-table th { background:#faf7ff; color:#555; font-weight:600; }
+.sg-ov-table td.name { text-align:left; }
+.sg-ov-table a { color:#8e44ad; text-decoration:none; font-weight:600; }
+.sg-ov-table a:hover { text-decoration:underline; }
+.sg-dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:middle; }
+.sg-dot.sg-pass { background:#27ae60; }
+.sg-dot.sg-warn { background:#f39c12; }
+.sg-dot.sg-fail { background:#e74c3c; }
+.sg-dot.sg-na { background:#bbb; }
+.sg-ov-summary { margin-top:10px; font-size:13px; color:#444; }
 </style>
 </head>
 <body>
@@ -270,6 +288,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 <script>
 // ============= STATE =============
 let currentStockId = null;
+let sgViewMode = 'single';  // 'single' = 个股六关视图, 'overview' = 跨公司六关总览
 let allStocks = [];  // merged: REAL_STOCK_DATA + custom stocks from localStorage
 
 // ============= LOCALSTORAGE =============
@@ -1015,6 +1034,7 @@ function sortStocks(field) {
 // ============= DETAIL PAGE =============
 function showDetail(id) {
   currentStockId = id;
+  sgViewMode = 'single';  // 从列表/总览点进任意股都回到单股六关视图
   renderSidebar();
   renderDetail();
 }
@@ -1096,6 +1116,10 @@ function renderDetail() {
     <div class="section-box" id="intrinsicValueBox"></div>
 
     <!-- Four Masters Intrinsic Value (AI伯克希尔框架) -->
+    <div class="sg-toggle" id="sgToggle">
+      <button class="sg-toggle-btn active" onclick="setSgView('single')">个股六关</button>
+      <button class="sg-toggle-btn" onclick="setSgView('overview')">跨公司总览</button>
+    </div>
     <div class="section-box" id="masterValueBox"></div>
 
     <!-- SOTP Valuation -->
@@ -1949,7 +1973,80 @@ function calcSixGate(s) {
   return { sg, financial, noData, cur, price, pe, pb, dy, mcap, gates: [g1, g2, g3, g4, g5, g6], overall: sgOverall(pass, fail), g2fail, g6fail };
 }
 
+// ============= SIX-GATE VIEW MODE TOGGLE =============
+function setSgView(mode) {
+  sgViewMode = mode;
+  const t = document.getElementById('sgToggle');
+  if (t) t.querySelectorAll('.sg-toggle-btn').forEach(b => b.classList.toggle('active', b.textContent.includes(mode === 'single' ? '个股' : '总览')));
+  const s = allStocks.find(x => x.id === currentStockId);
+  if (s) updateSixGateView(s);
+}
+
+// 跨公司六关总览对比表：复用 calcSixGate 引擎，遍历 allStocks 渲染一张对比表
+function renderSixGateOverview() {
+  const el = document.getElementById('masterValueBox');
+  if (!el) return;
+
+  // 渲染单关单元格：彩色圆点 + 星标；无数据行显灰色「—」
+  const gateCell = (d, gate) => {
+    if (d.noData) return `<td title="数据缺失"><span class="sg-dot sg-na"></span>—</td>`;
+    const cls = gate.verdict.cls;
+    const dot = `<span class="sg-dot ${cls}"></span>`;
+    return `<td title="${gate.verdict.text}">${dot}${stars(gate.stars)}</td>`;
+  };
+
+  const rows = allStocks.map(s => {
+    const d = calcSixGate(s);
+    const g = d.gates; // 顺序固定: [0]能力圈 [1]好生意 [2]护城河 [3]管理层 [4]安全边际 [5]纪律
+    let overallIcon, overallText;
+    if (d.noData) {
+      overallIcon = '⚪';
+      overallText = '数据缺失';
+    } else {
+      overallIcon = d.overall.cls === 'sg-pass' ? '🟢' : d.overall.cls === 'sg-warn' ? '🟡' : '🔴';
+      overallText = d.overall.text;
+    }
+    return `<tr>
+      <td class="name"><a href="javascript:void(0)" onclick="showDetail('${s.id}')">${s.name}</a></td>
+      ${gateCell(d, g[0])}
+      ${gateCell(d, g[1])}
+      ${gateCell(d, g[2])}
+      ${gateCell(d, g[3])}
+      ${gateCell(d, g[4])}
+      ${gateCell(d, g[5])}
+      <td>${overallIcon} ${overallText}</td>
+    </tr>`;
+  }).join('');
+
+  // 汇总统计（仅统计有六关数据的标的）
+  let g = 0, y = 0, r = 0, w = 0;
+  allStocks.forEach(s => {
+    const d = calcSixGate(s);
+    if (d.noData) { w++; return; }
+    if (d.overall.cls === 'sg-pass') g++;
+    else if (d.overall.cls === 'sg-warn') y++;
+    else r++;
+  });
+  const total = allStocks.length;
+  const summary = `共 ${total} 家：🟢${g} 🟡${y} 🔴${r} ⚪${w}；等权重视角下优先关注 🟢 标的，灰色地带需进一步定性研究`;
+
+  el.innerHTML = `
+    <div class="section-title">巴菲特六关 · 跨公司总览（🟢通过 / 🟡灰色地带 / 🔴未通过）</div>
+    <div class="sg-ov-wrap">
+      <table class="sg-ov-table">
+        <thead><tr>
+          <th>公司</th><th>能力圈</th><th>好生意</th><th>护城河</th><th>管理层</th><th>安全边际</th><th>纪律</th><th>综合建议</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="sg-ov-summary">${summary}</div>
+    <div class="note">综合建议由六关程序化打分汇总；🟢不代表买入建议，请结合能力圈与一手财报独立判断。点击公司名查看个股六关详情。</div>
+  `;
+}
+
 function updateSixGateView(s) {
+  if (sgViewMode === 'overview') { renderSixGateOverview(); return; }
   const el = document.getElementById('masterValueBox');
   if (!el) return;
   const d = calcSixGate(s), c = d.cur;
