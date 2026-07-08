@@ -1,148 +1,50 @@
 classDiagram
-    class GLOBAL_STATE {
-        <<global let/const>>
-        +let currentStockId
-        +let sgViewMode
-        +let homeView
-        +let allStocks
-        +let sgNarrToken
-        +const sgNarrCache : Map
-        +REAL_STOCK_DATA
-        +BUSINESS_SEGMENTS
+    class Globals {
+        <<global var>>
+        +string currentDetailTab = 'trade'
+        +function showDetail(id)
+        +function renderDetail()
     }
-
-    class State {
-        +getStockKey(symbol)
-        +saveSettings()
-        +loadSettings()
-        +saveWatchlist()
-        +saveCustomStockData(s)
-        +init()
+    class PanelsModule {
+        <<js/panels.js>>
+        +injectDetailTabs()
+        +renderDetailTabBar(active) string
+        +switchDetailTab(tab)
+        +renderPlaceholderCard(title, bodyHTML, opts) string
+        +renderTechPanel(s)
+        +renderFundamentalPanel(s)
+        +renderSentimentPanel(s)
     }
-
-    class Data {
-        +refreshAllStockData()
-        +updateRefreshProgress(...)
-        +finishRefresh()
-        +fetchFullData(code)
-        +autoFetchStockData(s)
-        +addStockByCode()
-        +removeStock(symbol)
+    class MockTech {
+        <<const MOCK_TECH>>
+        +kline: {note, period, periods[], ma[]}
+        +capital: {mainNetInflow, last5Bars[], northbound, flows{}, priceVolLabel}
     }
-
-    class Sidebar {
-        +renderSidebar()
-        +getBuyJudge(s)
-        +getSellJudge(s)
-        +getIVJudge(s)
-        +validateStockData(s)
-        +getDataStatusLabel(s)
-        +updateDataStatus()
+    class MockFundamental {
+        <<const MOCK_FUNDAMENTAL>>
+        +financials: {revenue, netProfit, grossMargin, roe}
+        +reports: {income[], balance[], cashflow[]}
+        +capability: {scores{}}
+        +industry: {tags[], pePercentile, pbPercentile, prosperity, comparables[]}
+        +policy: {timeline[], stance}
     }
-
-    class List {
-        +renderStockList()
-        +sortStocks(arr, by)
-        +showHomeOverview()
+    class MockSentiment {
+        <<const MOCK_SENTIMENT>>
+        +news: {title, sentiment, time}[]
+        +newsSentimentDist: {pos, neu, neg}
+        +heat: {searchTrend[], discussTrend[], rank, socialBullBear{}}
     }
-
-    class Detail {
-        +showDetail(id)
-        +renderDetail(s)
-        +switchMode(mode)
-        +getInputConfig(s)
-        +updateInputArea()
-        +onInputChange()
-        +updateCalcResults()
-        +updateDeviation()
-        +addDaysToDate(d, n)
-        +calcSignalWinRate(...)
-        +calcArrivalRatio(...)
-        +getEvalAssess(...)
-        +calcKellyPosition(...)
-        +updateEvaluation()
+    class DOMContainers {
+        <<ids in #mainContent>>
+        +#detailTabBar
+        +#tab-trade
+        +#tab-tech / #tab-fund / #tab-sent
+        +#techKline / #techCapital
+        +#fundFinancials / #fundIndustry / #fundPolicy
+        +#sentNews / #sentHeat
     }
-
-    class Intrinsic {
-        +estimateGrowthRate(s)
-        +getCapexRatio(s)
-        +calcIntrinsicValues(s)
-        +updateIntrinsicValue()
-        +toggleIVReasoning()
-        +getBusinessQuality(s)
-        +dcfIV(...)
-        +reverseDCF(...)
-        +isParadigmIndustry(s)
-    }
-
-    class SixGate {
-        +stars(...)
-        +sgOverall(...)
-        +calcSixGate(s)
-        +getGates(s)
-        +getSuggestedBuy(s)
-        +getSuggestedSell(s)
-        +getEffBuy(s)
-        +getEffSell(s)
-        +recomputeAutoPrices()
-        +resetToAuto(s)
-        +getArbSpacePct(...)
-        +setSgView(mode)
-        +renderSixGateOverview()
-        +updateSixGateView()
-        +buildNarrContext(s)
-        +parseLLMJson(t)
-        +generateSixGateNarratives(s)
-        +applyNarratives(s, n)
-    }
-
-    class SOTP {
-        +loadCustomSegments(s)
-        +saveCustomSegments(s)
-        +updateSOTP()
-        +renderSOTPAddForm()
-        +addCustomSegment()
-        +deleteCustomSegment(idx)
-        +drawSOTPPieChart(canvas, segs)
-        +updateSOTPPE(...)
-        +getYearFinancial(s, y)
-        +updateDividendHistory()
-    }
-
-    class App {
-        +updateArrivalRatio()
-        +updateCalculations()
-        +formatMarketCap(yi)
-        +init_call()  %% 原 2747 行 init(); 置于本文件末尾
-    }
-
-    %% 全局状态被所有模块读写
-    State ..> GLOBAL_STATE : 读写
-    Data ..> GLOBAL_STATE : 读写 allStocks
-    Sidebar ..> GLOBAL_STATE : 读写
-    List ..> GLOBAL_STATE : 读写
-    Detail ..> GLOBAL_STATE : 读写
-    Intrinsic ..> GLOBAL_STATE : 读写
-    SixGate ..> GLOBAL_STATE : 读写(sgNarrToken/sgNarrCache)
-    SOTP ..> GLOBAL_STATE : 读写
-    App ..> GLOBAL_STATE : 读写
-
-    %% 运行时函数调用依赖（init/updateCalculations 在 app.js 末尾执行时已全部就绪）
-    State ..> SixGate : init() 调 recomputeAutoPrices
-    State ..> Sidebar : init() 调 renderSidebar
-    State ..> List : init() 调 renderStockList
-    Data ..> Sidebar : addStockByCode 调 renderSidebar/renderStockList
-    Data ..> List : addStockByCode 调 renderStockList
-    List ..> SixGate : showHomeOverview 调 calcSixGate/renderSixGateOverview
-    Detail ..> Intrinsic : showDetail 调 calcIntrinsicValues
-    Detail ..> Sidebar : updateDeviation 调 getBuyJudge
-    Intrinsic ..> SixGate : updateIntrinsicValue 调 getGates/recomputeAutoPrices
-    SixGate ..> Intrinsic : getSuggestedBuy 调 calcIntrinsicValues
-    App ..> State : updateCalculations 编排
-    App ..> Data : updateCalculations 编排
-    App ..> Sidebar : updateCalculations 编排
-    App ..> List : updateCalculations 编排
-    App ..> Detail : updateCalculations 编排
-    App ..> Intrinsic : updateCalculations 编排
-    App ..> SixGate : updateCalculations 编排
-    App ..> SOTP : updateCalculations 编排
+    Globals <.. PanelsModule : 包装 showDetail/renderDetail
+    PanelsModule ..> MockTech : 读取
+    PanelsModule ..> MockFundamental : 读取
+    PanelsModule ..> MockSentiment : 读取
+    PanelsModule ..> DOMContainers : 写入

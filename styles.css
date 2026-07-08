@@ -264,3 +264,87 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .sg-dot.sg-fail { background:#e74c3c; }
 .sg-dot.sg-na { background:#bbb; }
 .sg-ov-summary { margin-top:10px; font-size:13px; color:#444; }
+
+/* ===== 详情页 Tab（买卖测算 / 技术面 / 基本面 / 情绪面） ===== */
+.detail-tabbar { display:flex; gap:4px; margin:4px 0 16px; border-bottom:1px solid #eee; }
+.detail-tab-btn { padding:8px 16px; cursor:pointer; font-size:14px; color:#666; border-bottom:2px solid transparent; display:inline-flex; align-items:center; gap:4px; user-select:none; }
+.detail-tab-btn:hover { color:#4e9af1; }
+.detail-tab-btn.active { color:#4e9af1; border-bottom-color:#4e9af1; font-weight:600; }
+.example-badge { font-size:10px; padding:1px 5px; border-radius:8px; background:#f0f0f0; color:#999; line-height:1; }
+.detail-tab-pane { display:none; }
+.detail-tab-pane.active { display:block; }
+
+/* 面板卡片（复用 section-box 视觉语言） */
+.panel-card { background:#fff; border-radius:12px; padding:16px 20px; margin-bottom:16px; box-shadow:0 1px 3px rgba(0,0,0,.1); }
+.panel-card-title { font-size:16px; font-weight:600; margin-bottom:10px; display:flex; align-items:center; gap:6px; }
+
+/* 统一占位：示例数据·待接入 */
+.placeholder-empty { font-size:12px; color:#aaa; padding:14px; text-align:center; background:#fafafa; border:1px dashed #e2e2e2; border-radius:8px; }
+.placeholder-empty.sm { padding:8px; font-size:11px; }
+.placeholder-text { color:#aaa; font-weight:400; }
+
+/* 骨架：K线 */
+.skel-chart { background:#fafafa; border:1px dashed #e2e2e2; border-radius:8px; padding:14px; }
+.skel-chart-label { font-size:12px; color:#aaa; text-align:center; margin-bottom:10px; }
+.kline-periods { display:flex; gap:6px; margin-bottom:10px; }
+.kline-period-btn { padding:4px 12px; border-radius:6px; border:1px solid #ddd; background:#fff; font-size:12px; color:#999; cursor:not-allowed; }
+.kline-ma { display:flex; gap:12px; font-size:12px; }
+.ma-line::before { content:''; display:inline-block; width:14px; height:2px; margin-right:4px; vertical-align:middle; }
+.ma5::before { background:#e74c3c; }
+.ma10::before { background:#27ae60; }
+.ma20::before { background:#4e9af1; }
+.skel-volume { margin-top:10px; font-size:11px; color:#bbb; text-align:center; border-top:1px dashed #e2e2e2; padding-top:8px; }
+
+/* 骨架：柱状 */
+.skel-bars { display:flex; align-items:flex-end; gap:6px; height:48px; margin-bottom:4px; }
+.skel-bar { flex:1; background:linear-gradient(180deg,#e6e6e6,#f2f2f2); border-radius:3px 3px 0 0; height:60%; }
+.skel-cap { font-size:11px; color:#bbb; }
+
+/* 骨架：迷你趋势 */
+.skel-mini { height:48px; background:repeating-linear-gradient(90deg,#f2f2f2,#f2f2f2 1px,#fafafa 1px,#fafafa 8px); border:1px dashed #e2e2e2; border-radius:8px; display:flex; align-items:flex-end; padding:6px; margin-bottom:4px; }
+
+/* 占比条 / 资金流向 */
+.cap-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #f4f4f6; }
+.cap-row:last-child { border-bottom:none; }
+.cap-label { font-size:13px; color:#666; }
+.cap-val { font-size:14px; font-weight:600; }
+.cap-sub { margin:8px 0 4px; }
+.cap-sub-label { font-size:12px; color:#888; margin:10px 0 6px; }
+.flow-row { display:flex; align-items:center; gap:8px; font-size:13px; padding:3px 0; }
+.flow-label { width:84px; color:#666; flex-shrink:0; }
+.flow-track { flex:1; height:8px; background:#eee; border-radius:4px; overflow:hidden; }
+.flow-fill { height:100%; border-radius:4px; background:#4e9af1; }
+.flow-fill.skel-fill { background:repeating-linear-gradient(90deg,#e6e6e6,#e6e6e6 4px,#f2f2f2 4px,#f2f2f2 8px); }
+.flow-val { width:48px; text-align:right; color:#888; font-variant-numeric:tabular-nums; }
+
+/* 财报指标占位 */
+.metric-ph { display:flex; align-items:baseline; gap:8px; padding:6px 0; border-bottom:1px solid #f4f4f6; }
+.metric-ph:last-child { border-bottom:none; }
+.metric-ph-label { font-size:13px; color:#666; }
+.metric-ph-val { font-size:15px; font-weight:600; }
+.metric-ph-yoy { font-size:12px; color:#aaa; margin-left:auto; }
+
+/* 行业 / 可比公司 */
+.comparable-row { font-size:13px; color:#555; padding:4px 0; border-bottom:1px solid #f4f4f6; }
+.comparable-row:last-child { border-bottom:none; }
+
+/* 政策 */
+.policy-item { display:flex; gap:8px; font-size:13px; padding:4px 0; border-bottom:1px solid #f4f4f6; }
+.policy-item:last-child { border-bottom:none; }
+.policy-date { color:#999; flex-shrink:0; }
+.policy-text { color:#555; }
+.stance-tag { font-size:12px; padding:2px 10px; border-radius:10px; }
+.stance-\5229\597D { background:#e8f5e9; color:#2e7d32; }
+.stance-\5229\7A7A { background:#ffebee; color:#c62828; }
+.stance-\4E2D\6027 { background:#f5f5f5; color:#888; }
+
+/* 新闻 / 情绪 */
+.news-item { display:flex; align-items:center; gap:8px; font-size:13px; padding:6px 0; border-bottom:1px solid #f4f4f6; }
+.news-item:last-child { border-bottom:none; }
+.news-sent { font-size:11px; padding:1px 6px; border-radius:4px; flex-shrink:0; }
+.news-\4E2D\6027 { background:#f5f5f5; color:#888; }
+.news-\6B63\9762 { background:#e8f5e9; color:#2e7d32; }
+.news-\8D1F\9762 { background:#ffebee; color:#c62828; }
+.news-title { flex:1; color:#333; }
+.news-time { font-size:11px; color:#aaa; flex-shrink:0; }
+.price-vol-tag { font-size:11px; padding:1px 6px; border-radius:4px; background:#f5f5f5; color:#999; }

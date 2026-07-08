@@ -1,38 +1,31 @@
 sequenceDiagram
-    autonumber
-    participant Browser as 浏览器
-    participant Data as real_data.js / business_segments.js
-    participant State as js/state.js
-    participant Modules as js/*.js (data/sidebar/list/detail/intrinsic/sixgate/sotp)
-    participant App as js/app.js
-    participant DOM as #sidebarStocks / #mainContent
+    participant U as 用户
+    participant SD as showDetail(包装)
+    participant RD as renderDetail(包装)
+    participant ORD as _origRenderDetail
+    participant IT as injectDetailTabs
+    participant ST as switchDetailTab
+    participant TP as renderTechPanel(s)
 
-    Browser->>Data: 加载（定义 REAL_STOCK_DATA, BUSINESS_SEGMENTS）
-    Browser->>State: 加载（声明全局 let/const + 定义 init 等函数，不调用）
-    Browser->>Modules: 顺序加载（仅定义函数，无顶层执行）
-    Browser->>App: 加载（定义 updateCalculations 等 + 末尾 init();）
+    Note over SD: currentDetailTab='trade'
+    U->>SD: 点击股票
+    SD->>RD: _origShowDetail(id)
+    RD->>ORD: 原逻辑写 #mainContent
+    ORD-->>RD: 买卖测算整页HTML
+    RD->>IT: 注入Tab栏+包pane
+    IT->>IT: #tab-trade=原内容; 建3个空pane
+    IT->>IT: 按 currentDetailTab 显隐(→trade)
 
-    Note over App: app.js 末尾执行 init()
-    App->>State: init()
-    State->>Data: typeof REAL_STOCK_DATA 检查
-    State->>State: allStocks = [...REAL_STOCK_DATA] + localStorage 自定义股
-    State->>Modules: recomputeAutoPrices() (sixgate.js) 计算建议买卖价
-    State->>State: saveWatchlist()
-    State->>State: loadSettings() 内部再次 recomputeAutoPrices()
-    State->>Modules: renderSidebar() (sidebar.js)
-    Modules->>DOM: 填充 #sidebarStocks
-    State->>Modules: renderStockList() (list.js)
-    Modules->>DOM: 渲染 #mainContent 列表页
+    U->>ST: 点击"技术面"
+    ST->>ST: currentDetailTab='tech'
+    ST->>ST: 隐藏#tab-trade; 显示#tab-tech
+    ST->>TP: renderTechPanel(s)
+    TP->>TP: 用 MOCK_TECH 填 #tab-tech
+    ST->>ST: scrollTo(0,0)
 
-    Note over Browser,DOM: ---- 用户交互：点击某只股票 ----
-    Browser->>Modules: showDetail(stockId) (detail.js)
-    Modules->>DOM: renderDetail() 渲染详情骨架
-    Modules->>Modules: updateCalcResults() + updateDeviation() (detail.js)
-    Modules->>Modules: updateEvaluation() (detail.js)
-    Modules->>Modules: calcIntrinsicValues() (intrinsic.js)
-    Modules->>Modules: updateIntrinsicValue() (intrinsic.js)
-    Modules->>Modules: updateSixGateView() (sixgate.js)
-    Modules->>Modules: updateSOTP() (sotp.js)
-    Modules->>Modules: updateDividendHistory() (sotp.js)
-    Modules->>Modules: updateDataStatus() (sidebar.js)
-    Modules->>DOM: 详情页全部字段刷新完成
+    U->>ST: 点击"买卖测算"
+    ST->>ST: currentDetailTab='trade'
+    ST->>ST: 显示#tab-trade(不重渲染,保留输入)
+    ST->>ST: scrollTo(0,0)
+
+    Note over U,TP: switchMode(id,side,mode) 也经 renderDetail 包装链<br/>重渲染后 currentDetailTab 仍为'trade'，买卖测算交互无影响
