@@ -1,0 +1,397 @@
+{
+  "generated_at": "2026-07-08 23:15:22",
+  "total_em_calls": 14,
+  "total_elapsed_s": 146.71,
+  "stocks": {
+    "002594.SZ": {
+      "market": "sz",
+      "name": "比亚迪",
+      "financials": {
+        "status": "ok",
+        "periods": 4,
+        "elapsed_s": 2.22
+      },
+      "industry": {
+        "status": "fail",
+        "error": "百度PAE错误 ResultCode=10003",
+        "elapsed_s": 0.48
+      },
+      "capital_flow": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.74
+      },
+      "volumes": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.72
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 0.14
+      }
+    },
+    "601318.SH": {
+      "market": "sh",
+      "name": "中国平安",
+      "financials": {
+        "status": "ok",
+        "periods": 4,
+        "elapsed_s": 2.06
+      },
+      "industry": {
+        "status": "fail",
+        "error": "百度PAE错误 ResultCode=10003",
+        "elapsed_s": 0.37
+      },
+      "capital_flow": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.64
+      },
+      "volumes": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.59
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 0.12
+      }
+    },
+    "600887.SH": {
+      "market": "sh",
+      "name": "伊利股份",
+      "financials": {
+        "status": "ok",
+        "periods": 4,
+        "elapsed_s": 2.17
+      },
+      "industry": {
+        "status": "fail",
+        "error": "百度PAE错误 ResultCode=10003",
+        "elapsed_s": 0.39
+      },
+      "capital_flow": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.59
+      },
+      "volumes": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.64
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 0.13
+      }
+    },
+    "002027.SZ": {
+      "market": "sz",
+      "name": "分众传媒",
+      "financials": {
+        "status": "ok",
+        "periods": 4,
+        "elapsed_s": 2.0
+      },
+      "industry": {
+        "status": "fail",
+        "error": "百度PAE错误 ResultCode=10003",
+        "elapsed_s": 0.53
+      },
+      "capital_flow": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.6
+      },
+      "volumes": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.63
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 0.18
+      }
+    },
+    "09988.HK": {
+      "market": "hk",
+      "name": "阿里巴巴",
+      "financials": {
+        "status": "skipped"
+      },
+      "industry": {
+        "status": "skipped"
+      },
+      "capital_flow": {
+        "status": "skipped"
+      },
+      "volumes": {
+        "status": "skipped"
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 1.72
+      }
+    },
+    "603259.SH": {
+      "market": "sh",
+      "name": "药明康德",
+      "financials": {
+        "status": "ok",
+        "periods": 4,
+        "elapsed_s": 1.86
+      },
+      "industry": {
+        "status": "fail",
+        "error": "百度PAE错误 ResultCode=10003",
+        "elapsed_s": 0.5
+      },
+      "capital_flow": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.62
+      },
+      "volumes": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.58
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 0.14
+      }
+    },
+    "600276.SH": {
+      "market": "sh",
+      "name": "恒瑞医药",
+      "financials": {
+        "status": "ok",
+        "periods": 4,
+        "elapsed_s": 2.08
+      },
+      "industry": {
+        "status": "fail",
+        "error": "百度PAE错误 ResultCode=10003",
+        "elapsed_s": 0.36
+      },
+      "capital_flow": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.59
+      },
+      "volumes": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.58
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 0.14
+      }
+    },
+    "300033.SZ": {
+      "market": "sz",
+      "name": "同花顺",
+      "financials": {
+        "status": "ok",
+        "periods": 4,
+        "elapsed_s": 2.5
+      },
+      "industry": {
+        "status": "fail",
+        "error": "百度PAE错误 ResultCode=10003",
+        "elapsed_s": 0.36
+      },
+      "capital_flow": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.58
+      },
+      "volumes": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.6
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 0.15
+      }
+    },
+    "002416.SZ": {
+      "market": "sz",
+      "name": "爱施德",
+      "financials": {
+        "status": "ok",
+        "periods": 4,
+        "elapsed_s": 2.32
+      },
+      "industry": {
+        "status": "fail",
+        "error": "百度PAE错误 ResultCode=10003",
+        "elapsed_s": 0.46
+      },
+      "capital_flow": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.6
+      },
+      "volumes": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.64
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 0.15
+      }
+    },
+    "600133.SH": {
+      "market": "sh",
+      "name": "东湖高新",
+      "financials": {
+        "status": "ok",
+        "periods": 4,
+        "elapsed_s": 1.93
+      },
+      "industry": {
+        "status": "fail",
+        "error": "百度PAE错误 ResultCode=10003",
+        "elapsed_s": 0.43
+      },
+      "capital_flow": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.61
+      },
+      "volumes": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.6
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 0.16
+      }
+    },
+    "002327.SZ": {
+      "market": "sz",
+      "name": "富安娜",
+      "financials": {
+        "status": "ok",
+        "periods": 4,
+        "elapsed_s": 2.25
+      },
+      "industry": {
+        "status": "fail",
+        "error": "百度PAE错误 ResultCode=10003",
+        "elapsed_s": 0.5
+      },
+      "capital_flow": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.62
+      },
+      "volumes": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.59
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 0.13
+      }
+    },
+    "01810.HK": {
+      "market": "hk",
+      "name": "小米集团-W",
+      "financials": {
+        "status": "skipped"
+      },
+      "industry": {
+        "status": "skipped"
+      },
+      "capital_flow": {
+        "status": "skipped"
+      },
+      "volumes": {
+        "status": "skipped"
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 1.47
+      }
+    },
+    "002555.SZ": {
+      "market": "sz",
+      "name": "三七互娱",
+      "financials": {
+        "status": "ok",
+        "periods": 4,
+        "elapsed_s": 2.2
+      },
+      "industry": {
+        "status": "fail",
+        "error": "百度PAE错误 ResultCode=10003",
+        "elapsed_s": 0.37
+      },
+      "capital_flow": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.55
+      },
+      "volumes": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.63
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 0.12
+      }
+    },
+    "300274.SZ": {
+      "market": "sz",
+      "name": "阳光电源",
+      "financials": {
+        "status": "ok",
+        "periods": 4,
+        "elapsed_s": 2.34
+      },
+      "industry": {
+        "status": "fail",
+        "error": "百度PAE错误 ResultCode=10003",
+        "elapsed_s": 0.38
+      },
+      "capital_flow": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.61
+      },
+      "volumes": {
+        "status": "fail",
+        "error": "Remote end closed connection without response",
+        "elapsed_s": 4.59
+      },
+      "news": {
+        "status": "ok",
+        "count": 20,
+        "elapsed_s": 0.14
+      }
+    }
+  }
+}

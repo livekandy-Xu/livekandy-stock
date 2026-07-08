@@ -595,9 +595,13 @@ function renderTechKline(s) {
     renderIndicatorKDJ(kdj) +
     '</div>';
 
-  // 成交量副图（占位）+ 量价关系提示
-  const volume = '<div class="kline-volume"><div class="cap-sub-label">成交量（副图）</div>' +
-    '<div class="placeholder-empty sm">成交量·待接入（预留 price_history.volumes 字段）</div></div>';
+  // 成交量副图（真实数据优先：读 s.volumes 数组；null→灰卡）
+  const vol = s.volumes;
+  const volume = (!vol || !Array.isArray(vol) || vol.length === 0)
+    ? '<div class="kline-volume"><div class="cap-sub-label">成交量（副图）</div>' +
+      '<div class="placeholder-empty sm">成交量·待接入</div></div>'
+    : '<div class="kline-volume"><div class="cap-sub-label">成交量（副图·近' + vol.length + '日·单位手）</div>' +
+      renderVolumeBars(vol) + '</div>';
   const pvHint = renderPriceVolHint(agg.closes, ma20, ex);
 
   return '<div class="panel-card">' +
@@ -703,26 +707,103 @@ function renderPriceVolHint(closes, ma20, ex) {
     '</div>';
 }
 
-// 买卖资金分析卡（占位但像样，标注"待接入数据源"；港股北向显 "—"；预留 s.capital_flow）
+// 买卖资金分析卡（真实数据优先：读 s.capital_flow 数组形态；港股/失败→灰卡 MOCK 兜底）
 function renderCapitalCard(s) {
   const isHK = isHKStock(s);
-  const c = MOCK_TECH.capital;
+  const cf = s.capital_flow;   // 真实值（可能为 null）
+  // 数据校验：需为数组形态且含主力净流入序列，且 dates/main_net 等长
+  const valid = cf && Array.isArray(cf.main_net) && cf.main_net.length > 0
+    && Array.isArray(cf.dates) && cf.dates.length === cf.main_net.length
+    && Array.isArray(cf.super) && Array.isArray(cf.big)
+    && Array.isArray(cf.mid) && Array.isArray(cf.small);
+  if (!valid) {
+    // 灰卡：保留"待接入数据源"骨架；港股北向显 "—"（与 v1 一致）；MOCK 仅作降级骨架
+    const c = MOCK_TECH.capital;
+    return renderPlaceholderCard('买卖资金分析',
+      '<div class="cap-row"><span class="cap-label">主力资金净流入</span>' +
+        '<span class="cap-val placeholder-text">待接入数据源</span></div>' +
+      '<div class="cap-sub"><div class="cap-sub-label">近5日主力净流入</div>' +
+        renderSkeletonBars(c.last5Bars.length, '待接入') + '</div>' +
+      '<div class="cap-row"><span class="cap-label">北向资金（陆股通）</span>' +
+        '<span class="cap-val">' + (isHK ? '—' : '待接入数据源') + '</span></div>' +
+      '<div class="cap-sub"><div class="cap-sub-label">资金流向占比（超大 / 大 / 中 / 小单）</div>' +
+        renderPercentBar('超大单', c.flows.super) +
+        renderPercentBar('大单', c.flows.big) +
+        renderPercentBar('中单', c.flows.mid) +
+        renderPercentBar('小单', c.flows.small) + '</div>' +
+      '<div class="cap-row"><span class="cap-label">量价关系</span>' +
+        '<span class="cap-val"><span class="price-vol-tag">待接入</span></span></div>' +
+      '<div class="cap-sub-label">数据槽位：s.capital_flow（陆股通 / 主力资金，待接入）</div>',
+      { empty: false });
+  }
+
+  const i = cf.main_net.length - 1;
+  const lastMain = cf.main_net[i];                 // 最新主力净流入（元）
+  const last5 = cf.main_net.slice(-5);             // 近5日主力净流入（元）
+  const lastDate = cf.dates[i];
+  const cur = s.currency || '¥';
+  const up = lastMain >= 0;
+
+  // 单日超/大/中/小净流入（元）→ 占 |合计| 比例（资金流占比条）
+  const ss = [cf.super[i], cf.big[i], cf.mid[i], cf.small[i]];
+  const totAbs = ss.reduce(function (a, b) { return a + Math.abs(b || 0); }, 0) || 1;
+  const pct = ss.map(function (v) { return Math.abs(v || 0) / totAbs * 100; });
+
+  // 近5日主力净流入迷你柱状（红涨绿跌）
+  const maxAbs = Math.max(1, Math.max.apply(null, last5.map(function (v) { return Math.abs(v || 0); })));
+  let bars = '';
+  last5.forEach(function (v) {
+    const h = Math.round(Math.abs(v || 0) / maxAbs * 100);
+    const cls = (v || 0) >= 0 ? 'up' : 'down';
+    bars += '<div class="cap5-bar ' + cls + '" style="height:' + h + '%"></div>';
+  });
+
   return renderPlaceholderCard('买卖资金分析',
-    '<div class="cap-row"><span class="cap-label">主力资金净流入</span>' +
-      '<span class="cap-val placeholder-text">待接入数据源</span></div>' +
+    '<div class="cap-row"><span class="cap-label">主力资金净流入（' + (lastDate || '') + '）</span>' +
+      '<span class="cap-val ' + (up ? 'up' : 'down') + '">' + fmtMoney(lastMain, cur) + '</span></div>' +
     '<div class="cap-sub"><div class="cap-sub-label">近5日主力净流入</div>' +
-      renderSkeletonBars(c.last5Bars.length, '待接入') + '</div>' +
+      '<div class="cap5-bars">' + bars + '</div></div>' +
     '<div class="cap-row"><span class="cap-label">北向资金（陆股通）</span>' +
       '<span class="cap-val">' + (isHK ? '—' : '待接入数据源') + '</span></div>' +
     '<div class="cap-sub"><div class="cap-sub-label">资金流向占比（超大 / 大 / 中 / 小单）</div>' +
-      renderPercentBar('超大单', c.flows.super) +
-      renderPercentBar('大单', c.flows.big) +
-      renderPercentBar('中单', c.flows.mid) +
-      renderPercentBar('小单', c.flows.small) + '</div>' +
+      renderPercentBar('超大单', pct[0], '#e74c3c') +
+      renderPercentBar('大单', pct[1], '#f0932b') +
+      renderPercentBar('中单', pct[2], '#4e9af1') +
+      renderPercentBar('小单', pct[3], '#27ae60') + '</div>' +
     '<div class="cap-row"><span class="cap-label">量价关系</span>' +
-      '<span class="cap-val"><span class="price-vol-tag">待接入</span></span></div>' +
-    '<div class="cap-sub-label">数据槽位：s.capital_flow（陆股通 / 主力资金，待接入）</div>',
+      '<span class="cap-val"><span class="price-vol-tag">数据已接入</span></span></div>',
     { empty: false });
+}
+
+// 金额格式化（元 → 亿/万，前端展示用）
+function fmtMoney(v, cur) {
+  cur = cur || '¥';
+  if (v == null || isNaN(v)) return '—';
+  const a = Math.abs(v);
+  if (a >= 1e8) return cur + (v / 1e8).toFixed(2) + '亿';
+  if (a >= 1e4) return cur + (v / 1e4).toFixed(2) + '万';
+  return cur + Math.round(v);
+}
+
+// 成交量迷你柱状（vol=[{date,vol(手)}] → 内联 SVG，底部对齐）
+function renderVolumeBars(vol) {
+  if (!Array.isArray(vol) || vol.length < 2) return '';
+  const W = 680, H = 120, PAD_B = 16;
+  let maxV = 0;
+  vol.forEach(function (v) { const x = v.vol || 0; if (x > maxV) maxV = x; });
+  if (maxV <= 0) return '';
+  const n = vol.length;
+  const bw = W / n;
+  let bars = '';
+  vol.forEach(function (v, idx) {
+    const x = v.vol || 0;
+    const h = Math.max(1, Math.round(x / maxV * (H - PAD_B)));
+    const y = H - h;
+    const fill = (idx === n - 1) ? '#4e9af1' : '#9bbce0';
+    bars += '<rect x="' + (idx * bw + bw * 0.1).toFixed(1) + '" y="' + y.toFixed(1) +
+      '" width="' + (bw * 0.8).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + fill + '"/>';
+  });
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" preserveAspectRatio="none" class="tech-vol-svg">' + bars + '</svg>';
 }
 
 // ============================================================================
@@ -882,11 +963,15 @@ function renderDividendCard(s, cur, isHK) {
 function renderIndustryPlaceholder(s) {
   const ind = s.industry || null;
   const hasTags = ind && ind.tags && ind.tags.length > 0;
+  const hasConcept = ind && ind.concept && ind.concept.length > 0;
   const hasPros = ind && ind.prosperity != null;
   const hasComp = ind && ind.comparables && ind.comparables.length > 0;
   let body = '<div class="cap-sub-label">行业标签</div>' +
     (hasTags ? ind.tags.map(t => '<span class="metric-tag">' + t + '</span>').join(' ')
              : '<div class="placeholder-empty sm">待接入（槽位 s.industry.tags）</div>') +
+    '<div class="cap-sub-label">概念板块</div>' +
+    (hasConcept ? ind.concept.map(t => '<span class="metric-tag concept">' + t + '</span>').join(' ')
+                : '<div class="placeholder-empty sm">待接入（槽位 s.industry.concept）</div>') +
     '<div class="cap-sub-label">行业估值分位</div>' +
     renderPercentBar('PE分位', ind && ind.pePercentile != null ? ind.pePercentile : null) +
     renderPercentBar('PB分位', ind && ind.pbPercentile != null ? ind.pbPercentile : null) +
