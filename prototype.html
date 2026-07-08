@@ -93,6 +93,12 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .tag { font-size: 11px; padding: 2px 8px; border-radius: 4px; color: #fff; }
 .tag.buy-tag { background: #e74c3c; }
 .tag.sell-tag { background: #27ae60; }
+.src-badge{font-size:10px;padding:1px 6px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.src-auto{background:#e8f3ff;color:#2f7ed8}
+.src-manual{background:#fff3e0;color:#e67e22}
+.src-note{font-size:11px;margin:6px 0 2px;color:#888}
+.src-note b{color:#333}
+.reset-link{color:#2f7ed8;cursor:pointer;text-decoration:underline;margin-left:4px}
 .mode-switch { display: flex; gap: 4px; margin-bottom: 12px; }
 .mode-btn { padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; border: 1px solid #ddd; background: #fff; transition: all .2s; }
 .mode-btn.active { background: #4e9af1; color: #fff; border-color: #4e9af1; }
@@ -308,7 +314,9 @@ function saveSettings() {
       buy_price: s.buy_price,
       buy_method: s.buy_method,
       sell_price: s.sell_price,
-      sell_method: s.sell_method
+      sell_method: s.sell_method,
+      buy_source: s.buy_source,
+      sell_source: s.sell_source
     };
   });
   localStorage.setItem('stockinsight_settings', JSON.stringify(settings));
@@ -326,9 +334,16 @@ function loadSettings() {
         s.buy_method = settings[key].buy_method || 'direct';
         s.sell_price = settings[key].sell_price;
         s.sell_method = settings[key].sell_method || 'direct';
+        s.buy_source = settings[key].buy_source || 'auto';
+        s.sell_source = settings[key].sell_source || 'auto';
+        // 迁移启发式：旧数据无 source 字段时，若价格明显偏离默认推算值则判定为手动填写
+        const c = s.current_price || 0;
+        if (s.buy_source === 'auto' && c > 0 && Math.abs(s.buy_price - c * 0.85) > c * 0.02) s.buy_source = 'manual';
+        if (s.sell_source === 'auto' && c > 0 && Math.abs(s.sell_price - c * 1.3) > c * 0.02) s.sell_source = 'manual';
       }
     });
   } catch(e) { console.warn('loadSettings error', e); }
+  recomputeAutoPrices();
 }
 
 function saveWatchlist() {
@@ -405,6 +420,8 @@ function init() {
               buy_method: 'direct',
               sell_price: d.current_price * 1.3 || 0,
               sell_method: 'direct',
+              buy_source: 'auto',
+              sell_source: 'auto',
               dividends: d.dividends || [],
               annual_dividends: d.annual_dividends || {},
               price_history: d.price_history || null,
@@ -415,7 +432,9 @@ function init() {
       });
     } catch(e) {}
   }
-  
+
+  recomputeAutoPrices();
+
   // Ensure default stocks are always in watchlist
   saveWatchlist();
   
@@ -523,7 +542,9 @@ function finishRefresh() {
   // Remove overlay
   const overlay = document.getElementById('refreshOverlay');
   if (overlay) overlay.remove();
-  
+
+  recomputeAutoPrices();
+
   // Update display
   saveWatchlist();
   renderSidebar();
@@ -592,8 +613,8 @@ function fetchFullData(stockId, code, market, name) {
       s.has_full_data = true;
       
       // Default buy/sell prices if not set
-      if (!s.buy_price || s.buy_price === 0) s.buy_price = parseFloat((data.current_price * 0.85).toFixed(2));
-      if (!s.sell_price || s.sell_price === 0) s.sell_price = parseFloat((data.current_price * 1.3).toFixed(2));
+      if (!s.buy_price || s.buy_price === 0) { s.buy_price = parseFloat((data.current_price * 0.85).toFixed(2)); s.buy_source = 'auto'; }
+      if (!s.sell_price || s.sell_price === 0) { s.sell_price = parseFloat((data.current_price * 1.3).toFixed(2)); s.sell_source = 'auto'; }
       
       // Save to localStorage
       saveCustomStockData(s);
@@ -763,6 +784,8 @@ function addStockByCode() {
         buy_method: 'direct',
         sell_price: current_price * 1.3,
         sell_method: 'direct',
+        buy_source: 'auto',
+        sell_source: 'auto',
         dividends: [],
         price_history: null
       };
@@ -771,6 +794,7 @@ function addStockByCode() {
       saveWatchlist();
       saveSettings();
       saveCustomStockData(newStock);
+      recomputeAutoPrices();
       renderSidebar();
       renderStockList();
       codeInput.value = '';
@@ -939,6 +963,7 @@ function renderStockList() {
       case 'mc': va = a.total_market_cap_yi; vb = b.total_market_cap_yi; break;
       case 'buydev': va = (a.buy_price - a.current_price) / a.current_price; vb = (b.buy_price - b.current_price) / b.current_price; break;
       case 'selldev': va = (a.sell_price - a.current_price) / a.current_price; vb = (b.sell_price - b.current_price) / b.current_price; break;
+      case 'arb': va = getArbSpacePct(a); vb = getArbSpacePct(b); va = va == null ? -1e9 : va; vb = vb == null ? -1e9 : vb; break;
       default: return 0;
     }
     return sc.asc ? va - vb : vb - va;
@@ -969,6 +994,9 @@ function renderStockList() {
     const isGreen = buyDevPct <= 0 && buyDevPct >= -10;
     const isRed = sellDevPct >= -10 && sellDevPct <= 10;
     const rowCls = isGreen ? 'row-green' : isRed ? 'row-red' : '';
+    const aSp = getArbSpacePct(s);
+    const aTxt = aSp == null ? '—' : '+' + aSp.toFixed(1) + '%';
+    const aCls = aSp == null ? '' : (aSp > 0 ? 'up' : 'down');
     
     return '<tr class="' + rowCls + '" onclick="showDetail(\'' + s.id + '\')" style="cursor:pointer">' +
       '<td><span class="name-cell">' + s.name + '</span><br><span class="symbol-cell">' + s.symbol + '</span>' +
@@ -982,6 +1010,7 @@ function renderStockList() {
       '<td class="num">' + formatMarketCap(s.total_market_cap_yi) + '</td>' +
       '<td class="num"><span class="' + buyCls + '">' + buySign + buyDevPct.toFixed(2) + '%</span> <span class="' + buyJ.cls + '" style="font-size:10px;padding:1px 4px;border-radius:2px">' + buyJ.text + '</span></td>' +
       '<td class="num"><span class="' + sellCls + '">' + sellSign + sellDevPct.toFixed(2) + '%</span> <span class="' + sellJ.cls + '" style="font-size:10px;padding:1px 4px;border-radius:2px">' + sellJ.text + '</span></td>' +
+      '<td class="num"><span class="' + aCls + '">' + aTxt + '</span></td>' +
       '</tr>';
   }).join('');
   
@@ -1001,6 +1030,7 @@ function renderStockList() {
     '<div class="sort-bar">' +
       '<span class="sort-tag' + (sc.field === 'buydev' ? ' active' : '') + '" onclick="sortStocks(\'buydev\')">距买入</span>' +
       '<span class="sort-tag' + (sc.field === 'selldev' ? ' active' : '') + '" onclick="sortStocks(\'selldev\')">距卖出</span>' +
+      '<span class="sort-tag' + (sc.field === 'arb' ? ' active' : '') + '" onclick="sortStocks(\'arb\')">套利空间</span>' +
       '<span class="sort-tag' + (sc.field === 'change' ? ' active' : '') + '" onclick="sortStocks(\'change\')">涨跌幅</span>' +
       '<span class="sort-tag' + (sc.field === 'pe' ? ' active' : '') + '" onclick="sortStocks(\'pe\')">PE</span>' +
       '<span class="sort-tag' + (sc.field === 'yield' ? ' active' : '') + '" onclick="sortStocks(\'yield\')">股息率</span>' +
@@ -1016,6 +1046,7 @@ function renderStockList() {
       '<th class="num">' + makeSortHead('总市值', 'mc') + '</th>' +
       '<th class="num">' + makeSortHead('距买入', 'buydev') + '</th>' +
       '<th class="num">' + makeSortHead('距卖出', 'selldev') + '</th>' +
+      '<th class="num">' + makeSortHead('套利空间', 'arb') + '</th>' +
     '</tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
@@ -1057,12 +1088,11 @@ function renderDetail() {
   const sellClsH = sellDevPctH > 0 ? 'up' : 'down';
   const buyJH = getBuyJudge(buyDevPctH);
   const sellJH = getSellJudge(sellDevPctH);
-  const arbPctH = s.buy_price > 0 ? (s.sell_price - s.buy_price) / s.buy_price * 100 : 0;
+  const arb = getArbSpacePct(s);
   const buyDevPct2 = curr > 0 ? (s.buy_price - curr) / curr * 100 : 0;
   const sellDevPct2 = curr > 0 ? (s.sell_price - curr) / curr * 100 : 0;
   const buyCls2 = buyDevPct2 > 0 ? 'up' : 'down';
   const sellCls2 = sellDevPct2 > 0 ? 'up' : 'down';
-  const arbPct = s.buy_price > 0 ? (s.sell_price - s.buy_price) / s.buy_price * 100 : 0;
   
   el.innerHTML = `
     <button class="back-btn" onclick="currentStockId=null;renderSidebar();renderStockList();">← 返回列表</button>
@@ -1085,7 +1115,7 @@ function renderDetail() {
         <span style="color:#ccc">|</span>
         <span>目标卖出 <b>${s.currency}${s.sell_price.toFixed(2)}</b> → 距现价 <span class="${sellCls2}" style="font-weight:600">${sellDevPct2>=0?'+':''}${sellDevPct2.toFixed(1)}%</span> <span class="${getSellJudge(sellDevPct2).cls}" style="font-size:11px;padding:1px 5px;border-radius:3px">${getSellJudge(sellDevPct2).text}</span></span>
         <span style="color:#ccc">|</span>
-        <span>套利空间 <b style="color:#4e9af1">+${arbPct.toFixed(1)}%</b></span>
+        <span>套利空间 <b style="color:#4e9af1">${arb==null?'—':'+'+arb.toFixed(1)+'%'}</b></span>
       </div>
       <div class="detail-metrics">
         <div class="metric-tag"><span class="label">PE TTM</span><span class="val">${s.pe_ttm.toFixed(2)}</span></div>
@@ -1136,18 +1166,27 @@ function renderPriceCard(s, side) {
   const isBuy = side === 'buy';
   const price = isBuy ? s.buy_price : s.sell_price;
   const mode = isBuy ? s.buy_method : s.sell_method;
+  const source = isBuy ? s.buy_source : s.sell_source;
+  const srcLabel = source === 'manual' ? '我填写的' : '系统建议';
+  const srcCls = source === 'manual' ? 'src-manual' : 'src-auto';
+  const sug = isBuy ? getSuggestedBuy(s) : getSuggestedSell(s);
+  const sugText = sug.basis === 'analysis' ? (s.currency + sug.price.toFixed(2)) : '—';
+  const arbHtml = isBuy ? '' : (() => { const a = getArbSpacePct(s); return a==null ? '—' : '+' + a.toFixed(1) + '%'; })();
   const modes = [
-    {key: 'direct', label: '价格'},
-    {key: 'pe', label: '目标PE'},
-    {key: 'yield', label: '股息率'},
-    {key: 'marketcap', label: '总市值'},
+    {key:'direct', label:'价格'}, {key:'pe', label:'目标PE'},
+    {key:'yield', label:'股息率'}, {key:'marketcap', label:'总市值'}
   ];
-  
   return `
     <div class="price-card ${side}">
       <div class="price-card-title">
         ${isBuy ? '买入价设定' : '卖出价设定'}
         <span class="tag ${side}-tag">${isBuy ? '买' : '卖'}</span>
+        <span class="src-badge ${srcCls}">${srcLabel}</span>
+      </div>
+      <div class="src-note ${srcCls}">
+        ${source === 'auto'
+          ? `分析建议价 <b>${sugText}</b>${isBuy ? '' : ` · 套利空间 <b>${arbHtml}</b>`} <span class="reset-link" onclick="resetToAuto('${s.id}','${side}')">↺ 重新计算</span>`
+          : `已手动填写 · <span class="reset-link" onclick="resetToAuto('${s.id}','${side}')">↺ 恢复建议价</span>`}
       </div>
       <div class="mode-switch">
         ${modes.map(m => `<div class="mode-btn ${mode === m.key ? 'active' : ''}" onclick="switchMode('${s.id}','${side}','${m.key}')">${m.label}</div>`).join('')}
@@ -1209,8 +1248,8 @@ function onInputChange(id, side, mode, value) {
   }
   
   if (price <= 0) return;
-  if (side === 'buy') s.buy_price = price;
-  else s.sell_price = price;
+  if (side === 'buy') { s.buy_price = price; s.buy_source = 'manual'; }
+  else { s.sell_price = price; s.sell_source = 'manual'; }
   
   saveSettings();
   updateCalcResults(s, 'buy');
@@ -1281,7 +1320,7 @@ function updateDeviation(s) {
   const el = document.getElementById('deviationBox');
   el.innerHTML = `
     <div class="dev-row arbitrage">
-      <span class="dev-label">目标套利空间 (${s.currency}${buyP.toFixed(2)} → ${s.currency}${sellP.toFixed(2)})</span>
+      <span class="dev-label">目标买卖价差 (${s.currency}${buyP.toFixed(2)} → ${s.currency}${sellP.toFixed(2)})</span>
       <span class="dev-val">${arbValid ? `${s.currency}${arbAbs.toFixed(2)} (+${arbPct.toFixed(2)}%)` : '<span class="judge-invalid">设定不合理：买入价 ≥ 卖出价</span>'}</span>
     </div>
     <div class="dev-row">
@@ -1971,6 +2010,64 @@ function calcSixGate(s) {
   const pass = dg.filter(g => g.verdict.cls === 'sg-pass').length;
   const fail = dg.filter(g => g.verdict.cls === 'sg-fail').length;
   return { sg, financial, noData, cur, price, pe, pb, dy, mcap, gates: [g1, g2, g3, g4, g5, g6], overall: sgOverall(pass, fail), g2fail, g6fail };
+}
+
+// ============= SUGGESTED PRICE HELPERS (套利空间恒用乐观价) =============
+function getGates(s) {
+  if (s._gates) return s._gates;
+  const d = calcSixGate(s);
+  s._gates = d;
+  return d;
+}
+function getSuggestedBuy(s) {
+  const d = getGates(s);
+  const sc = d.gates[4].scenario;
+  const curr = s.current_price || 0;
+  if (sc && sc.priceP != null) return { price: sc.priceP, basis: 'analysis' };
+  if (curr > 0) return { price: +(curr * 0.85).toFixed(2), basis: 'fallback' };
+  return { price: 0, basis: 'fallback' };
+}
+function getSuggestedSell(s) {
+  const d = getGates(s);
+  const sc = d.gates[4].scenario;
+  const curr = s.current_price || 0;
+  if (sc && sc.priceO != null) return { price: sc.priceO, basis: 'analysis' };
+  if (curr > 0) return { price: +(curr * 1.3).toFixed(2), basis: 'fallback' };
+  return { price: 0, basis: 'fallback' };
+}
+function getEffBuy(s) { return s.buy_source === 'manual' ? s.buy_price : getSuggestedBuy(s).price; }
+function getEffSell(s) { return s.sell_source === 'manual' ? s.sell_price : getSuggestedSell(s).price; }
+
+function recomputeAutoPrices() {
+  if (!allStocks || !allStocks.length) return;
+  allStocks.forEach(s => {
+    s._gates = null;
+    if (s.buy_source === 'auto') { const r = getSuggestedBuy(s); if (r.price > 0) s.buy_price = r.price; }
+    if (s.sell_source === 'auto') { const r = getSuggestedSell(s); if (r.price > 0) s.sell_price = r.price; }
+  });
+}
+function resetToAuto(id, side) {
+  const s = allStocks.find(x => x.id === id);
+  if (!s) return;
+  if (side === 'buy') s.buy_source = 'auto'; else s.sell_source = 'auto';
+  s._gates = null;
+  recomputeAutoPrices();
+  saveSettings();
+  renderDetail();
+}
+
+function getArbSpacePct(s) {
+  try {
+    const curr = s.current_price || 0;
+    if (curr <= 0) return null;
+    if (s.sell_source !== 'manual') {
+      const sug = getSuggestedSell(s);
+      if (sug.basis === 'fallback') return null; // 无六关分析(含首次加载 source=undefined) → 显 "—"
+    }
+    const sell = getEffSell(s);
+    if (sell <= 0) return null;
+    return (sell - curr) / curr * 100;
+  } catch (e) { return null; }
 }
 
 // ============= SIX-GATE VIEW MODE TOGGLE =============
