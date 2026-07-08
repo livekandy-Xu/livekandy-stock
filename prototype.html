@@ -295,6 +295,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 // ============= STATE =============
 let currentStockId = null;
 let sgViewMode = 'single';  // 'single' = 个股六关视图, 'overview' = 跨公司六关总览
+let homeView = 'list';  // 'list' = 自选股列表, 'overview' = 跨公司六关总览首页视图
 let allStocks = [];  // merged: REAL_STOCK_DATA + custom stocks from localStorage
 
 // ============= LOCALSTORAGE =============
@@ -1026,6 +1027,7 @@ function renderStockList() {
       '<h1>自选股</h1>' +
       '<p>共' + allStocks.length + '只 | 点击表头排序 | 红色行=接近卖出目标，绿色行=接近买入目标</p>' +
       '<button class="refresh-btn" id="refreshBtnList" onclick="refreshAllStockData()">刷新行情</button>' +
+      '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showHomeOverview()">📊 跨公司六关总览</button>' +
     '</div>' +
     '<div class="sort-bar">' +
       '<span class="sort-tag' + (sc.field === 'buydev' ? ' active' : '') + '" onclick="sortStocks(\'buydev\')">距买入</span>' +
@@ -1128,7 +1130,7 @@ function renderDetail() {
     <div id="dataStatusBox" class="section-box" style="margin-bottom:12px"></div>
     
     <!-- Buy/Sell Price Setting -->
-    <div class="price-grid">
+    <div class="price-grid" id="priceGrid">
       ${renderPriceCard(s, 'buy')}
       ${renderPriceCard(s, 'sell')}
     </div>
@@ -1146,10 +1148,6 @@ function renderDetail() {
     <div class="section-box" id="intrinsicValueBox"></div>
 
     <!-- Four Masters Intrinsic Value (AI伯克希尔框架) -->
-    <div class="sg-toggle" id="sgToggle">
-      <button class="sg-toggle-btn active" onclick="setSgView('single')">个股六关</button>
-      <button class="sg-toggle-btn" onclick="setSgView('overview')">跨公司总览</button>
-    </div>
     <div class="section-box" id="masterValueBox"></div>
 
     <!-- SOTP Valuation -->
@@ -1172,6 +1170,7 @@ function renderPriceCard(s, side) {
   const sug = isBuy ? getSuggestedBuy(s) : getSuggestedSell(s);
   const sugText = sug.basis === 'analysis' ? (s.currency + sug.price.toFixed(2)) : '—';
   const arbHtml = isBuy ? '' : (() => { const a = getArbSpacePct(s); return a==null ? '—' : '+' + a.toFixed(1) + '%'; })();
+  const sugArb = isBuy ? '' : (() => { const ss = getSuggestedSell(s); if (ss.basis === 'fallback' || !(s.current_price > 0)) return '—'; const pct = (ss.price - s.current_price) / s.current_price * 100; return (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%'; })();
   const modes = [
     {key:'direct', label:'价格'}, {key:'pe', label:'目标PE'},
     {key:'yield', label:'股息率'}, {key:'marketcap', label:'总市值'}
@@ -1186,7 +1185,7 @@ function renderPriceCard(s, side) {
       <div class="src-note ${srcCls}">
         ${source === 'auto'
           ? `分析建议价 <b>${sugText}</b>${isBuy ? '' : ` · 套利空间 <b>${arbHtml}</b>`} <span class="reset-link" onclick="resetToAuto('${s.id}','${side}')">↺ 重新计算</span>`
-          : `已手动填写 · <span class="reset-link" onclick="resetToAuto('${s.id}','${side}')">↺ 恢复建议价</span>`}
+          : `已手动填写 · <span class="reset-link" onclick="resetToAuto('${s.id}','${side}')">↺ 恢复建议价</span> · ${isBuy ? '建议买入价' : '建议卖出价'} <b>${sugText}</b>${isBuy ? '' : ` · 套利空间 <b>${sugArb}</b>`}`}
       </div>
       <div class="mode-switch">
         ${modes.map(m => `<div class="mode-btn ${mode === m.key ? 'active' : ''}" onclick="switchMode('${s.id}','${side}','${m.key}')">${m.label}</div>`).join('')}
@@ -1264,6 +1263,9 @@ function onInputChange(id, side, mode, value) {
   updateSOTP(s);
   updateDividendHistory(s);
   renderSidebar();
+  // #4 FIX: 重新渲染价格卡，使来源徽标(系统建议/我填写的)随手动输入切换
+  const pg = document.getElementById('priceGrid');
+  if (pg) { pg.innerHTML = renderPriceCard(s, 'buy') + renderPriceCard(s, 'sell'); updateInputArea(s, 'buy'); updateInputArea(s, 'sell'); }
 }
 
 function updateCalcResults(s, side) {
@@ -2080,8 +2082,18 @@ function setSgView(mode) {
 }
 
 // 跨公司六关总览对比表：复用 calcSixGate 引擎，遍历 allStocks 渲染一张对比表
-function renderSixGateOverview() {
-  const el = document.getElementById('masterValueBox');
+function showHomeOverview() {
+  homeView = 'overview';
+  const el = document.getElementById('mainContent');
+  el.innerHTML = `
+    <button class="back-btn" onclick="homeView='list';renderStockList();">← 返回列表</button>
+    <div class="section-box" id="homeOverviewBox"></div>
+  `;
+  renderSixGateOverview('homeOverviewBox');
+}
+
+function renderSixGateOverview(targetId) {
+  const el = document.getElementById(targetId || 'masterValueBox');
   if (!el) return;
 
   // 渲染单关单元格：彩色圆点 + 星标；无数据行显灰色「—」
