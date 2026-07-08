@@ -348,3 +348,54 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .news-title { flex:1; color:#333; }
 .news-time { font-size:11px; color:#aaa; flex-shrink:0; }
 .price-vol-tag { font-size:11px; padding:1px 6px; border-radius:4px; background:#f5f5f5; color:#999; }
+
+/* ===== 详情页三面板 v1（技术面/基本面/情绪面 专业版） ===== */
+/* 技术面 K线 SVG 主图 */
+.tech-kline-svg { width:100%; height:auto; display:block; background:#fff; border:1px solid #eef; border-radius:8px; }
+.tech-mini-svg { display:block; width:100%; }
+
+/* 周期切换按钮 */
+.period-bar { display:flex; gap:6px; margin:12px 0 8px; flex-wrap:wrap; }
+.period-btn { padding:5px 14px; border-radius:6px; border:1px solid #ddd; background:#fff; font-size:12px; color:#666; cursor:pointer; transition:all .15s; }
+.period-btn:hover { border-color:#4e9af1; color:#4e9af1; }
+.period-btn.active { background:#4e9af1; color:#fff; border-color:#4e9af1; }
+
+/* MA 图例 + 多/空头排列 */
+.kline-ma-legend { display:flex; gap:14px; font-size:12px; align-items:center; flex-wrap:wrap; margin:4px 0; }
+.ma-arrange { font-size:11px; padding:1px 8px; border-radius:10px; }
+.ma-arrange.up { background:#ffebee; color:#c62828; }
+.ma-arrange.down { background:#e8f5e9; color:#2e7d32; }
+.ma-arrange.flat { background:#f5f5f5; color:#888; }
+
+/* 区间极值摘要 */
+.kline-summary { display:flex; gap:16px; font-size:12px; color:#666; flex-wrap:wrap; margin:6px 0; }
+.kline-summary b { font-weight:600; }
+
+/* 技术指标卡 */
+.kline-indicators { display:flex; gap:12px; flex-wrap:wrap; margin-top:10px; }
+.indicator-card { flex:1; min-width:140px; background:#fafbfc; border:1px solid #eef; border-radius:8px; padding:10px 12px; }
+.indicator-name { font-size:12px; color:#888; }
+.indicator-val { font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
+.indicator-sub { font-size:12px; color:#666; }
+.indicator-tag { display:inline-block; margin-top:6px; font-size:11px; padding:1px 8px; border-radius:10px; background:#f5f5f5; color:#888; }
+.indicator-tag.rsi-overbought { background:#ffebee; color:#c62828; }
+.indicator-tag.rsi-oversold { background:#e8f5e9; color:#2e7d32; }
+.indicator-tag.macd-gold { background:#e8f5e9; color:#2e7d32; }
+.indicator-tag.macd-dead { background:#ffebee; color:#c62828; }
+
+/* 成交量副图 + 量价关系提示 */
+.kline-volume { margin-top:12px; }
+.kline-pv-hint { margin-top:10px; }
+.kline-pv-hint .price-vol-tag { margin-right:6px; }
+
+/* 六关联动摘要行 */
+.linkage-row { display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid #f4f4f6; font-size:13px; }
+.linkage-row:last-child { border-bottom:none; }
+.linkage-row .cap-label { flex:0 0 auto; color:#666; }
+.linkage-sub { font-size:11px; color:#aaa; margin-left:auto; text-align:right; }
+
+/* 分红迷你柱状 */
+.div-mini-bars { display:flex; align-items:flex-end; gap:10px; height:80px; padding:8px 0; }
+.div-mini-bar-wrap { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; flex:1; }
+.div-mini-bar { width:60%; background:linear-gradient(180deg,#4e9af1,#8ec5ff); border-radius:3px 3px 0 0; min-height:2px; }
+.div-mini-yr { font-size:10px; color:#999; margin-top:3px; }
