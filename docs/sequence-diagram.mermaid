@@ -1,0 +1,38 @@
+sequenceDiagram
+    autonumber
+    participant Browser as 浏览器
+    participant Data as real_data.js / business_segments.js
+    participant State as js/state.js
+    participant Modules as js/*.js (data/sidebar/list/detail/intrinsic/sixgate/sotp)
+    participant App as js/app.js
+    participant DOM as #sidebarStocks / #mainContent
+
+    Browser->>Data: 加载（定义 REAL_STOCK_DATA, BUSINESS_SEGMENTS）
+    Browser->>State: 加载（声明全局 let/const + 定义 init 等函数，不调用）
+    Browser->>Modules: 顺序加载（仅定义函数，无顶层执行）
+    Browser->>App: 加载（定义 updateCalculations 等 + 末尾 init();）
+
+    Note over App: app.js 末尾执行 init()
+    App->>State: init()
+    State->>Data: typeof REAL_STOCK_DATA 检查
+    State->>State: allStocks = [...REAL_STOCK_DATA] + localStorage 自定义股
+    State->>Modules: recomputeAutoPrices() (sixgate.js) 计算建议买卖价
+    State->>State: saveWatchlist()
+    State->>State: loadSettings() 内部再次 recomputeAutoPrices()
+    State->>Modules: renderSidebar() (sidebar.js)
+    Modules->>DOM: 填充 #sidebarStocks
+    State->>Modules: renderStockList() (list.js)
+    Modules->>DOM: 渲染 #mainContent 列表页
+
+    Note over Browser,DOM: ---- 用户交互：点击某只股票 ----
+    Browser->>Modules: showDetail(stockId) (detail.js)
+    Modules->>DOM: renderDetail() 渲染详情骨架
+    Modules->>Modules: updateCalcResults() + updateDeviation() (detail.js)
+    Modules->>Modules: updateEvaluation() (detail.js)
+    Modules->>Modules: calcIntrinsicValues() (intrinsic.js)
+    Modules->>Modules: updateIntrinsicValue() (intrinsic.js)
+    Modules->>Modules: updateSixGateView() (sixgate.js)
+    Modules->>Modules: updateSOTP() (sotp.js)
+    Modules->>Modules: updateDividendHistory() (sotp.js)
+    Modules->>Modules: updateDataStatus() (sidebar.js)
+    Modules->>DOM: 详情页全部字段刷新完成

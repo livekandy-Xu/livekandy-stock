@@ -1,102 +1,22 @@
 'use strict';
 /*
  * qa_detailv2_test.cjs
- * 逻辑级 + 语法级回归测试：验证 StockInsight prototype.html 的 4 项增量改动。
+ * 逻辑级 + 语法级回归测试：验证 StockInsight 模块化源码的 4 项增量改动。
  * 运行: node qa_detailv2_test.cjs
- * 说明: 用托管 node 加载真实 real_data.js + 内联 <script>，提供 DOM/localStorage/window 桩，
- *       在 vm 沙箱中执行，抽取纯逻辑函数做断言（渲染函数由静态审查 + 桩调用覆盖）。
+ * 说明: 用托管 node 通过 qa_modular_loader.cjs 拼接真实 real_data.js +
+ *       business_segments.js + js/*.js，在 vm 沙箱中单次执行，抽取纯逻辑
+ *       函数做断言（渲染函数由桩调用覆盖）；并用 node --check 校验每个 js/*.js。
  */
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { loadModular, LOAD_ORDER } = require('./qa_modular_loader.cjs');
 
 const NODE = 'C:\\Users\\honor\\.workbuddy\\binaries\\node\\versions\\22.22.2\\node.exe';
 const DIR = 'd:\\WorkBuddy\\StockInsight';
-const HTML_PATH = path.join(DIR, 'prototype.html');
-const DATA_PATH = path.join(DIR, 'real_data.js');
-const CHECK_TMP = path.join(DIR, 'qa_detailv2_script_check.cjs');
-
-// ===================== 桩 (stubs) =====================
-function makeEl(id) {
-  return {
-    id: id || '',
-    innerHTML: '',
-    textContent: '',
-    value: '',
-    className: '',
-    style: {},
-    classList: {
-      _s: new Set(),
-      add(c) { this._s.add(c); },
-      remove(c) { this._s.delete(c); },
-      toggle(c, f) {
-        if (f === undefined) { this._s.has(c) ? this._s.delete(c) : this._s.add(c); }
-        else { f ? this._s.add(c) : this._s.delete(c); }
-      },
-      contains(c) { return this._s.has(c); }
-    },
-    querySelectorAll() { return []; },
-    querySelector() { return null; },
-    appendChild() { return null; },
-    removeChild() {},
-    remove() {},
-    addEventListener() {},
-    setAttribute() {},
-    getAttribute() { return null; },
-    getContext() { return null; }
-  };
-}
-const elCache = {};
-const documentStub = {
-  getElementById(id) { if (!elCache[id]) elCache[id] = makeEl(id); return elCache[id]; },
-  createElement() { return makeEl(); },
-  querySelector() { return null; },
-  querySelectorAll() { return []; },
-  addEventListener() {},
-  body: makeEl('body')
-};
-const lsMap = new Map();
-const localStorageStub = {
-  getItem(k) { return lsMap.has(k) ? lsMap.get(k) : null; },
-  setItem(k, v) { lsMap.set(k, String(v)); },
-  removeItem(k) { lsMap.delete(k); },
-  clear() { lsMap.clear(); }
-};
-
-// ===================== 构建沙箱 =====================
-const sandbox = {
-  document: documentStub,
-  localStorage: localStorageStub,
-  console: console,
-  setTimeout: function () { return 0; },   // no-op：避免异步副作用（如 SOTP 画图）
-  clearTimeout: function () {},
-  // fetch 是浏览器全局；onInputChange 链路中的后端 API 调用依赖它。桩返回一个已 resolve 的响应。
-  fetch: function () {
-    return Promise.resolve({
-      ok: true, status: 200,
-      json: function () { return Promise.resolve({}); },
-      text: function () { return Promise.resolve(''); }
-    });
-  },
-  _sortConfig: { field: 'buydev', asc: true }
-};
-const context = vm.createContext(sandbox);
-sandbox.window = sandbox; // window 指向全局，使 window._sortConfig 可用
-
-// ===================== 读取并抽取脚本 =====================
-const html = fs.readFileSync(HTML_PATH, 'utf8');
-const dataJs = fs.readFileSync(DATA_PATH, 'utf8');
-
-const inlineMatch = html.match(/<script>([\s\S]*?)<\/script>/);
-if (!inlineMatch) {
-  console.error('FATAL: 未能从 prototype.html 抽取内联 <script>');
-  process.exit(2);
-}
-let mainScript = inlineMatch[1];
-
-// 移除脚本末尾的自动 init(); 调用（改为由测试显式调用，便于捕获错误）
-mainScript = mainScript.replace(/init\(\);\s*$/, '');
+const REPORT_PATH = path.join(DIR, 'qa_detailv2_report.md');
+const JS_FILES = LOAD_ORDER.filter(f => f.startsWith('js/'));
 
 // 暴露对 let 状态(homeView/allStocks)与 init 的访问（闭包，共享同一词法作用域）
 const EPILOGUE = [
@@ -108,13 +28,11 @@ const EPILOGUE = [
   '};'
 ].join('\n');
 
-const combined = dataJs + '\n;\n' + mainScript + '\n;\n' + EPILOGUE;
-
-let runErr = null;
-try {
-  vm.runInContext(combined, context, { filename: 'stockinsight_combined.js' });
-} catch (e) {
-  runErr = e;
+// ===================== 加载模块化源码（单次 vm 运行） =====================
+const { context, runErr, combined } = loadModular(DIR, { epilogue: EPILOGUE, neutralizeInit: true });
+if (runErr) {
+  console.error('[FATAL] 模块化源码合并运行抛错: ' + (runErr.stack || runErr));
+  process.exit(2);
 }
 
 // ===================== 断言基础设施 =====================
@@ -137,14 +55,14 @@ const ready = !!api && typeof context.showHomeOverview === 'function'
   && typeof context.renderStockList === 'function';
 
 if (!ready) {
-  console.error('FATAL: 沙箱未正确暴露函数定义。runErr=' + (runErr ? (runErr.message || runErr) : 'none'));
+  console.error('[FATAL] 沙箱未正确暴露函数定义。runErr=' + (runErr ? (runErr.message || runErr) : 'none'));
   process.exit(2);
 }
 
-// 显式初始化（填充 allStocks）
-try { api.runInit(); } catch (e) { /* runInit 内部已捕获 */ }
-const initErr = context.__initErr || (runErr ? (runErr.message || String(runErr)) : null);
+// init() 已在 loadModular 内（neutralizeInit）执行并填充 allStocks
+const initErr = context.__initErr || null;
 const allStocks = api.getStocks() || [];
+const documentStub = context.document; // 与 loader 内同一 sandbox.document
 
 // helper：构造/查找测试标的
 function findStock(sym) { return api.getStockBySymbol(sym); }
@@ -182,16 +100,18 @@ try {
   record('A', 'A1/A2/A3 执行异常', false, 'EXCEPTION: ' + (e.message || e));
 }
 
-// ===================== 场景 B：详情页 sg-toggle 已删除（静态审查） =====================
+// ===================== 场景 B：详情页 sg-toggle 已删除（静态审查，针对合并 JS 源码） =====================
 try {
-  const noSgToggleId = !/id="sgToggle"/.test(html);          // 无 HTML 属性 id="sgToggle"
-  const noOverviewCall = !/setSgView\(['"]overview['"]\)/.test(html); // 无 setSgView('overview') 调用
-  const setSgViewOnlyDefined = (html.match(/function\s+setSgView\s*\(/g) || []).length === 1
-    && (html.match(/setSgView\s*\(/g) || []).length === 1;   // setSgView 仅定义、无任何调用
+  // 原脚本检查 prototype.html 内联 <script>；模块化后改为检查合并后的 JS 源码。
+  const src = combined || '';
+  const noSgToggleId = !/id="sgToggle"/.test(src);          // 无 HTML 属性 id="sgToggle"
+  const noOverviewCall = !/setSgView\(['"]overview['"]\)/.test(src); // 无 setSgView('overview') 调用
+  const setSgViewOnlyDefined = (src.match(/function\s+setSgView\s*\(/g) || []).length === 1
+    && (src.match(/setSgView\s*\(/g) || []).length === 1;   // setSgView 仅定义、无任何调用
   const b1 = noSgToggleId;
   const b2 = noOverviewCall && setSgViewOnlyDefined;
-  record('B', 'B1 文件中已无 id="sgToggle"', b1, 'no id="sgToggle"=' + b1);
-  record('B', 'B2 detail 模板无 setSgView(\'overview\') 调用（且 setSgView 仅定义无调用）', b2,
+  record('B', 'B1 合并 JS 源码中已无 id="sgToggle"', b1, 'no id="sgToggle"=' + b1);
+  record('B', 'B2 详情模板无 setSgView(\'overview\') 调用（且 setSgView 仅定义无调用）', b2,
     '无 overview 调用=' + noOverviewCall + ', setSgView仅定义=' + setSgViewOnlyDefined);
 } catch (e) {
   record('B', 'B1/B2 执行异常', false, 'EXCEPTION: ' + (e.message || e));
@@ -288,17 +208,24 @@ try {
   record('E', 'E 执行异常', false, 'EXCEPTION: ' + (e.message || e));
 }
 
-// ===================== 场景 F：整段 <script> 语法检查 =====================
+// ===================== 场景 F：每个 js/*.js 语法检查（node --check） =====================
 try {
-  fs.writeFileSync(CHECK_TMP, mainScript, 'utf8');
-  let fPass = true, fErr = '';
-  try {
-    execFileSync(NODE, ['--check', CHECK_TMP], { stdio: 'pipe' });
-  } catch (e) {
-    fPass = false;
-    fErr = e.stderr ? e.stderr.toString() : (e.stdout ? e.stdout.toString() : e.message);
+  let allJsOk = true;
+  const jsDetail = [];
+  for (const f of JS_FILES) {
+    const fp = path.join(DIR, f);
+    let fPass = true, fErr = '';
+    try {
+      execFileSync(NODE, ['--check', fp], { stdio: 'pipe' });
+    } catch (e) {
+      fPass = false;
+      fErr = e.stderr ? e.stderr.toString() : (e.stdout ? e.stdout.toString() : e.message);
+    }
+    if (!fPass) { allJsOk = false; jsDetail.push(f + ' FAIL: ' + fErr.trim()); }
+    else { jsDetail.push(f + ' OK'); }
+    record('F', 'F node --check ' + f, fPass, fPass ? 'OK' : fErr.trim());
   }
-  record('F', 'F 整段内联 <script> node --check 语法通过', fPass, fPass ? 'OK' : fErr.trim());
+  record('F', 'F 所有 js/*.js 语法检查整体通过', allJsOk, jsDetail.join(' | '));
 } catch (e) {
   record('F', 'F 执行异常', false, 'EXCEPTION: ' + (e.message || e));
 }
@@ -319,18 +246,17 @@ scenarios.forEach(s => { if (scenStatus[s].pass) passScen++; else failScen.push(
 
 const allPass = failScen.length === 0;
 // 智能路由判定：本测试仅验证源码行为；失败即视为源码 Bug → 反馈工程师。
-// （若失败由桩/测试脚本自身引起，应在交付前于本文件内自修；此处假设脚本已自洽。）
 const routing = allPass ? 'NoOne' : 'Engineer(寇豆码)';
 
 // ===================== 报告 =====================
-function line(s) { return s; }
 const out = [];
-out.push('================ StockInsight detailv2 回归测试报告 ================');
+out.push('================ StockInsight detailv2 模块化回归测试报告 ================');
 out.push('测试脚本 : qa_detailv2_test.cjs');
 out.push('Node      : ' + (() => { try { return require('child_process').execFileSync(NODE, ['--version'], { stdio: 'pipe' }).toString().trim(); } catch (e) { return NODE; } })());
 out.push('数据条数  : allStocks = ' + allStocks.length + (initErr ? '  (init 提示: ' + initErr + ')' : '  (init 正常)'));
+out.push('加载方式  : qa_modular_loader.cjs 拼接 real_data.js + business_segments.js + js/*.js 单次 vm 运行');
 out.push('');
-const names = { A: '首页「跨公司六关总览」入口', B: '详情页 sg-toggle 已删除', C: '手动展示建议买入/卖出价+套利空间', D: '来源徽标切换(#4修复)', E: '港股 sugArb 降级为「—」', F: '整段 <script> 语法' };
+const names = { A: '首页「跨公司六关总览」入口', B: '详情页 sg-toggle 已删除(合并JS静态审查)', C: '手动展示建议买入/卖出价+套利空间', D: '来源徽标切换(#4修复)', E: '港股 sugArb 降级为「—」', F: '各 js/*.js 语法' };
 scenarios.forEach(s => {
   const st = scenStatus[s];
   out.push('[场景 ' + s + '] ' + names[s] + '  ' + (st.pass ? 'PASS' : 'FAIL') + '  (' + st.subCount + ' 子项)');
@@ -353,8 +279,6 @@ out.push('==================================================================');
 
 const report = out.join('\n');
 console.log(report);
-
-// 清理临时语法检查文件
-try { fs.unlinkSync(CHECK_TMP); } catch (e) {}
+try { fs.writeFileSync(REPORT_PATH, report, 'utf8'); } catch (e) {}
 
 process.exit(allPass ? 0 : 1);
