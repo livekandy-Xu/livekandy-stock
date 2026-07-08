@@ -1,31 +1,39 @@
 sequenceDiagram
     participant U as 用户
-    participant SD as showDetail(包装)
-    participant RD as renderDetail(包装)
-    participant ORD as _origRenderDetail
-    participant IT as injectDetailTabs
-    participant ST as switchDetailTab
-    participant TP as renderTechPanel(s)
+    participant T as switchDetailTab
+    participant P as showDetailPane
+    participant TP as renderTechPanel/renderTechKline
+    participant C as TechCompute(aggPeriod/MA/RSI/MACD/KDJ)
+    participant S as SVGChart(renderLineChartSVG)
+    participant FP as renderFundamentalPanel
+    participant G as calcSixGate/calcIntrinsicValues
 
-    Note over SD: currentDetailTab='trade'
-    U->>SD: 点击股票
-    SD->>RD: _origShowDetail(id)
-    RD->>ORD: 原逻辑写 #mainContent
-    ORD-->>RD: 买卖测算整页HTML
-    RD->>IT: 注入Tab栏+包pane
-    IT->>IT: #tab-trade=原内容; 建3个空pane
-    IT->>IT: 按 currentDetailTab 显隐(→trade)
+    U->>T: switchDetailTab('tech')
+    T->>P: showDetailPane('tech', s)
+    P->>TP: renderTechPanel(s)  %% 读 currentTechPeriod(默认'1y')
+    TP->>C: aggPeriod(dates,closes,highs,lows,'1y')
+    C-->>TP: {dates,closes,highs,lows}(切片)
+    TP->>C: calcMA(×3) / calcRSI / calcMACD / calcKDJ(highs,lows)
+    C-->>TP: MA[]/RSI[]/MACD{}/KDJ{}
+    TP->>S: renderLineChartSVG({dates,closes,currency,period,highs,lows})
+    S-->>TP: SVG字符串
+    TP-->>P: 写入 #techKline(.kline-chart-wrap/.kline-indicators)
+    P-->>U: 技术面渲染完成
 
-    U->>ST: 点击"技术面"
-    ST->>ST: currentDetailTab='tech'
-    ST->>ST: 隐藏#tab-trade; 显示#tab-tech
-    ST->>TP: renderTechPanel(s)
-    TP->>TP: 用 MOCK_TECH 填 #tab-tech
-    ST->>ST: scrollTo(0,0)
+    Note over U,TP: 周期切换（仅重算重绘 K线区，不破坏买卖测算）
+    U->>TP: switchTechPeriod('week')  %% 按钮 onclick
+    TP->>C: aggPeriod(...,'week')
+    C-->>TP: 周线聚合
+    TP->>C: 重算 MA/RSI/MACD/KDJ
+    TP->>S: renderLineChartSVG(周线)
+    TP-->>P: 重写 #techKline 内容（当前激活按钮高亮）
 
-    U->>ST: 点击"买卖测算"
-    ST->>ST: currentDetailTab='trade'
-    ST->>ST: 显示#tab-trade(不重渲染,保留输入)
-    ST->>ST: scrollTo(0,0)
+    U->>T: switchDetailTab('fund')
+    T->>P: showDetailPane('fund', s)
+    P->>FP: renderFundamentalPanel(s)
+    FP->>G: calcSixGate(s) → six
+    FP->>G: calcIntrinsicValues(s) → ivs
+    G-->>FP: six.overall / six.gates[4].verdict / comp.devPct
+    FP-->>P: 写入 #fundValuation/#fundSixgate/#fundLinkage/#fundDividend
 
-    Note over U,TP: switchMode(id,side,mode) 也经 renderDetail 包装链<br/>重渲染后 currentDetailTab 仍为'trade'，买卖测算交互无影响
+    Note over T,P: 不变量：切回 'trade' 仅 display 切换 + scrollTop=0，永不重渲染买卖测算

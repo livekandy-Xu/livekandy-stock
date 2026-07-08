@@ -1,50 +1,47 @@
 classDiagram
-    class Globals {
-        <<global var>>
-        +string currentDetailTab = 'trade'
-        +function showDetail(id)
-        +function renderDetail()
+    class TechCompute {
+        +aggPeriod(dates, closes, highs, lows, period) dict
+        +calcMA(closes, n) num[]
+        +calcRSI(closes, n) num[]
+        +calcMACD(closes, fast, slow, signal) dict
+        +calcKDJ(closes, n, k, d, highs, lows) dict
+        +findExtremes(closes, dates) dict
     }
-    class PanelsModule {
-        <<js/panels.js>>
-        +injectDetailTabs()
-        +renderDetailTabBar(active) string
-        +switchDetailTab(tab)
-        +renderPlaceholderCard(title, bodyHTML, opts) string
+    class SVGChart {
+        +renderLineChartSVG(opts) string
+        +renderMiniTrendSVG(values, opts) string
+    }
+    class Panels {
         +renderTechPanel(s)
+        +renderTechKline(s)
+        +switchTechPeriod(period)
         +renderFundamentalPanel(s)
         +renderSentimentPanel(s)
+        -currentTechPeriod: string
     }
-    class MockTech {
-        <<const MOCK_TECH>>
-        +kline: {note, period, periods[], ma[]}
-        +capital: {mainNetInflow, last5Bars[], northbound, flows{}, priceVolLabel}
+    class PriceHistory {
+        dates: string[]
+        closes: number[]
+        highs: number[]
+        lows: number[]
+        volumes: number~optional~
     }
-    class MockFundamental {
-        <<const MOCK_FUNDAMENTAL>>
-        +financials: {revenue, netProfit, grossMargin, roe}
-        +reports: {income[], balance[], cashflow[]}
-        +capability: {scores{}}
-        +industry: {tags[], pePercentile, pbPercentile, prosperity, comparables[]}
-        +policy: {timeline[], stance}
+    class SixGateResult {
+        noData: bool
+        overall: dict
+        gates: Gate[6]
     }
-    class MockSentiment {
-        <<const MOCK_SENTIMENT>>
-        +news: {title, sentiment, time}[]
-        +newsSentimentDist: {pos, neu, neg}
-        +heat: {searchTrend[], discussTrend[], rank, socialBullBear{}}
+    class IntrinsicResult {
+        results: Model[]
+        +find(综合估值)
     }
-    class DOMContainers {
-        <<ids in #mainContent>>
-        +#detailTabBar
-        +#tab-trade
-        +#tab-tech / #tab-fund / #tab-sent
-        +#techKline / #techCapital
-        +#fundFinancials / #fundIndustry / #fundPolicy
-        +#sentNews / #sentHeat
+    class SentimentSlots {
+        news: News[]
+        heat: Heat
     }
-    Globals <.. PanelsModule : 包装 showDetail/renderDetail
-    PanelsModule ..> MockTech : 读取
-    PanelsModule ..> MockFundamental : 读取
-    PanelsModule ..> MockSentiment : 读取
-    PanelsModule ..> DOMContainers : 写入
+    Panels ..> TechCompute : 调用
+    Panels ..> SVGChart : 调用
+    Panels ..> SixGateResult : calcSixGate(s)
+    Panels ..> IntrinsicResult : calcIntrinsicValues(s)
+    Panels ..> SentimentSlots : 读取槽位
+    PriceHistory <.. TechCompute : 输入
