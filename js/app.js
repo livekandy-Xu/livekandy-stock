@@ -62,5 +62,36 @@ function formatMarketCap(yi) {
   return yi.toFixed(2) + '亿';
 }
 
+// ============= 数据服务健康检查 =============
+// 探测后端 /api/health：未启动（用 python -m http.server 或 file:// 打开）时，
+// 给出非阻塞提示——说明「刷新行情」只刷股价，K线/分红/财报需启动 data_server.py。
+function checkDataServerHealth() {
+  try {
+    fetch('/api/health', { method: 'GET' })
+      .then(function (res) { return res.ok ? 'ok' : 'down'; })
+      .then(function (status) {
+        if (status !== 'ok') showDataBanner();
+      })
+      .catch(function () { showDataBanner(); });
+  } catch (e) {
+    showDataBanner();
+  }
+}
+
+function showDataBanner() {
+  if (document.getElementById('dataBanner')) return;
+  var b = document.createElement('div');
+  b.id = 'dataBanner';
+  b.className = 'data-banner';
+  b.innerHTML = '<span class="db-dot"></span>' +
+    '<span class="db-text"><b>完整数据服务未启动</b>：当前仅「刷新行情」可更新股价。' +
+    '运行 <code>python data_server.py 8090</code> 并访问 <code>http://localhost:8090/prototype.html</code>，' +
+    '即可在个股页点「获取完整数据 / 更新完整数据」刷新 <b>K线 / 分红 / 财报</b>。' +
+    '情绪面（热度）为静态快照，需重新生成数据文件。</span>' +
+    '<button class="db-close" onclick="this.parentNode.remove()">知道了</button>';
+  document.body.appendChild(b);
+}
+
 // ============= START =============
 init();
+checkDataServerHealth();

@@ -1,7 +1,7 @@
 // ============= STATE =============
 let currentStockId = null;
 let sgViewMode = 'single';  // 'single' = 个股六关视图, 'overview' = 跨公司六关总览
-let homeView = 'list';  // 'list' = 自选股列表, 'overview' = 跨公司六关总览首页视图
+let homeView = 'list';  // 'list' = 自选股列表, 'overview' = 跨公司六关总览首页视图, 'macro' = 宏观经济统一视图, 'celebrity' = 财经名人言论模块(3.2)
 let allStocks = [];  // merged: REAL_STOCK_DATA + custom stocks from localStorage
 
 // ============= LOCALSTORAGE =============
@@ -26,7 +26,8 @@ function saveSettings() {
       sell_source: s.sell_source
     };
   });
-  localStorage.setItem('stockinsight_settings', JSON.stringify(settings));
+  try { localStorage.setItem('stockinsight_settings', JSON.stringify(settings)); }
+  catch(e) { /* 存储不可用时静默跳过，不影响渲染 */ }
 }
 
 function loadSettings() {
@@ -57,7 +58,8 @@ function saveWatchlist() {
   const list = allStocks.map(s => ({
     symbol: s.symbol, name: s.name, market: s.market, code: s.code, currency: s.currency, is_custom: s.is_custom || false
   }));
-  localStorage.setItem('stockinsight_watchlist', JSON.stringify(list));
+  try { localStorage.setItem('stockinsight_watchlist', JSON.stringify(list)); }
+  catch(e) { /* 存储不可用时静默跳过，不影响渲染 */ }
 }
 
 function saveCustomStockData(s) {
@@ -87,8 +89,15 @@ function init() {
     return;
   }
   
-  // Merge: start with REAL_STOCK_DATA (has history), then add custom stocks from localStorage
+  // Merge: start with REAL_STOCK_DATA (has history), then add EXTRA_STOCKS
+  // (补充样本，如 600585/600036 全量真实数据)，再追加 localStorage 自定义股。
+  // 自定义股去重按 symbol：若已被 REAL/EXTRA 覆盖（完整数据），空自定义条目自动跳过。
   allStocks = [...REAL_STOCK_DATA];
+  if (typeof EXTRA_STOCKS !== 'undefined' && Array.isArray(EXTRA_STOCKS)) {
+    EXTRA_STOCKS.forEach(e => {
+      if (e && e.symbol && !allStocks.find(s => s.symbol === e.symbol)) allStocks.push(e);
+    });
+  }
   // Ensure each stock has a 'code' field (derived from symbol if missing)
   allStocks.forEach(s => {
     if (!s.code) {
@@ -140,11 +149,47 @@ function init() {
     } catch(e) {}
   }
 
-  recomputeAutoPrices();
+  // Merge persisted live quotes so built-in (non-custom) refreshed prices survive reload
+  const pq = (typeof loadPersistedQuotes === 'function') ? loadPersistedQuotes() : {};
+  allStocks.forEach(s => {
+    const q = pq[s.symbol];
+    if (q) {
+      if (q.current_price != null) s.current_price = q.current_price;
+      if (q.prev_close != null) s.prev_close = q.prev_close;
+      if (q.pe_ttm != null) s.pe_ttm = q.pe_ttm;
+      if (q.pb != null) s.pb = q.pb;
+      if (q.total_market_cap_yi != null) s.total_market_cap_yi = q.total_market_cap_yi;
+      if (q.total_shares_yi != null) s.total_shares_yi = q.total_shares_yi;
+      if (q.eps_ttm != null) s.eps_ttm = q.eps_ttm;
+      if (q.lastRefreshed) s.lastRefreshed = q.lastRefreshed;
+    }
+  });
+
+  // 统一推导股息率（dividend_yield = dps_ttm / 现价），保证与分红、现价一致，
+  // 杜绝刷新/持久化快照复活被污染的历史股息率值。
+  allStocks.forEach(s => syncDividendYield(s));
 
   // Ensure default stocks are always in watchlist
   saveWatchlist();
-  
+
+  // 兜底急存：把"合并持久化行情后的最新状态"落盘，确保即使刷新路径的
+  // 单只 persist 被跳过，合并结果也已持久化（配合 pagehide 双保险）。
+  if (typeof persistAllQuotes === 'function') persistAllQuotes();
+
+  // 存储可用性探测：file:// 双击打开 / 隐私模式 / 浏览器清退出时 localStorage 可能不可用，
+  // 此时刷新数据无法自动跨会话保存——明确告知用户并给出可行方案。
+  if (typeof isStorageOK === 'function' && !isStorageOK()) {
+    const mc = document.getElementById('mainContent');
+    if (mc) {
+      const warn = document.createElement('div');
+      warn.className = 'storage-warn';
+      warn.innerHTML = '⚠️ <b>本地存储不可用</b>：当前浏览器环境（常见于直接双击打开 HTML 文件、隐私/无痕模式，或浏览器设置了退出时清除站点数据）无法保存刷新后的行情，关闭后再打开会回到默认数据。' +
+        '推荐方案：① 用本地服务器打开——在项目目录运行 <code>python -m http.server 8000</code>，再访问 <code>http://localhost:8000/prototype.html</code>；' +
+        '② 或用上方「<b>导出数据</b>」按钮手动备份，重启后用「<b>导入数据</b>」恢复。';
+      mc.insertBefore(warn, mc.firstChild);
+    }
+  }
+
   loadSettings();
   renderSidebar();
   renderStockList();

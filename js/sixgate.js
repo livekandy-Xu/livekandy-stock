@@ -164,8 +164,11 @@ function recomputeAutoPrices() {
   if (!allStocks || !allStocks.length) return;
   allStocks.forEach(s => {
     s._gates = null;
-    if (s.buy_source === 'auto') { const r = getSuggestedBuy(s); if (r.price > 0) s.buy_price = r.price; }
-    if (s.sell_source === 'auto') { const r = getSuggestedSell(s); if (r.price > 0) s.sell_price = r.price; }
+    // 手动设定的买卖价永远保留，绝不在自动重算时被覆盖
+    if (s.buy_source === 'manual') { /* keep manual buy_price */ }
+    else if (s.buy_source === 'auto') { const r = getSuggestedBuy(s); if (r.price > 0) s.buy_price = r.price; }
+    if (s.sell_source === 'manual') { /* keep manual sell_price */ }
+    else if (s.sell_source === 'auto') { const r = getSuggestedSell(s); if (r.price > 0) s.sell_price = r.price; }
   });
 }
 function resetToAuto(id, side) {
@@ -334,6 +337,60 @@ function parseLLMJson(text) {
   try { return JSON.parse(t); } catch (e) { return null; }
 }
 
+// 数据驱动的六关定性叙述（LLM 不可用时的确定性兜底，绝不空着）
+// 完全基于 calcSixGate 的 g1..g6 输出 + s.sixgate 原始字段，不编造假数字。
+function buildRuleBasedNarratives(s, d) {
+  const cur = d.cur, price = d.price, pe = d.pe, pb = d.pb, dy = d.dy;
+  const sg = s.sixgate || null;
+  const pct = function (v) { return v != null ? v + '%' : '—'; };
+  const gm = sg ? sg.gross_margin : null;
+  const roe = sg ? sg.roe : null;
+  const capex = sg ? sg.capex_to_revenue : null;
+  const ocfp = sg ? sg.ocf_to_profit : null;
+  const g = d.gates;
+  if (d.noData) {
+    const each = '六关财务数据缺失（港股 / 未拉取），本关定性需结合公开行业认知与价格指标判断。';
+    return { g1: each, g2: each, g3: each, g4: each, g5: each, g6: each,
+      master_quote: '不懂不做。', quote_author: '段永平' };
+  }
+  const g2t = g[1].verdict.text;            // 好生意 / 有短板
+  const g3t = g[2].verdict.text;            // 护城河宽 / 中 / 窄
+  const g5sc = g[4].scenario;
+  const fails = g[5].metrics.filter(function (x) { return x.status === 'fail'; });
+  const g1 = '数据代理：毛利率 ' + pct(gm) + '、资本开支/营收 ' + pct(capex) +
+    ' 近似反映生意复杂度——两项越优，生意通常越简单可理解。但真正的能力圈（段永平：不懂不做）只能由你亲自判断，数据无法替代。';
+  const g2 = '盈利质量：ROE ' + pct(roe) + '、毛利率 ' + pct(gm) + '、经营现金流/净利润 ' +
+    (ocfp != null ? ocfp + 'x' : '—') + '。' +
+    (g2t === '好生意' ? '核心盈利指标达标，生意较“轻松赚钱”；' : '部分指标有短板，需关注盈利的持续性与质量；') +
+    '完整定性须结合行业竞争格局。';
+  const g3 = '以 ROE ' + pct(roe) + ' 与毛利率 ' + pct(gm) + ' 作护城河代理：' + g3t +
+    '。护城河类型（品牌/网络/转换成本/规模）与变化趋势需结合定性研究——高 ROE 长期维持通常意味着某种壁垒存在。';
+  const g4 = '股东回报视角：股息率 ' + pct(dy) + '。' +
+    (dy >= 3 ? '分红稳定，管理层对股东较友好（段永平：分红是试金石）；'
+      : dy >= 1 ? '有一定分红，但股东回报力度一般，需关注回购与再投资效率；'
+      : '分红薄弱，管理层是否真正为股东着想需进一步考察（回购、关联交易、资本配置）。');
+  let g5;
+  if (g5sc) {
+    const cheap = g5sc.priceB >= price;
+    g5 = '安全边际：PE ' + pe + 'x、PB ' + (pb != null ? pb + 'x' : '—') + '、股息率 ' + pct(dy) +
+      '。悲观/中性/乐观参考价 ' + cur + g5sc.priceP + '/' + cur + g5sc.priceB + '/' + cur + g5sc.priceO +
+      '（基于情景 PE 估算，非预测）。当前价 ' + cur + price + '，相对中性价' +
+      (cheap ? '仍有缓冲。' : '偏高、安全边际不足。');
+  } else {
+    g5 = '安全边际：PE ' + pe + 'x、PB ' + (pb != null ? pb + 'x' : '—') + '、股息率 ' + pct(dy) +
+      '。当前缺乏 EPS 情景测算，便宜与否请结合行业估值中枢与你的买入纪律判断。';
+  }
+  const g6 = fails.length
+    ? '纪律否决清单触发：' + fails.map(function (x) { return x.l; }).join('、') +
+      '。芒格/巴菲特强调先排除“必然失败”，再谈收益——这些红灯须在买入前想清楚。'
+    : '纪律否决清单（FCF 符号、竞争力趋势、负债率、估值）当前无红色项，但低估值博傻与负债风险仍需持续跟踪。';
+  let master_quote, quote_author;
+  if (d.overall.cls === 'sg-pass') { master_quote = '以合理的价格买入一家伟大的公司，胜过以便宜的价格买入一家平庸的公司。'; quote_author = '巴菲特'; }
+  else if (d.overall.cls === 'sg-warn') { master_quote = '反过来想，总是反过来想。'; quote_author = '芒格'; }
+  else { master_quote = '规则一：永远不要亏钱；规则二：永远不要忘记规则一。'; quote_author = '巴菲特'; }
+  return { g1: g1, g2: g2, g3: g3, g4: g4, g5: g5, g6: g6, master_quote: master_quote, quote_author: quote_author };
+}
+
 function generateSixGateNarratives(s, d) {
   const box = document.getElementById('masterValueBox');
   if (!box) return;
@@ -349,6 +406,7 @@ function generateSixGateNarratives(s, d) {
   const cached = sgNarrCache.get(s.symbol);
   if (cached) { applyNarratives(cached, token); return; }
   if (!d) d = calcSixGate(s);
+  const ruleBased = buildRuleBasedNarratives(s, d);
   const ctx = buildNarrContext(s, d);
   const system = '你是遵循巴菲特/芒格/段永平/李录方法论的价值投资研究助手。语言简洁、有洞察、拒绝空话套话；不编造数据；引用大师原话须真实可信。';
   const prompt = `下面是${s.name}（${s.symbol}）的六关 Checklist 数据与程序化判定。请生成每关的定性叙述，语言精炼（每关1-3句），并给出镜子测试与一句大师金句。\n\n${ctx}\n\n请返回如下 JSON（字段均为字符串）：\n{\n  "g1": "能力圈/生意本质一句话（段永平视角：这门生意我是否真的懂）",\n  "g2": "好生意定性（芒格/巴菲特视角，结合 ROE 与毛利率说明赚钱是否轻松、是否持续）",\n  "g3": "护城河类型与趋势（巴菲特视角：品牌/网络/转换成本/规模等，宽窄与变化方向）",\n  "g4": "管理层评价（段永平/巴菲特视角，结合分红/回购判断是否为股东着想）",\n  "g5": "三情景文字（悲观/中性/乐观下的核心假设与驱动逻辑，1-2句）",\n  "g6": "镜子测试（第一人称，约60-90字：如果这是我家唯一一笔投资，我能否夜安枕持有，为什么）",\n  "master_quote": "一句贴切真实的大师金句",\n  "quote_author": "金句作者（巴菲特/芒格/段永平/李录）"\n}`;
@@ -362,39 +420,27 @@ function generateSixGateNarratives(s, d) {
     .then(res => {
       if (token !== sgNarrToken) return;
       if (!res.ok) {
-        const msg = res.notConfigured ? '待补充（LLM 未配置）' : '待补充（生成失败）';
-        for (let i = 1; i <= 6; i++) {
-          const el = document.getElementById('sg-narr-' + i);
-          if (el) { el.className = 'sg-pending'; el.textContent = msg; }
-        }
-        if (extra) {
-          if (res.notConfigured) {
-            extra.innerHTML = `<div class="sg-note">💡 定性叙述（能力圈/护城河/镜子测试/大师金句）需后端配置 LLM_API_KEY 后由 LLM 运行时生成；当前仅展示数据驱动的六关打分。</div>`;
-          } else {
-            extra.innerHTML = `<div class="sg-note">定性叙述生成失败：${(res.error || '未知错误')}</div>`;
-          }
-        }
+        const reason = res.notConfigured ? '未配置 LLM' : '生成失败';
+        applyNarratives(ruleBased, token, '💡 AI 解读暂不可用（' + reason + '），以下为基于六关财务数据的自动解读。', ruleBased);
         return;
       }
       const parsed = parseLLMJson(res.text);
       if (parsed) sgNarrCache.set(s.symbol, parsed);
-      applyNarratives(parsed, token);
+      applyNarratives(parsed, token, null, ruleBased);
     })
     .catch(err => {
       if (token !== sgNarrToken) return;
-      for (let i = 1; i <= 6; i++) {
-        const el = document.getElementById('sg-narr-' + i);
-        if (el) { el.className = 'sg-pending'; el.textContent = '待补充（网络错误）'; }
-      }
+      applyNarratives(ruleBased, token, '💡 AI 解读暂不可用（网络错误），以下为基于六关财务数据的自动解读。', ruleBased);
     });
 }
 
-function applyNarratives(obj, token) {
+function applyNarratives(obj, token, note, ruleBased) {
   if (token !== sgNarrToken) return;
   const map = { 1: 'g1', 2: 'g2', 3: 'g3', 4: 'g4', 5: 'g5', 6: 'g6' };
   for (let i = 1; i <= 6; i++) {
     const el = document.getElementById('sg-narr-' + i);
-    const txt = obj ? obj[map[i]] : null;
+    let txt = obj ? obj[map[i]] : null;
+    if (!txt && ruleBased) txt = ruleBased[map[i]];
     if (el) {
       if (txt) { el.className = 'sg-llm'; el.textContent = txt; }
       else { el.className = 'sg-pending'; el.textContent = '待补充'; }
@@ -403,9 +449,9 @@ function applyNarratives(obj, token) {
   const extra = document.getElementById('sg-extra');
   if (!extra) return;
   let html = '';
-  if (obj && obj.master_quote) {
-    const author = obj.quote_author || '';
-    html += `<div class="sg-quote">“${obj.master_quote}”<span class="sg-quote-author">— ${author}</span></div>`;
-  }
+  if (note) html += `<div class="sg-note">${note}</div>`;
+  const q = (obj && obj.master_quote) ? { q: obj.master_quote, a: obj.quote_author || '' }
+    : (ruleBased && ruleBased.master_quote ? { q: ruleBased.master_quote, a: ruleBased.quote_author || '' } : null);
+  if (q) html += `<div class="sg-quote">“${q.q}”<span class="sg-quote-author">— ${q.a}</span></div>`;
   extra.innerHTML = html;
 }

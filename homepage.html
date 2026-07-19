@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StockInsight · 股票价值测算工具</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F8F9FB; --card:#FFFFFF; --ink:#1B2A4A; --ink-soft:#33425E;
+    --gold:#B8893A; --gold-soft:#EBDCC2;
+    --text:#2A2F3A; --muted:#6B7280; --faint:#9AA3B2;
+    --border:#E6E9EF; --border-strong:#D6DBE4;
+    --blue:#2F5C8F; --blue-soft:#EAF1F8;
+    --up:#C0392B;        /* A股规则：红 = 涨/高/低估 */
+    --down:#1E8E5A;      /* A股规则：绿 = 跌/低/高估 */
+    --radius:16px; --radius-sm:10px;
+    --shadow:0 1px 2px rgba(27,42,74,.04),0 8px 24px rgba(27,42,74,.06);
+    --mono:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+    --sans:'Manrope',-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{font-family:var(--sans);background:var(--bg);color:var(--text);line-height:1.6;
+    -webkit-font-smoothing:antialiased;font-size:15px}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 32px}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+  .up{color:var(--up)} .down{color:var(--down)}
+
+  /* ===== Header ===== */
+  header{position:sticky;top:0;z-index:50;background:rgba(248,249,251,.82);
+    backdrop-filter:saturate(180%) blur(12px);border-bottom:1px solid var(--border)}
+  .nav{display:flex;align-items:center;height:68px;gap:40px}
+  .logo{font-weight:800;font-size:20px;color:var(--ink);letter-spacing:-.5px;display:flex;align-items:center;gap:9px}
+  .logo .mark{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--ink),#34568B);
+    display:grid;place-items:center;color:#fff;font-family:var(--mono);font-size:13px;font-weight:700}
+  .logo b{color:var(--gold)}
+  .nav-links{display:flex;gap:28px;margin-left:8px}
+  .nav-links a{color:var(--ink-soft);font-size:14.5px;font-weight:500;transition:color .15s}
+  .nav-links a:hover{color:var(--ink)}
+  .nav-cta{margin-left:auto;display:flex;align-items:center;gap:14px}
+  .btn{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14.5px;
+    padding:11px 20px;border-radius:10px;cursor:pointer;transition:transform .12s,box-shadow .2s,border-color .2s;border:1px solid transparent}
+  .btn-primary{background:var(--ink);color:#fff;box-shadow:0 6px 16px rgba(27,42,74,.18)}
+  .btn-primary:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgba(27,42,74,.24)}
+  .btn-ghost{background:transparent;color:var(--ink);border-color:var(--border-strong)}
+  .btn-ghost:hover{border-color:var(--ink)}
+
+  /* ===== Hero ===== */
+  .hero{padding:84px 0 60px;position:relative;overflow:hidden}
+  .hero::before{content:"";position:absolute;top:-140px;right:-120px;width:540px;height:540px;border-radius:50%;
+    background:radial-gradient(circle,rgba(184,137,58,.10),transparent 60%);pointer-events:none}
+  .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;letter-spacing:.4px;
+    color:var(--gold);background:var(--gold-soft);padding:6px 13px;border-radius:20px;margin-bottom:22px}
+  .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--gold)}
+  h1{font-size:50px;line-height:1.1;font-weight:800;color:var(--ink);letter-spacing:-1px;margin-bottom:20px}
+  h1 .accent{color:var(--gold);position:relative}
+  .hero p.lead{font-size:18px;color:var(--muted);max-width:480px;margin-bottom:32px}
+  .hero p.lead b{color:var(--ink-soft);font-weight:600}
+  .hero-actions{display:flex;gap:14px;align-items:center;margin-bottom:26px}
+  .hero-note{font-size:13px;color:var(--faint)}
+  .hero-note .mono{color:var(--ink-soft)}
+
+  /* ---- Hero mock valuation card ---- */
+  .mock{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:22px;position:relative}
+  .mock::after{content:"示例数据 · 非实时";position:absolute;top:-10px;right:18px;font-size:10.5px;
+    color:var(--faint);background:var(--bg);padding:2px 8px;border:1px solid var(--border);border-radius:10px}
+  .mock-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .mock-name{font-size:18px;font-weight:700;color:var(--ink)}
+  .mock-code{font-family:var(--mono);font-size:12px;color:var(--faint)}
+  .mock-price{display:flex;align-items:baseline;gap:10px;margin:8px 0 16px}
+  .mock-price .px{font-family:var(--mono);font-size:30px;font-weight:700;color:var(--ink)}
+  .mock-price .chg{font-family:var(--mono);font-size:14px;font-weight:600}
+  .iv-table{width:100%;border-collapse:collapse;font-size:13px}
+  .iv-table th{text-align:left;color:var(--faint);font-weight:600;font-size:11.5px;padding:6px 8px;border-bottom:1px solid var(--border)}
+  .iv-table td{padding:8px;border-bottom:1px solid #F1F3F7;font-family:var(--mono);font-size:12.5px}
+  .iv-table td .name{font-family:var(--sans);font-weight:600;color:var(--ink-soft)}
+  .iv-table .num{text-align:right}
+  .iv-table tr.comp{background:var(--blue-soft)}
+  .iv-table tr.comp td{font-weight:700;color:var(--ink);border-bottom:none}
+  .badge{display:inline-block;font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:6px;font-family:var(--sans)}
+  .badge.low{background:#FDECEA;color:var(--up)}      /* 低估=红 */
+  .badge.high{background:#E9F5EE;color:var(--down)}   /* 高估=绿 */
+  .badge.ok{background:#FFF3E0;color:#B9770E}
+  .mock-foot{margin-top:12px;font-size:11px;color:var(--faint);line-height:1.5}
+
+  /* ===== Trust bar ===== */
+  .trust{border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:#FCFDFE}
+  .trust-grid{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}
+  .trust-item{padding:26px 12px;border-right:1px solid var(--border)}
+  .trust-item:last-child{border-right:none}
+  .trust-num{font-family:var(--mono);font-size:30px;font-weight:700;color:var(--ink);letter-spacing:-1px}
+  .trust-num .u{font-size:15px;color:var(--gold);font-weight:600}
+  .trust-label{font-size:13px;color:var(--muted);margin-top:4px}
+
+  /* ===== Section shell ===== */
+  section.block{padding:88px 0}
+  .sec-head{max-width:640px;margin-bottom:48px}
+  .sec-tag{font-size:12.5px;font-weight:700;letter-spacing:1.2px;color:var(--gold);text-transform:uppercase;margin-bottom:14px}
+  .sec-head h2{font-size:34px;font-weight:800;color:var(--ink);letter-spacing:-.6px;line-height:1.18}
+  .sec-head p{margin-top:14px;font-size:16px;color:var(--muted)}
+
+  /* ===== Capabilities (zig-zag) ===== */
+  .cap{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;margin-bottom:80px}
+  .cap:last-child{margin-bottom:0}
+  .cap.flip .cap-text{order:2}
+  .cap-text .cap-no{font-family:var(--mono);font-size:13px;color:var(--gold);font-weight:600;letter-spacing:1px}
+  .cap-text h3{font-size:26px;font-weight:800;color:var(--ink);margin:10px 0 14px;letter-spacing:-.4px}
+  .cap-text p{font-size:15.5px;color:var(--muted);margin-bottom:20px}
+  .cap-list{list-style:none;display:flex;flex-direction:column;gap:11px}
+  .cap-list li{display:flex;align-items:flex-start;gap:11px;font-size:14.5px;color:var(--ink-soft)}
+  .cap-list .ic{flex:0 0 20px;width:20px;height:20px;border-radius:6px;background:var(--blue-soft);color:var(--blue);
+    display:grid;place-items:center;font-size:12px;font-weight:700;margin-top:2px}
+  .cap-visual{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);
+    padding:22px;min-height:300px}
+
+  /* capability 1 visual : mini valuation */
+  .vmini-title{font-size:13px;font-weight:700;color:var(--ink);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .vmini-title .tag{font-size:10px;background:var(--ink);color:#fff;padding:1px 7px;border-radius:6px;font-weight:600}
+  .vrow{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #F1F3F7;font-size:13px}
+  .vrow:last-child{border-bottom:none}
+  .vrow .vname{color:var(--ink-soft);font-weight:600}
+  .vrow .vval{font-family:var(--mono);font-weight:600}
+  .vrow .vdev{font-family:var(--mono);font-size:12px;width:64px;text-align:right}
+
+  /* capability 2 visual : policy timeline */
+  .ptl{position:relative;padding-left:18px}
+  .ptl::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:var(--border)}
+  .ptl-item{position:relative;padding:7px 0}
+  .ptl-dot{position:absolute;left:-16px;top:13px;width:11px;height:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--border-strong)}
+  .ptl-body{background:#FCFDFE;border:1px solid var(--border);border-radius:10px;padding:9px 12px}
+  .ptl-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px}
+  .ptl-name{font-weight:700;font-size:13.5px;color:var(--ink)}
+  .ptl-date{font-family:var(--mono);font-size:11px;color:var(--faint)}
+  .ptype{font-size:10px;color:#fff;padding:1px 7px;border-radius:8px;font-weight:600}
+  .pt-party{background:#8E44AD}.pt-plan{background:#2F7ED8}.pt-lianghui{background:#E67E22}.pt-fomc{background:#16A085}
+  .ptl-sum{font-size:12.5px;color:var(--muted);line-height:1.5}
+
+  /* capability 3 visual : kline + indicators */
+  .kchart{width:100%;height:150px;display:block;background:#FCFDFE;border:1px solid var(--border);border-radius:10px}
+  .kind-row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .kind-card{flex:1;min-width:110px;background:#FCFDFE;border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+  .kind-name{font-size:11.5px;color:var(--faint);font-weight:600}
+  .kind-val{font-family:var(--mono);font-size:17px;font-weight:700;color:var(--ink);margin-top:3px}
+  .kind-tag{display:inline-block;margin-top:5px;font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:6px}
+  .kind-tag.gold{background:#E9F5EE;color:var(--down)}   /* 金叉=绿? 用产品语义：动量转强 */
+  .kind-tag.over{background:#FDECEA;color:var(--up)}
+  .kind-tag.mid{background:#FFF3E0;color:#B9770E}
+
+  /* ===== Feature matrix (bento) ===== */
+  .bento{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:200px;gap:18px}
+  .tile{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:22px;
+    box-shadow:var(--shadow);display:flex;flex-direction:column;transition:transform .14s,box-shadow .2s, border-color .2s}
+  .tile:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(27,42,74,.10);border-color:var(--border-strong)}
+  .tile.span2{grid-column:span 2}.tile.span2row{grid-row:span 2}
+  .tile-ic{width:38px;height:38px;border-radius:10px;background:var(--blue-soft);color:var(--blue);
+    display:grid;place-items:center;font-size:18px;margin-bottom:14px}
+  .tile.gold .tile-ic{background:var(--gold-soft);color:var(--gold)}
+  .tile h4{font-size:16.5px;font-weight:700;color:var(--ink);margin-bottom:6px}
+  .tile p{font-size:13.5px;color:var(--muted);line-height:1.55}
+  .tile .pill{margin-top:auto;font-size:11.5px;color:var(--faint);font-family:var(--mono)}
+  .tile ul{list-style:none;margin-top:8px;display:flex;flex-direction:column;gap:6px}
+  .tile ul li{font-size:13px;color:var(--ink-soft);display:flex;align-items:center;gap:7px}
+  .tile ul li .d{width:5px;height:5px;border-radius:50%;background:var(--gold)}
+
+  /* ===== How it works ===== */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;counter-reset:step}
+  .step{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:28px 26px;box-shadow:var(--shadow);position:relative}
+  .step .n{counter-increment:step;font-family:var(--mono);font-size:13px;font-weight:700;color:var(--gold);
+    width:34px;height:34px;border-radius:9px;background:var(--gold-soft);display:grid;place-items:center;margin-bottom:16px}
+  .step .n::before{content:"0" counter(step)}
+  .step h4{font-size:18px;font-weight:700;color:var(--ink);margin-bottom:8px}
+  .step p{font-size:14px;color:var(--muted)}
+  .step .arrow{position:absolute;right:-16px;top:50%;transform:translateY(-50%);color:var(--border-strong);font-size:22px;z-index:2}
+
+  /* ===== Final CTA ===== */
+  .cta{background:linear-gradient(135deg,var(--ink),#27406B);border-radius:24px;padding:56px 48px;
+    text-align:center;color:#fff;position:relative;overflow:hidden}
+  .cta::before{content:"";position:absolute;right:-80px;bottom:-80px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(184,137,58,.22),transparent 65%)}
+  .cta h2{font-size:32px;font-weight:800;letter-spacing:-.5px;margin-bottom:12px;position:relative}
+  .cta p{font-size:16px;color:#C7D2E4;margin-bottom:26px;position:relative}
+  .cta .btn-primary{background:#fff;color:var(--ink);position:relative}
+  .cta .btn-primary:hover{background:var(--gold-soft)}
+  .cta .btn-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.3);position:relative}
+  .cta .btn-ghost:hover{border-color:#fff}
+
+  /* ===== Footer ===== */
+  footer{border-top:1px solid var(--border);padding:48px 0 40px;margin-top:88px}
+  .foot-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:32px;margin-bottom:36px}
+  .foot-brand .logo{margin-bottom:14px}
+  .foot-brand p{font-size:13.5px;color:var(--muted);max-width:260px}
+  .foot-col h5{font-size:13px;font-weight:700;color:var(--ink);margin-bottom:14px}
+  .foot-col a{display:block;font-size:13.5px;color:var(--muted);margin-bottom:9px;transition:color .15s}
+  .foot-col a:hover{color:var(--ink)}
+  .foot-bottom{display:flex;justify-content:space-between;align-items:center;padding-top:24px;border-top:1px solid var(--border);
+    font-size:12.5px;color:var(--faint);flex-wrap:wrap;gap:10px}
+  .foot-bottom .disc{max-width:680px;line-height:1.5}
+
+  @media (max-width:980px){
+    .hero-grid,.cap,.steps,.bento,.trust-grid{grid-template-columns:1fr}
+    .cap.flip .cap-text{order:0}
+    .bento{grid-auto-rows:auto}.tile.span2{grid-column:auto}
+    .trust-grid{grid-template-columns:repeat(2,1fr)}.trust-item:nth-child(2){border-right:none}
+    .trust-item{border-bottom:1px solid var(--border)}
+    .step .arrow{display:none}
+    .nav-links{display:none}
+    h1{font-size:38px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== Header ===== -->
+<header>
+  <div class="wrap nav">
+    <div class="logo"><span class="mark">S</span>Stock<b>Insight</b></div>
+    <nav class="nav-links">
+      <a href="#caps">估值测算</a>
+      <a href="#caps">政策面</a>
+      <a href="#caps">技术面</a>
+      <a href="#matrix">六关 / SOTP</a>
+      <a href="#how">使用流程</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn btn-ghost" href="#">登录</a>
+      <a class="btn btn-primary" href="#cta">开始分析 →</a>
+    </div>
+  </div>
+</header>
+
+<!-- ===== Hero ===== -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-text">
+      <span class="eyebrow"><span class="dot"></span>面向 A股 / 港股 / 美股的价值测算工具</span>
+      <h1>输入一个代码，<br>看清它的<span class="accent">真实价值</span>。</h1>
+      <p class="lead">StockInsight 用 <b>六大估值模型</b>、<b>六关质量 Checklist</b> 与 <b>中美政策双轨</b>，把「该买 / 该等 / 该卖」用数据讲清楚——而不是给你一个模糊的买卖点。</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#cta">免费开始分析 →</a>
+        <a class="btn btn-ghost" href="#caps">查看能力</a>
+      </div>
+      <div class="hero-note">已覆盖 <span class="mono">3</span> 大市场 · <span class="mono">6</span> 种估值框架 · <span class="mono">4</span> 维分析视角</div>
+    </div>
+
+    <!-- Mock valuation card -->
+    <div class="mock">
+      <div class="mock-head">
+        <span class="mock-name">贵州茅台</span>
+        <span class="mock-code">600519 · 沪A</span>
+      </div>
+      <div class="mock-price">
+        <span class="px">¥1,680.00</span>
+        <span class="chg up">▲ +2.31%</span>
+      </div>
+      <table class="iv-table">
+        <thead>
+          <tr><th>估值方法</th><th>判断</th><th class="num">内在价值</th><th class="num">偏离</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="name">综合估值(中位)</span></td><td><span class="badge low">低估</span></td>
+              <td class="num">¥1,920</td><td class="num up">+14.3%</td></tr>
+          <tr><td><span class="name">格雷厄姆</span></td><td><span class="badge low">低估</span></td>
+              <td class="num">¥1,850</td><td class="num up">+10.1%</td></tr>
+          <tr><td><span class="name">DCF 折现</span></td><td><span class="badge low">低估</span></td>
+              <td class="num">¥2,010</td><td class="num up">+19.6%</td></tr>
+          <tr><td><span class="name">巴菲特 OE</span></td><td><span class="badge low">低估</span></td>
+              <td class="num">¥1,880</td><td class="num up">+11.9%</td></tr>
+          <tr class="comp"><td><span class="name">击球区建议</span></td><td colspan="3" style="font-family:var(--sans);font-weight:600">¥1,550 – ¥1,920 · 现价差低位 7.7%</td></tr>
+        </tbody>
+      </table>
+      <div class="mock-foot">红涨绿跌遵循 A股惯例：红=内在价值高于现价(低估)，绿=低于现价(高估)。以上为示意数据。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Trust bar ===== -->
+<div class="trust">
+  <div class="wrap trust-grid">
+    <div class="trust-item"><div class="trust-num">3<span class="u"> 市场</span></div><div class="trust-label">A股 · 港股 · 美股</div></div>
+    <div class="trust-item"><div class="trust-num">6<span class="u"> 框架</span></div><div class="trust-label">格雷厄姆/PEG/DDM/DCF/OE/PB-ROE</div></div>
+    <div class="trust-item"><div class="trust-num">4<span class="u"> 维度</span></div><div class="trust-label">估值 · 政策 · 技术 · 基本面 · 情绪</div></div>
+    <div class="trust-item"><div class="trust-num">2<span class="u"> 轨政策</span></div><div class="trust-label">中国五年规划 × 美国 FOMC</div></div>
+  </div>
+</div>
+
+<!-- ===== Capabilities ===== -->
+<section class="block" id="caps">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag">CORE CAPABILITIES</div>
+      <h2>三个模块，覆盖「值不值得买」的全部证据链</h2>
+      <p>从内在价值到政策风向，再到技术面与资金情绪——每一层都给你可复核的数据，而不是一句结论。</p>
+    </div>
+
+    <!-- Cap 1: 估值测算 -->
+    <div class="cap">
+      <div class="cap-text">
+        <div class="cap-no">01 / 估值测算</div>
+        <h3>大师视角的内在价值</h3>
+        <p>六种估值模型并行计算，取有效结果的中位数作为综合估值，并自动标注偏离现价幅度与「击球区」区间。</p>
+        <ul class="cap-list">
+          <li><span class="ic">✓</span>格雷厄姆 / 林奇PEG / DDM / DCF / 巴菲特OE / PB-ROE</li>
+          <li><span class="ic">✓</span>四大师框架（巴菲特·芒格·段永平·李录）给出击球区</li>
+          <li><span class="ic">✓</span>反向 DCF：揭示当前股价隐含的增长预期</li>
+        </ul>
+      </div>
+      <div class="cap-visual">
+        <div class="vmini-title">综合估值拆解 <span class="tag">示意</span></div>
+        <div class="vrow"><span class="vname">格雷厄姆</span><span class="vval">¥1,850</span><span class="vdev up">+10.1%</span></div>
+        <div class="vrow"><span class="vname">林奇 PEG</span><span class="vval">¥1,690</span><span class="vdev up">+0.6%</span></div>
+        <div class="vrow"><span class="vname">DDM 股息</span><span class="vval">¥1,740</span><span class="vdev up">+3.6%</span></div>
+        <div class="vrow"><span class="vname">DCF 折现</span><span class="vval">¥2,010</span><span class="vdev up">+19.6%</span></div>
+        <div class="vrow"><span class="vname">巴菲特 OE</span><span class="vval">¥1,880</span><span class="vdev up">+11.9%</span></div>
+        <div class="vrow"><span class="vname">PB-ROE</span><span class="vval">¥1,910</span><span class="vdev up">+13.7%</span></div>
+        <div class="vrow" style="background:var(--blue-soft);border-radius:8px;padding:9px 10px;margin-top:6px">
+          <span class="vname" style="color:var(--ink)">综合估值(中位)</span>
+          <span class="vval" style="color:var(--ink)">¥1,865</span>
+          <span class="vdev up">+11.0%</span></div>
+      </div>
+    </div>
+
+    <!-- Cap 2: 政策面 -->
+    <div class="cap flip">
+      <div class="cap-text">
+        <div class="cap-no">02 / 政策面</div>
+        <h3>中美政策双轨，提前看见风向</h3>
+        <p>把党代会、五年规划、两会、中央经济工作会议，与美国大选、FOMC、预算债务上限放在同一时间轴上，标注每一次政策拐点的市场信号。</p>
+        <ul class="cap-list">
+          <li><span class="ic">✓</span>中国：政策事件时间轴 + 政策基调温度计</li>
+          <li><span class="ic">✓</span>美国：大选周期 × FOMC 利率路径传输机制</li>
+          <li><span class="ic">✓</span>未来 12 个月重大会议政策预告</li>
+        </ul>
+      </div>
+      <div class="cap-visual">
+        <div class="vmini-title">政策事件时间轴 <span class="tag">双轨</span></div>
+        <div class="ptl">
+          <div class="ptl-item"><span class="ptl-dot" style="background:#8E44AD"></span>
+            <div class="ptl-body"><div class="ptl-head"><span class="ptl-name">二十届三中全会</span>
+              <span class="ptype pt-party">党代会</span><span class="ptl-date">2024-07</span></div>
+              <div class="ptl-sum">全面深化改革，强调新质生产力与高水平开放。</div></div></div>
+          <div class="ptl-item"><span class="ptl-dot" style="background:#2F7ED8"></span>
+            <div class="ptl-body"><div class="ptl-head"><span class="ptl-name">"十五五"规划研究启动</span>
+              <span class="ptype pt-plan">五年规划</span><span class="ptl-date">2025</span></div>
+              <div class="ptl-sum">科技自立、内需循环、绿色转型成为主线。</div></div></div>
+          <div class="ptl-item"><span class="ptl-dot" style="background:#E67E22"></span>
+            <div class="ptl-body"><div class="ptl-head"><span class="ptl-name">2026 全国两会</span>
+              <span class="ptype pt-lianghui">两会</span><span class="ptl-date">2026-03</span></div>
+              <div class="ptl-sum">GDP 目标与财政力度落地，关注结构性机会。</div></div></div>
+          <div class="ptl-item"><span class="ptl-dot" style="background:#16A085"></span>
+            <div class="ptl-body"><div class="ptl-head"><span class="ptl-name">FOMC 议息会议</span>
+              <span class="ptype pt-fomc">美国</span><span class="ptl-date">持续</span></div>
+              <div class="ptl-sum">利率路径通过汇率与北向资金传导至 A股。</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cap 3: 技术面 & 多维 -->
+    <div class="cap">
+      <div class="cap-text">
+        <div class="cap-no">03 / 技术面 & 多维</div>
+        <h3>技术、基本面、情绪一屏尽览</h3>
+        <p>K线主图叠加 MA 多空排列，RSI / MACD 自动判读金叉死叉；基本面看财报与可比公司，情绪面看新闻与主力资金流向。</p>
+        <ul class="cap-list">
+          <li><span class="ic">✓</span>K线 + 成交量副图 + 量价关系提示</li>
+          <li><span class="ic">✓</span>RSI / MACD / 均线多空头排列自动标注</li>
+          <li><span class="ic">✓</span>分红历史、资金流、概念板块热度</li>
+        </ul>
+      </div>
+      <div class="cap-visual">
+        <div class="vmini-title">技术面速览 <span class="tag">示意</span></div>
+        <svg class="kchart" viewBox="0 0 320 150" preserveAspectRatio="none">
+          <line x1="0" y1="40" x2="320" y2="40" stroke="#EDF0F5" stroke-width="1"/>
+          <line x1="0" y1="80" x2="320" y2="80" stroke="#EDF0F5" stroke-width="1"/>
+          <line x1="0" y1="120" x2="320" y2="120" stroke="#EDF0F5" stroke-width="1"/>
+          <polyline points="10,110 40,95 70,100 100,75 130,82 160,60 190,68 220,50 250,58 280,42 310,48"
+            fill="none" stroke="#2F5C8F" stroke-width="2"/>
+          <g>
+            <rect x="22" y="92" width="14" height="28" fill="#C0392B" rx="1"/>
+            <rect x="52" y="80" width="14" height="22" fill="#C0392B" rx="1"/>
+            <rect x="82" y="96" width="14" height="20" fill="#1E8E5A" rx="1"/>
+            <rect x="112" y="74" width="14" height="26" fill="#C0392B" rx="1"/>
+            <rect x="142" y="84" width="14" height="22" fill="#1E8E5A" rx="1"/>
+            <rect x="172" y="66" width="14" height="24" fill="#C0392B" rx="1"/>
+            <rect x="202" y="72" width="14" height="26" fill="#C0392B" rx="1"/>
+            <rect x="232" y="54" width="14" height="22" fill="#C0392B" rx="1"/>
+            <rect x="262" y="60" width="14" height="20" fill="#1E8E5A" rx="1"/>
+            <rect x="292" y="46" width="14" height="24" fill="#C0392B" rx="1"/>
+          </g>
+        </svg>
+        <div class="kind-row">
+          <div class="kind-card"><div class="kind-name">RSI(14)</div><div class="kind-val">58.2</div><span class="kind-tag mid">中性偏强</span></div>
+          <div class="kind-card"><div class="kind-name">MACD</div><div class="kind-val">金叉</div><span class="kind-tag gold">动能转强</span></div>
+          <div class="kind-card"><div class="kind-name">均线</div><div class="kind-val">多头</div><span class="kind-tag gold">MA5>MA20</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Feature matrix (bento) ===== -->
+<section class="block" id="matrix" style="background:#FCFDFE;border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag">FEATURE MATRIX</div>
+      <h2>功能全景：从价值到价格，每个环节都可复核</h2>
+      <p>所有模块共享同一份自选股数据，点击任意股票即可在估值、政策、技术、基本面、情绪之间无缝切换。</p>
+    </div>
+    <div class="bento">
+      <div class="tile span2">
+        <div class="tile-ic">⚖️</div>
+        <h4>六关质量 Checklist</h4>
+        <p>基于四大师投研框架的 6 道关卡因，逐关给出评分、星级与通过/警示/未通过判定，并附情景测算。</p>
+        <ul>
+          <li><span class="d"></span>生意质量 · 财务健康 · 估值安全边际</li>
+          <li><span class="d"></span>管理层 · 护城河 · 成长可持续性</li>
+        </ul>
+      </div>
+      <div class="tile gold">
+        <div class="tile-ic">🧩</div>
+        <h4>SOTP 分部估值</h4>
+        <p>按业务分部拆解，可手动调整各分部 PE，实时汇总重估。</p>
+        <div class="pill">分部加总</div>
+      </div>
+      <div class="tile">
+        <div class="tile-ic">💰</div>
+        <h4>分红与股息率</h4>
+        <p>历年分红柱状图，回看 5 年股息率与派息日 P/E。</p>
+        <div class="pill">5Y 股息</div>
+      </div>
+      <div class="tile">
+        <div class="tile-ic">🌊</div>
+        <h4>资金流向</h4>
+        <p>近 5 日主力净流入迷你柱状，辨识资金态度。</p>
+        <div class="pill">主力净流入</div>
+      </div>
+      <div class="tile">
+        <div class="tile-ic">📊</div>
+        <h4>基本面</h4>
+        <p>三大财报多期对比，行业与可比公司横向参照。</p>
+        <div class="pill">财报 · 可比</div>
+      </div>
+      <div class="tile">
+        <div class="tile-ic">💬</div>
+        <h4>情绪面</h4>
+        <p>新闻正/负/中性标记，概念板块热度追踪。</p>
+        <div class="pill">舆情 · 概念</div>
+      </div>
+      <div class="tile gold">
+        <div class="tile-ic">🏛️</div>
+        <h4>中美政策双轨</h4>
+        <p>中国政策时间轴 × 美国大选/FOMC，标注拐点信号与传导路径。</p>
+        <div class="pill">双轨 · 预告</div>
+      </div>
+      <div class="tile span2">
+        <div class="tile-ic">🎯</div>
+        <h4>买卖测算与套利提示</h4>
+        <p>手动设定目标买/卖价，自动测算对应 P/E 与股息率；当内在价值与现价出现显著偏离时，给出套利/安全边际提示，辅助你做出买、等、卖的决策。</p>
+        <div class="pill">买价 / 卖价 / 偏离度 / 套利</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== How it works ===== -->
+<section class="block" id="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag">HOW IT WORKS</div>
+      <h2>三步，从一只股票到一份决策依据</h2>
+      <p>没有复杂配置，打开就能用。</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="n"></div>
+        <h4>输入股票代码</h4>
+        <p>在自选股输入框填入代码（如 600519），系统自动拉取行情与财务数据并归档。</p>
+        <div class="arrow">→</div>
+      </div>
+      <div class="step">
+        <div class="n"></div>
+        <h4>多维分析</h4>
+        <p>估值、政策、技术、基本面、情绪五大视角并行展开，每个结论都可下钻到原始数据。</p>
+        <div class="arrow">→</div>
+      </div>
+      <div class="step">
+        <div class="n"></div>
+        <h4>辅助买卖决策</h4>
+        <p>基于综合估值与击球区，给出买/等/卖的区间参考，并提示安全边际与套利机会。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Final CTA ===== -->
+<section class="block" style="padding-top:0">
+  <div class="wrap">
+    <div class="cta" id="cta">
+      <h2>现在就开始，看清下一只股票的价值</h2>
+      <p>免费使用估值测算与六大分析模块，让每一笔买入都有数据支撑。</p>
+      <div class="hero-actions" style="justify-content:center;margin-bottom:0">
+        <a class="btn btn-primary" href="#">免费开始分析 →</a>
+        <a class="btn btn-ghost" href="#caps">查看功能演示</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Footer ===== -->
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <div class="logo"><span class="mark">S</span>Stock<b>Insight</b></div>
+        <p>面向 A股 / 港股 / 美股的价值测算工具，用数据把「该买、该等、该卖」讲清楚。</p>
+      </div>
+      <div class="foot-col">
+        <h5>产品</h5>
+        <a href="#caps">估值测算</a><a href="#caps">政策面</a><a href="#caps">技术面</a><a href="#matrix">六关 / SOTP</a>
+      </div>
+      <div class="foot-col">
+        <h5>资源</h5>
+        <a href="#how">使用流程</a><a href="#">估值模型说明</a><a href="#">数据来源</a><a href="#">更新日志</a>
+      </div>
+      <div class="foot-col">
+        <h5>关于</h5>
+        <a href="#">关于我们</a><a href="#">联系反馈</a><a href="#">隐私政策</a><a href="#">服务条款</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 StockInsight</span>
+      <span class="disc">免责声明：本工具所有测算均基于历史与可得数据的程序化启发式结果，仅供参考，不构成任何投资建议。投资有风险，决策需谨慎。</span>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

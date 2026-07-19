@@ -32,7 +32,7 @@ renderDetail = function () {
 
 // ============= MOCK 数据（仅买卖资金占位 + 降级参考，其余面板已真实化） =============
 const MOCK_TECH = {
-  kline: { note: '示例K线·待接入', period: '日', periods: ['日', '周', '月'], ma: [5, 10, 20], hasVolume: true },
+  kline: { note: 'K线·待接入', period: '日', periods: ['日', '周', '月'], ma: [5, 10, 20], hasVolume: true },
   capital: {
     mainNetInflow: null,
     last5Bars: [null, null, null, null, null],
@@ -63,15 +63,20 @@ function injectDetailTabs() {
 
   // 3) 按当前 Tab 显隐（非 trade 时惰性渲染对应面板）
   showDetailPane(currentDetailTab, s);
+  // 4) 将 SOTP 情景测算 + 未来 SOTP 并入「买卖测算」Tab（与原始买卖测算面板共存）
+  const tradePane = document.getElementById('tab-trade');
+  if (tradePane && typeof bsRenderFragment === 'function') {
+    tradePane.insertAdjacentHTML('beforeend', bsRenderFragment(s));
+  }
 }
 
 // 4 个 Tab 按钮。技术面/基本面/情绪面带"示例"角标（P0 保留，v1 内部卡片已真实化/结构化）。
 function renderDetailTabBar(active) {
   const tabs = [
     { key: 'trade', label: '买卖测算', example: false },
-    { key: 'tech', label: '技术面', example: true },
-    { key: 'fund', label: '基本面', example: true },
-    { key: 'sent', label: '情绪面', example: true }
+    { key: 'tech', label: '技术面', example: false },
+    { key: 'fund', label: '基本面', example: false },
+    { key: 'sent', label: '情绪面', example: false }
   ];
   return tabs.map(t => {
     const cls = 'detail-tab-btn' + (t.key === active ? ' active' : '');
@@ -117,10 +122,10 @@ function showDetailPane(tab, s) {
 // 标题 + "示例"角标 + 主体。主体为空 (empty=true) 时统一呈"示例数据·待接入"灰色占位。
 function renderPlaceholderCard(title, bodyHTML, opts) {
   const o = opts || {};
-  const badge = o.badge === false ? '' : '<span class="example-badge">示例</span>';
+  const badge = (o.badge && typeof o.badge === 'string') ? '<span class="example-badge">' + o.badge + '</span>' : '';
   let body;
   if (o.empty === true || (o.empty !== false && !bodyHTML)) {
-    body = '<div class="placeholder-empty">示例数据·待接入</div>';
+    body = '<div class="placeholder-empty">数据·待接入</div>';
   } else {
     body = bodyHTML;
   }
@@ -142,7 +147,7 @@ function renderPercentBar(label, val, color) {
   return '<div class="flow-row">' +
     '<span class="flow-label">' + label + '</span>' +
     '<div class="flow-track">' + fill + '</div>' +
-    '<span class="flow-val">' + (pct === null ? '示例' : pct + '%') + '</span>' +
+    '<span class="flow-val">' + (pct === null ? '—' : pct + '%') + '</span>' +
     '</div>';
 }
 
@@ -156,12 +161,12 @@ function renderSkeletonBars(n, caption) {
 
 // 迷你趋势图占位
 function renderSkeletonMini(caption) {
-  return '<div class="skel-mini"><span class="skel-cap">' + (caption || '示例') + '</span></div>';
+  return '<div class="skel-mini"><span class="skel-cap">' + (caption || '待接入') + '</span></div>';
 }
 
 // 财报指标占位（含同比箭头占位）
 function renderMetricPlaceholder(label, m) {
-  const val = (m && m.val != null) ? m.val : '示例数据·待接入';
+  const val = (m && m.val != null) ? m.val : '数据·待接入';
   const yoy = (m && m.yoy != null) ? (m.yoy >= 0 ? '+' : '') + m.yoy + '%' : '—';
   return '<div class="metric-ph">' +
     '<span class="metric-ph-label">' + label + '</span>' +
@@ -201,6 +206,52 @@ function statusText(st) {
   if (st === 'warn') return '关注';
   if (st === 'fail') return '未达标';
   return '—';
+}
+
+// 预期市盈率：基于真实财报净利润 + 增长假设倒推未来盈利，再算预期市盈率，与静态市盈率对照。
+// 纯函数，对空数据健壮；增长假设 g 优先分析师一致预期，无则财报最新同比，再退回多年 CAGR。
+function calcForwardPE(s) {
+  const mcap = s.total_market_cap_yi || 0;
+  const af = s.annual_financials;
+  const years = af
+    ? Object.keys(af)
+        .filter(y => af[y] && typeof af[y].profit === 'number')
+        .map(Number)
+        .sort((a, b) => a - b)
+    : [];
+  if (!mcap || years.length === 0) return { hasData: false };
+
+  const latestY = years[years.length - 1];
+  const ttmProfit = af[latestY].profit; // 最新年报归母净利润（亿），TTM 代理
+
+  // 增长假设 g（%）
+  let g = null;
+  let gSource = '财报同比';
+  if (s.analyst_forecast && typeof s.analyst_forecast.net_profit_growth === 'number') {
+    g = s.analyst_forecast.net_profit_growth;
+    gSource = '分析师一致预期';
+  } else if (s.sixgate && typeof s.sixgate.profit_growth === 'number') {
+    g = s.sixgate.profit_growth;
+  }
+  if (g == null && years.length >= 2) {
+    // 退回：多年复合增速 CAGR
+    const firstP = af[years[0]].profit;
+    if (firstP > 0) g = (Math.pow(ttmProfit / firstP, 1 / (years.length - 1)) - 1) * 100;
+  }
+  if (g == null) return { hasData: false };
+
+  const gRate = g / 100;
+  const forwardProfit12M = ttmProfit * (1 + gRate); // 未来12个月预期归母净利润（亿）
+  const forwardProfit6M = (ttmProfit / 2) * (1 + gRate / 2); // 未来半年预期净利润（参考）
+  const forwardPE = forwardProfit12M > 0 ? mcap / forwardProfit12M : null;
+  const trailingPEcalc = ttmProfit > 0 ? mcap / ttmProfit : null; // 用市值÷净利润交叉验证
+  const extreme = (g <= -50 || g >= 100); // 极端假设风险提示
+
+  return {
+    hasData: true,
+    mcap, ttmProfit, latestY, g, gSource,
+    forwardProfit12M, forwardProfit6M, forwardPE, trailingPEcalc, extreme
+  };
 }
 
 // 周期聚合：返回 {dates, closes, highs?, lows?}
@@ -397,6 +448,469 @@ function findExtremes(closes, dates) {
 }
 
 // ============================================================================
+// 技术指标扩展（纯函数，入参数组；对短序列/空序列健壮；不依赖 TK，便于 Node 单测）
+//   buildCD / calcBOLL / calcBOLLWidth / calcBIAS / calcADX / calcVolumeStatus /
+//   calcPriceVol / calcSupportResist / calcMultiPeriod / deriveFlowProxy /
+//   computeSignalBundle / renderTechSignals
+// ============================================================================
+
+// 构造蜡烛数据（优先 TK 真实引擎含合成量；否则用 price_history 降级）
+function buildCD(s) {
+  if (typeof TK !== 'undefined' && TK && TK.tkBuildCandles) {
+    try { return TK.tkBuildCandles(s); } catch (e) {}
+  }
+  const ph = (s && s.price_history) || {};
+  const c = ph.closes || [];
+  const n = c.length;
+  const h = (Array.isArray(ph.highs) && ph.highs.length === n) ? ph.highs : c.slice();
+  const l = (Array.isArray(ph.lows) && ph.lows.length === n) ? ph.lows : c.slice();
+  const v = (Array.isArray(s && s.volumes) && s.volumes.length === n)
+    ? s.volumes.map(function (x) { return (x && typeof x.vol === 'number') ? x.vol : 0; })
+    : c.map(function () { return 1; });
+  return { dates: ph.dates || [], o: c.slice(), h: h, l: l, c: c, v: v, n: n };
+}
+
+// BOLL(period,k)：返回 { upper, mid, lower } 数组（前 period-1 为 null）
+function calcBOLL(closes, period, k) {
+  period = period || 20; k = (k == null) ? 2 : k;
+  const n = Array.isArray(closes) ? closes.length : 0;
+  const mid = calcMA(closes, period);
+  const upper = new Array(n).fill(null), lower = new Array(n).fill(null);
+  for (let i = 0; i < n; i++) {
+    if (mid[i] == null) continue;
+    let sum = 0, cnt = 0;
+    for (let j = i - period + 1; j <= i; j++) {
+      const c = closes[j];
+      if (c != null && !isNaN(c)) { const d = c - mid[i]; sum += d * d; cnt++; }
+    }
+    const sd = cnt ? Math.sqrt(sum / cnt) : 0;
+    upper[i] = +(mid[i] + k * sd).toFixed(3);
+    lower[i] = +(mid[i] - k * sd).toFixed(3);
+  }
+  return { upper: upper, mid: mid, lower: lower };
+}
+
+// BOLL 带宽（挤压/扩张）+ 价格相对布林带位置（0=下轨,1=上轨）
+function calcBOLLWidth(closes, period, k, lookback) {
+  lookback = lookback || 20;
+  const b = calcBOLL(closes, period, k);
+  const n = b.mid.length;
+  const wp = function (i) {
+    if (b.mid[i] == null || b.upper[i] == null || b.lower[i] == null || b.mid[i] === 0) return null;
+    return (b.upper[i] - b.lower[i]) / b.mid[i] * 100;
+  };
+  const ws = [];
+  for (let i = 0; i < n; i++) { const w = wp(i); if (w != null) ws.push(w); }
+  let squeeze = false, expand = false;
+  if (ws.length > lookback) {
+    const recent = ws.slice(-lookback);
+    const recentAvg = recent.reduce(function (a, x) { return a + x; }, 0) / lookback;
+    const priorAvg = ws.slice(-2 * lookback, -lookback).reduce(function (a, x) { return a + x; }, 0) / lookback;
+    const minR = Math.min.apply(null, recent);
+    const lastW = wp(n - 1);
+    if (lastW != null) {
+      squeeze = lastW <= minR * 1.02;                 // 接近近期最低 → 挤压·变盘在即
+      expand = lastW > recentAvg * 1.12 && lastW > priorAvg; // 明显扩张 → 趋势延续
+    }
+  }
+  let pos = null;
+  if (n) {
+    const i = n - 1;
+    if (b.upper[i] != null && b.lower[i] != null && b.upper[i] !== b.lower[i]) {
+      pos = (closes[i] - b.lower[i]) / (b.upper[i] - b.lower[i]);
+    }
+  }
+  return { upper: b.upper, mid: b.mid, lower: b.lower, width: wp(n - 1), pos: pos, squeeze: squeeze, expand: expand };
+}
+
+// BIAS 乖离率（%）：close 相对 MA(period) 的偏离
+function calcBIAS(closes, period) {
+  const n = Array.isArray(closes) ? closes.length : 0;
+  const ma = calcMA(closes, period);
+  const out = new Array(n).fill(null);
+  for (let i = 0; i < n; i++) {
+    if (ma[i] != null && ma[i] !== 0 && closes[i] != null) {
+      out[i] = +((closes[i] - ma[i]) / ma[i] * 100).toFixed(2);
+    }
+  }
+  return out;
+}
+
+// ADX(period)：趋势强度（Wilder 平滑）。返回 { adx, plusDI, minusDI }
+function calcADX(highs, lows, closes, period) {
+  period = period || 14;
+  const n = Array.isArray(closes) ? closes.length : 0;
+  const plusDI = new Array(n).fill(null), minusDI = new Array(n).fill(null), adx = new Array(n).fill(null);
+  if (n < period + 1) return { adx: adx, plusDI: plusDI, minusDI: minusDI };
+  const TR = new Array(n).fill(0), pDM = new Array(n).fill(0), mDM = new Array(n).fill(0);
+  for (let i = 1; i < n; i++) {
+    const pc = closes[i - 1];
+    const hl = highs[i] - lows[i];
+    const hc = Math.abs(highs[i] - pc);
+    const lc = Math.abs(lows[i] - pc);
+    TR[i] = Math.max(hl, hc, lc);
+    const up = highs[i] - highs[i - 1];
+    const dn = lows[i - 1] - lows[i];
+    pDM[i] = (up > dn && up > 0) ? up : 0;
+    mDM[i] = (dn > up && dn > 0) ? dn : 0;
+  }
+  function wilder(arr) {
+    const out = new Array(n).fill(null);
+    let s = 0;
+    for (let i = 1; i <= period; i++) s += arr[i];
+    out[period] = s / period;
+    for (let i = period + 1; i < n; i++) out[i] = (out[i - 1] * (period - 1) + arr[i]) / period;
+    return out;
+  }
+  const atr = wilder(TR), spDM = wilder(pDM), smDM = wilder(mDM);
+  for (let i = period; i < n; i++) {
+    const trv = atr[i]; if (!trv) continue;
+    plusDI[i] = +(100 * spDM[i] / trv).toFixed(2);
+    minusDI[i] = +(100 * smDM[i] / trv).toFixed(2);
+  }
+  const dx = new Array(n).fill(null);
+  for (let i = period; i < n; i++) {
+    const p = plusDI[i], m = minusDI[i];
+    if (p == null || m == null) continue;
+    const sum = p + m; if (!sum) continue;
+    dx[i] = +(100 * Math.abs(p - m) / sum).toFixed(2);
+  }
+  let prev = null;
+  for (let i = period; i < n; i++) {
+    if (dx[i] == null) continue;
+    prev = (prev == null) ? dx[i] : (prev * (period - 1) + dx[i]) / period;
+    adx[i] = +prev.toFixed(2);
+  }
+  return { adx: adx, plusDI: plusDI, minusDI: minusDI };
+}
+
+// 量能状态：量比 = 当日量 / 近5日均量；状态 放量/缩量/温和
+function calcVolumeStatus(cd) {
+  const v = cd.v, n = cd.n;
+  if (!Array.isArray(v) || n < 6) return { ratio: null, state: '样本不足', trend: null };
+  const last = v[n - 1];
+  let sum = 0; for (let i = n - 5; i < n; i++) sum += v[i];
+  const avg5 = sum / 5;
+  const ratio = avg5 ? last / avg5 : null;
+  let state = '温和';
+  if (ratio != null) { if (ratio > 1.5) state = '放量'; else if (ratio < 0.7) state = '缩量'; }
+  let sumPrev = 0; for (let i = Math.max(0, n - 10); i < n - 5; i++) sumPrev += v[i];
+  const prevAvg = (n > 10) ? sumPrev / 5 : null;
+  const trend = (prevAvg && avg5) ? +(avg5 / prevAvg).toFixed(2) : null;
+  return { ratio: ratio == null ? null : +ratio.toFixed(2), state: state, trend: trend };
+}
+
+// 量价配合：近一日涨跌方向 × 量能 vs 均量
+function calcPriceVol(cd) {
+  const c = cd.c, v = cd.v, n = cd.n;
+  if (n < 2) return { tag: '样本不足', dir: 'neutral' };
+  const chg = c[n - 1] - c[n - 2];
+  let avg = 0; for (let i = Math.max(0, n - 6); i < n - 1; i++) avg += v[i];
+  avg = avg / Math.max(1, n - 1 - Math.max(0, n - 6));
+  const upVol = v[n - 1] >= avg;
+  if (chg > 0) return upVol ? { tag: '价涨量增（看多确认）', dir: 'bull' } : { tag: '价涨量缩（动能不足）', dir: 'neutral' };
+  if (chg < 0) return upVol ? { tag: '价跌量增（派发·偏空）', dir: 'bear' } : { tag: '价跌量缩（抛压减轻）', dir: 'neutral' };
+  return { tag: '平量横盘', dir: 'neutral' };
+}
+
+// 关键价位：近高/近低（近 win 根）+ 经典枢轴 R1/S1/R2/S2（含距现价 %）
+function calcSupportResist(cd, curPrice, win) {
+  win = win || 60;
+  const n = cd.n;
+  const start = Math.max(0, n - win);
+  let hi = -Infinity, lo = Infinity;
+  for (let i = start; i < n; i++) {
+    if (cd.h[i] > hi) hi = cd.h[i];
+    if (cd.l[i] < lo) lo = cd.l[i];
+  }
+  const H = cd.h[n - 1], L = cd.l[n - 1], C = cd.c[n - 1];
+  const PP = (H + L + C) / 3;
+  const R1 = 2 * PP - L, S1 = 2 * PP - H, R2 = PP + (H - L), S2 = PP - (H - L);
+  const pct = function (lvl) { return (curPrice != null && curPrice) ? +((lvl - curPrice) / curPrice * 100).toFixed(2) : null; };
+  return {
+    nearHigh: hi, nearHighPct: pct(hi), nearLow: lo, nearLowPct: pct(lo),
+    pivot: PP, R1: R1, S1: S1, R2: R2, S2: S2, R1Pct: pct(R1), S1Pct: pct(S1)
+  };
+}
+
+// 多周期共振：日/周/月 末价是否站上各自 MA20
+function calcMultiPeriod(s) {
+  const ph = s.price_history;
+  if (!ph || !Array.isArray(ph.closes) || ph.closes.length < 30) {
+    return { has: false, day: null, week: null, month: null, resonance: null };
+  }
+  function aboveMA(period) {
+    const agg = aggPeriod(ph.dates, ph.closes, ph.highs, ph.lows, period);
+    if (!agg.closes || agg.closes.length < 21) return null;
+    const ma = lastVal(calcMA(agg.closes, 20));
+    const last = agg.closes[agg.closes.length - 1];
+    if (ma == null) return null;
+    return last > ma;
+  }
+  const day = aboveMA('1y'), week = aboveMA('week'), month = aboveMA('month');
+  let resonance = null;
+  if (day != null && week != null && month != null) {
+    if (day && week && month) resonance = '多头';
+    else if (!day && !week && !month) resonance = '空头';
+    else resonance = '分歧';
+  }
+  return { has: true, day: day, week: week, month: month, resonance: resonance };
+}
+
+// 资金推算（无真实资金流时）：基于价量推算主力相对强度 + 量能结构占比
+function deriveFlowProxy(cd, win) {
+  win = win || 20;
+  const n = cd.n, c = cd.c, v = cd.v;
+  if (n < 2) return { has: false, net: null, norm: null, daily: [], volStruct: null };
+  let maxV = 0; for (let i = 1; i < n; i++) if (v[i] > maxV) maxV = v[i];
+  const daily = [];
+  let upBig = 0, downBig = 0, upSmall = 0, downSmall = 0;
+  for (let i = 1; i < n; i++) {
+    const chg = c[i] - c[i - 1];
+    const vw = maxV ? v[i] / maxV : 0;
+    const dir = chg > 0 ? 1 : chg < 0 ? -1 : 0;
+    daily.push(dir * vw);
+    const big = vw >= 0.6;
+    if (dir > 0) { if (big) upBig++; else upSmall++; }
+    else if (dir < 0) { if (big) downBig++; else downSmall++; }
+  }
+  const recent = daily.slice(-win);
+  const net = recent.reduce(function (a, x) { return a + x; }, 0);
+  const norm = net / win;
+  const total = upBig + downBig + upSmall + downSmall || 1;
+  return {
+    has: true,
+    net: +net.toFixed(2),
+    norm: +norm.toFixed(3),
+    daily: recent,
+    volStruct: {
+      upBig: Math.round(upBig / total * 100), downBig: Math.round(downBig / total * 100),
+      upSmall: Math.round(upSmall / total * 100), downSmall: Math.round(downSmall / total * 100)
+    }
+  };
+}
+
+// 关键价位行（距现价 % 着色：涨红跌绿反转——支撑在下、阻力在上，距离为正/负按相对现价）
+function techKeyRow(label, val, pct, cur) {
+  if (val == null) return '';
+  const pctTxt = (pct != null) ? ((pct >= 0 ? '+' : '') + pct + '%') : '';
+  const pcls = (pct == null) ? '' : (pct >= 0 ? 'up' : 'down');
+  return '<div class="tech-kl-row">' +
+    '<span class="tech-kl-label">' + label + '</span>' +
+    '<span class="tech-kl-val">' + (cur || '¥') + fmtNum(val) + '</span>' +
+    '<span class="tech-kl-pct ' + pcls + '">' + pctTxt + '</span>' +
+    '</div>';
+}
+
+// 12 维技术信号聚合：返回维度信号数组 + 综合方向/强度/分数
+function computeSignalBundle(s) {
+  const ph = s.price_history;
+  const cd = buildCD(s);
+  const closes = cd.c, highs = cd.h, lows = cd.l, cLen = cd.n;
+  const cur = (s.current_price != null) ? s.current_price
+    : (s.price != null ? s.price : (cLen ? closes[cLen - 1] : null));
+  if (!ph || !Array.isArray(ph.closes) || cLen < 30) {
+    return { ready: false, signals: [], dir: 'neutral', label: '震荡', strength: 0, score: 50, keyLevels: null };
+  }
+  const signals = [];
+
+  // 1. 均线排列
+  const m5 = lastVal(calcMA(closes, 5)), m10 = lastVal(calcMA(closes, 10)), m20 = lastVal(calcMA(closes, 20));
+  const m60 = lastVal(calcMA(closes, 60)), m120 = lastVal(calcMA(closes, 120));
+  let arrangeDir = 'neutral', arrangeNote = '均线交织';
+  if (m5 != null && m10 != null && m20 != null && m60 != null && m120 != null) {
+    if (m5 > m10 && m10 > m20 && m20 > m60 && m60 > m120) { arrangeDir = 'bull'; arrangeNote = '多头排列（MA5>10>20>60>120）'; }
+    else if (m5 < m10 && m10 < m20 && m20 < m60 && m60 < m120) { arrangeDir = 'bear'; arrangeNote = '空头排列（MA5<10<20<60<120）'; }
+    else arrangeNote = '均线纠缠·方向不明';
+  }
+  signals.push({ dim: '均线排列', dir: arrangeDir, note: arrangeNote, weight: 12 });
+
+  // 2. 价格位置
+  const lastC = closes[cLen - 1];
+  let posDir = 'neutral';
+  if (m20 != null && m60 != null) {
+    if (lastC > m20 && lastC > m60) posDir = 'bull';
+    else if (lastC < m20 && lastC < m60) posDir = 'bear';
+  }
+  const posNote = posDir === 'bull' ? '站上 MA20/MA60（中期强势）'
+    : posDir === 'bear' ? '跌破 MA20/MA60（中期弱势）' : '介于 MA20 与 MA60 之间';
+  signals.push({ dim: '价格位置', dir: posDir, note: posNote, weight: 8 });
+
+  // 3. RSI(14)
+  const rsi = lastVal(calcRSI(closes, 14));
+  let rsiDir = 'neutral', rsiNote = 'RSI 中性区';
+  if (rsi != null) {
+    if (rsi > 70) { rsiDir = 'bear'; rsiNote = 'RSI ' + rsi.toFixed(0) + ' 超买（短期回落风险）'; }
+    else if (rsi < 30) { rsiDir = 'bull'; rsiNote = 'RSI ' + rsi.toFixed(0) + ' 超卖（短期反弹机会）'; }
+    else if (rsi >= 55) { rsiDir = 'bull'; rsiNote = 'RSI ' + rsi.toFixed(0) + ' 偏强'; }
+    else if (rsi <= 45) { rsiDir = 'bear'; rsiNote = 'RSI ' + rsi.toFixed(0) + ' 偏弱'; }
+    else rsiNote = 'RSI ' + rsi.toFixed(0) + ' 中性区';
+  }
+  signals.push({ dim: 'RSI(14)', dir: rsiDir, note: rsiNote, weight: 8 });
+
+  // 4. MACD
+  const macd = calcMACD(closes, 12, 26, 9);
+  let macdDir = 'neutral', macdNote = 'MACD 无明显交叉';
+  let prevDif = null, prevDea = null, lastDif = null, lastDea = null;
+  for (let i = macd.dif.length - 1; i >= 0; i--) { if (macd.dif[i] != null && macd.dea[i] != null) { lastDif = macd.dif[i]; lastDea = macd.dea[i]; break; } }
+  for (let j = macd.dif.length - 2; j >= 0; j--) { if (macd.dif[j] != null && macd.dea[j] != null) { prevDif = macd.dif[j]; prevDea = macd.dea[j]; break; } }
+  if (lastDif != null && lastDea != null) {
+    const pd = (prevDif != null) ? prevDif - prevDea : null, ld = lastDif - lastDea;
+    if (pd != null && pd <= 0 && ld > 0) { macdDir = 'bull'; macdNote = 'MACD 金叉（看多）'; }
+    else if (pd != null && pd >= 0 && ld < 0) { macdDir = 'bear'; macdNote = 'MACD 死叉（看空）'; }
+    else if (ld > 0) { macdDir = 'bull'; macdNote = 'MACD 多头（DIF>DEA）'; }
+    else if (ld < 0) { macdDir = 'bear'; macdNote = 'MACD 空头（DIF<DEA）'; }
+  }
+  signals.push({ dim: 'MACD', dir: macdDir, note: macdNote, weight: 10 });
+
+  // 5. KDJ
+  const kdj = calcKDJ(closes, 9, 3, 3);
+  const k = lastVal(kdj.k), d = lastVal(kdj.d), j = lastVal(kdj.j);
+  let kdjDir = 'neutral', kdjNote = 'KDJ 无交叉';
+  if (k != null && d != null) {
+    let pk = null, pdk = null;
+    for (let i = kdj.k.length - 2; i >= 0; i--) { if (kdj.k[i] != null && kdj.d[i] != null) { pk = kdj.k[i]; pdk = kdj.d[i]; break; } }
+    const ld = k - d;
+    if (pk != null) {
+      const pdiff = pk - pdk;
+      if (pdiff <= 0 && ld > 0) { kdjDir = 'bull'; kdjNote = 'KDJ 金叉（看多）'; }
+      else if (pdiff >= 0 && ld < 0) { kdjDir = 'bear'; kdjNote = 'KDJ 死叉（看空）'; }
+    }
+    if (j != null) {
+      if (j > 100 && kdjDir !== 'bull') { kdjDir = 'bear'; kdjNote = 'J ' + j.toFixed(0) + ' 超买'; }
+      else if (j < 0 && kdjDir !== 'bear') { kdjDir = 'bull'; kdjNote = 'J ' + j.toFixed(0) + ' 超卖'; }
+      else if (kdjDir === 'neutral') kdjNote = 'K ' + k.toFixed(0) + ' / D ' + d.toFixed(0) + ' 中性';
+    }
+  }
+  signals.push({ dim: 'KDJ', dir: kdjDir, note: kdjNote, weight: 6 });
+
+  // 6. BOLL 带宽
+  const bw = calcBOLLWidth(closes, 20, 2, 20);
+  let bwDir = 'neutral', bwNote = 'BOLL 带宽中性';
+  if (bw.squeeze) { bwNote = 'BOLL 挤压·变盘在即'; }
+  else if (bw.expand) {
+    if (bw.pos != null && bw.pos > 0.7) { bwDir = 'bull'; bwNote = 'BOLL 扩张·突破上轨'; }
+    else if (bw.pos != null && bw.pos < 0.3) { bwDir = 'bear'; bwNote = 'BOLL 扩张·跌破下轨'; }
+    else bwNote = 'BOLL 扩张·趋势延续';
+  } else if (bw.pos != null) {
+    if (bw.pos > 0.85) { bwDir = 'neutral'; bwNote = '触及上轨·短期超买'; }
+    else if (bw.pos < 0.15) { bwDir = 'neutral'; bwNote = '触及下轨·短期超卖'; }
+  }
+  signals.push({ dim: 'BOLL带宽', dir: bwDir, note: bwNote, weight: 8 });
+
+  // 7. BIAS(6) 乖离率
+  const bias = lastVal(calcBIAS(closes, 6));
+  let biasDir = 'neutral', biasNote = 'BIAS(6) 贴近均线';
+  if (bias != null) {
+    if (bias > 8) { biasDir = 'bear'; biasNote = 'BIAS +' + bias.toFixed(1) + '% 偏离过大（回落风险）'; }
+    else if (bias < -8) { biasDir = 'bull'; biasNote = 'BIAS ' + bias.toFixed(1) + '% 超卖（反弹机会）'; }
+    else if (bias >= 0) { biasDir = 'bull'; biasNote = 'BIAS +' + bias.toFixed(1) + '% 多头偏离'; }
+    else { biasDir = 'bear'; biasNote = 'BIAS ' + bias.toFixed(1) + '% 空头偏离'; }
+  }
+  signals.push({ dim: 'BIAS(6)', dir: biasDir, note: biasNote, weight: 6 });
+
+  // 8. 量能·量比
+  const vol = calcVolumeStatus(cd);
+  let volDir = 'neutral', volNote = '量能温和';
+  if (vol.ratio != null) {
+    if (vol.ratio > 1.5) { volDir = 'bull'; volNote = '量比 ' + vol.ratio + ' 放量（活跃）'; }
+    else if (vol.ratio < 0.7) { volDir = 'bear'; volNote = '量比 ' + vol.ratio + ' 缩量（低迷）'; }
+    else volNote = '量比 ' + vol.ratio + ' 温和';
+  }
+  signals.push({ dim: '量能·量比', dir: volDir, note: volNote, weight: 6 });
+
+  // 9. 量价配合
+  const pv = calcPriceVol(cd);
+  signals.push({ dim: '量价配合', dir: pv.dir, note: pv.tag, weight: 10 });
+
+  // 10. ADX 趋势强度
+  const adx = calcADX(highs, lows, closes, 14);
+  const adxV = lastVal(adx.adx), pDI = lastVal(adx.plusDI), mDI = lastVal(adx.minusDI);
+  let adxDir = 'neutral', adxNote = 'ADX 无趋势（震荡）';
+  if (adxV != null) {
+    if (adxV >= 25) {
+      if (pDI != null && mDI != null && pDI > mDI) { adxDir = 'bull'; adxNote = 'ADX ' + adxV.toFixed(0) + ' 强趋势·多头'; }
+      else if (pDI != null && mDI != null && pDI < mDI) { adxDir = 'bear'; adxNote = 'ADX ' + adxV.toFixed(0) + ' 强趋势·空头'; }
+      else adxNote = 'ADX ' + adxV.toFixed(0) + ' 趋势强';
+    } else if (adxV < 20) { adxNote = 'ADX ' + adxV.toFixed(0) + ' 弱势震荡'; }
+    else adxNote = 'ADX ' + adxV.toFixed(0) + ' 趋势初成';
+  }
+  signals.push({ dim: 'ADX趋势', dir: adxDir, note: adxNote, weight: 12 });
+
+  // 11. 多周期共振
+  const mp = calcMultiPeriod(s);
+  let mpDir = 'neutral', mpNote = '多周期分歧';
+  if (mp.resonance === '多头') { mpDir = 'bull'; mpNote = '日/周/月 共振看多'; }
+  else if (mp.resonance === '空头') { mpDir = 'bear'; mpNote = '日/周/月 共振看空'; }
+  else if (mp.has) mpNote = '日/周/月 方向分歧';
+  signals.push({ dim: '多周期共振', dir: mpDir, note: mpNote, weight: 12 });
+
+  // 12. 关键价位
+  const kl = calcSupportResist(cd, cur, 60);
+  let klDir = 'neutral', klNote = '价位居中';
+  if (cur != null && kl.nearLow != null && kl.nearHigh != null) {
+    const toLow = (cur - kl.nearLow) / cur, toHigh = (kl.nearHigh - cur) / cur;
+    if (toLow >= 0 && toLow < 0.03) { klDir = 'bull'; klNote = '贴近近低支撑'; }
+    else if (toHigh >= 0 && toHigh < 0.03) { klDir = 'bear'; klNote = '贴近近高阻力'; }
+  }
+  signals.push({ dim: '关键价位', dir: klDir, note: klNote, weight: 6 });
+
+  // 聚合 → 方向 / 强度 / 分数
+  let net = 0;
+  signals.forEach(function (x) { const w = x.weight || 1; if (x.dir === 'bull') net += w; else if (x.dir === 'bear') net -= w; });
+  const totalW = signals.reduce(function (a, x) { return a + (x.weight || 1); }, 0) || 1;
+  const norm = net / totalW;
+  let dir = 'neutral', label = '震荡';
+  if (norm >= 0.18) { dir = 'bull'; label = '看多'; }
+  else if (norm <= -0.18) { dir = 'bear'; label = '看空'; }
+  const strength = Math.round(Math.abs(norm) * 100);
+  return {
+    ready: true, signals: signals, dir: dir, label: label, strength: strength,
+    score: Math.round(50 + norm * 50), keyLevels: kl, cur: cur
+  };
+}
+
+// 技术方向判断卡：综合方向 banner + 12 维信号网格 + 关键价位
+function renderTechSignals(s) {
+  const b = computeSignalBundle(s);
+  if (!b.ready) {
+    return renderPlaceholderCard('技术方向判断', '<div class="placeholder-empty">暂无足够历史K线，无法生成技术方向信号</div>', { empty: false });
+  }
+  const dcls = b.dir === 'bull' ? 'ts-bull' : b.dir === 'bear' ? 'ts-bear' : 'ts-neutral';
+  const dirBanner =
+    '<div class="tech-dir ' + dcls + '">' +
+      '<div class="tech-dir-head">' +
+        '<span class="tech-dir-label">' + b.label + '</span>' +
+        '<span class="tech-dir-strength">综合强度 ' + b.strength + '</span>' +
+      '</div>' +
+      '<div class="tech-dir-bar"><span class="tech-dir-fill" style="width:' + b.strength + '%"></span></div>' +
+      '<div class="tech-dir-score">技术综合分 ' + b.score + ' / 100 · 12 维指标</div>' +
+    '</div>';
+
+  const grid = '<div class="tech-sig-grid">' + b.signals.map(function (x) {
+    const c = x.dir === 'bull' ? 'ts-bull' : x.dir === 'bear' ? 'ts-bear' : 'ts-neutral';
+    return '<div class="tech-sig-chip ' + c + '">' +
+      '<div class="tech-sig-dim">' + x.dim + '</div>' +
+      '<div class="tech-sig-note">' + x.note + '</div>' +
+      '</div>';
+  }).join('') + '</div>';
+
+  const kl = b.keyLevels;
+  const cur = s.currency || '¥';
+  const khtml = kl ? '<div class="tech-key-levels">' +
+    '<div class="cap-sub-label">关键价位（支撑 / 阻力 · 距现价）</div>' +
+    techKeyRow('近高', kl.nearHigh, kl.nearHighPct, cur) +
+    techKeyRow('近低', kl.nearLow, kl.nearLowPct, cur) +
+    techKeyRow('枢轴R1', kl.R1, kl.R1Pct, cur) +
+    techKeyRow('枢轴S1', kl.S1, kl.S1Pct, cur) +
+    '</div>' : '';
+
+  return renderPlaceholderCard('技术方向判断',
+    '<span class="derived-badge">技术推算</span>' + dirBanner + grid + khtml,
+    { empty: false });
+}
+
+// ============================================================================
 // v1 SVG 图工具（内联 SVG 字符串，无第三方库）
 // ============================================================================
 
@@ -519,16 +1033,37 @@ function renderMiniTrendSVG(values, opts) {
 // v1 技术面面板（真实 K线 + MA叠加 + 周期切换 + RSI/MACD/KDJ + 成交量/资金占位）
 // ============================================================================
 
-// 技术面入口（由 showDetailPane 调用，读 currentTechPeriod）
+// 技术面入口（由 showDetailPane 调用）。
+// 优先使用全功能 Canvas K 线引擎（js/techkline.js，tkRender 覆盖整块 #tab-tech），
+// 其下追加「买卖资金分析」卡；引擎缺失时回退到 v1 SVG 折线图。
 function renderTechPanel(s) {
-  const el = document.getElementById('tab-tech');
+  var el = document.getElementById('tab-tech');
   if (!el) return;
-  const klineHTML = renderTechKline(s);
-  const capitalHTML = renderCapitalCard(s);
-  el.innerHTML =
-    '<div class="section-title">技术面</div>' +
-    '<div id="techKline">' + klineHTML + '</div>' +
-    '<div id="techCapital">' + capitalHTML + '</div>';
+  var t = computeTechScore(s);
+  var gaugeHTML = renderAssessmentGauge(t.score, t.label, t.detail, '技术面评估');
+  if (typeof TK !== 'undefined' && TK && TK.render) {
+    // 骨架：温度计置顶 + K线容器(#tkInner，由 TK.render 填充且不擦除同级卡)
+    //       + 买卖资金卡 + 技术方向卡（周期/MA/副图切换重渲染只擦 #tkInner 内部）
+    el.innerHTML =
+      '<div id="techGauge">' + gaugeHTML + '</div>' +
+      '<div id="tkInner"></div>' +
+      '<div id="techCapital"></div>' +
+      '<div id="techSignals"></div>';
+    TK.render(s); // 写入 #tkInner（保护 #techCapital / #techSignals 不被覆盖）
+    var cap = document.getElementById('techCapital');
+    if (cap) cap.innerHTML = renderCapitalCard(s);
+    var sig = document.getElementById('techSignals');
+    if (sig) sig.innerHTML = renderTechSignals(s);
+  } else {
+    var klineHTML = renderTechKline(s);
+    var capitalHTML = renderCapitalCard(s);
+    var signalsHTML = renderTechSignals(s);
+    el.innerHTML = gaugeHTML +
+      '<div class="section-title">技术面</div>' +
+      '<div id="techKline">' + klineHTML + '</div>' +
+      '<div id="techCapital">' + capitalHTML + '</div>' +
+      '<div id="techSignals">' + signalsHTML + '</div>';
+  }
 }
 
 // 内部：K线区 + 指标卡（周期切换时仅重绘此块）
@@ -538,7 +1073,7 @@ function renderTechKline(s) {
     return '<div class="panel-card"><div class="panel-card-title">K线走势</div>' +
       '<div class="placeholder-empty">暂无历史数据，K线无法绘制</div></div>' +
       '<div class="kline-volume"><div class="cap-sub-label">成交量（副图）</div>' +
-      '<div class="placeholder-empty sm">成交量·待接入（预留 price_history.volumes 字段）</div></div>';
+      '<div class="placeholder-empty sm">成交量数据未接入（price_history 未含成交量序列）</div></div>';
   }
   const cur = s.currency || '¥';
   const agg = aggPeriod(ph.dates, ph.closes, ph.highs, ph.lows, currentTechPeriod);
@@ -599,7 +1134,7 @@ function renderTechKline(s) {
   const vol = s.volumes;
   const volume = (!vol || !Array.isArray(vol) || vol.length === 0)
     ? '<div class="kline-volume"><div class="cap-sub-label">成交量（副图）</div>' +
-      '<div class="placeholder-empty sm">成交量·待接入</div></div>'
+      '<div class="placeholder-empty sm">成交量数据未接入</div></div>'
     : '<div class="kline-volume"><div class="cap-sub-label">成交量（副图·近' + vol.length + '日·单位手）</div>' +
       renderVolumeBars(vol) + '</div>';
   const pvHint = renderPriceVolHint(agg.closes, ma20, ex);
@@ -717,23 +1252,46 @@ function renderCapitalCard(s) {
     && Array.isArray(cf.super) && Array.isArray(cf.big)
     && Array.isArray(cf.mid) && Array.isArray(cf.small);
   if (!valid) {
-    // 灰卡：保留"待接入数据源"骨架；港股北向显 "—"（与 v1 一致）；MOCK 仅作降级骨架
-    const c = MOCK_TECH.capital;
+    // 技术推算路径（无真实资金流）：基于价量推算主力相对强度 + 量能结构与量价配合，明确标注"技术推算"
+    const cd = buildCD(s);
+    const fp = deriveFlowProxy(cd, 20);
+    const pv = calcPriceVol(cd);
+    const vol = calcVolumeStatus(cd);
+    if (!fp.has) {
+      return renderPlaceholderCard('买卖资金分析',
+        '<div class="cap-row"><span class="cap-label">主力资金净流入</span>' +
+          '<span class="cap-val placeholder-text">未接入（离线原型）</span></div>' +
+        '<div class="cap-sub-label">实时资金流（陆股通 / 主力资金）为离线原型未接入的实时数据</div>',
+        { empty: false });
+    }
+    const netPct = +(fp.norm * 100).toFixed(1);
+    const netUp = netPct >= 0;
+    const last5 = fp.daily.slice(-5);
+    const maxAbs = Math.max(0.001, Math.max.apply(null, last5.map(function (v) { return Math.abs(v); })));
+    let bars = '';
+    last5.forEach(function (v) {
+      const h = Math.max(4, Math.round(Math.abs(v) / maxAbs * 100));
+      bars += '<div class="cap5-bar ' + ((v >= 0) ? 'up' : 'down') + '" style="height:' + h + '%"></div>';
+    });
+    const vs = fp.volStruct;
     return renderPlaceholderCard('买卖资金分析',
-      '<div class="cap-row"><span class="cap-label">主力资金净流入</span>' +
-        '<span class="cap-val placeholder-text">待接入数据源</span></div>' +
-      '<div class="cap-sub"><div class="cap-sub-label">近5日主力净流入</div>' +
-        renderSkeletonBars(c.last5Bars.length, '待接入') + '</div>' +
+      '<span class="derived-badge">技术推算</span>' +
+      '<div class="cap-row"><span class="cap-label">主力净流入（技术推算）</span>' +
+        '<span class="cap-val ' + (netUp ? 'up' : 'down') + '">' + (netUp ? '+' : '') + netPct + ' <small>相对强度</small></span></div>' +
+      '<div class="cap-sub"><div class="cap-sub-label">近5日主力净流入（技术推算·相对强度）</div>' +
+        '<div class="cap5-bars">' + bars + '</div></div>' +
+      '<div class="cap-row"><span class="cap-label">量价配合</span>' +
+        '<span class="cap-val"><span class="price-vol-tag ' + (pv.dir === 'bull' ? 'pv-bull' : pv.dir === 'bear' ? 'pv-bear' : '') + '">' + pv.tag + '</span></span></div>' +
+      '<div class="cap-row"><span class="cap-label">量能状态（量比）</span>' +
+        '<span class="cap-val">' + (vol.ratio != null ? vol.ratio + ' · ' + vol.state : '—') + '</span></div>' +
+      '<div class="cap-sub"><div class="cap-sub-label">量能结构（技术推算·近20日占比）</div>' +
+        renderPercentBar('上涨放量', vs.upBig, '#e74c3c') +
+        renderPercentBar('下跌放量', vs.downBig, '#27ae60') +
+        renderPercentBar('上涨缩量', vs.upSmall, '#f0932b') +
+        renderPercentBar('下跌缩量', vs.downSmall, '#4e9af1') + '</div>' +
       '<div class="cap-row"><span class="cap-label">北向资金（陆股通）</span>' +
-        '<span class="cap-val">' + (isHK ? '—' : '待接入数据源') + '</span></div>' +
-      '<div class="cap-sub"><div class="cap-sub-label">资金流向占比（超大 / 大 / 中 / 小单）</div>' +
-        renderPercentBar('超大单', c.flows.super) +
-        renderPercentBar('大单', c.flows.big) +
-        renderPercentBar('中单', c.flows.mid) +
-        renderPercentBar('小单', c.flows.small) + '</div>' +
-      '<div class="cap-row"><span class="cap-label">量价关系</span>' +
-        '<span class="cap-val"><span class="price-vol-tag">待接入</span></span></div>' +
-      '<div class="cap-sub-label">数据槽位：s.capital_flow（陆股通 / 主力资金，待接入）</div>',
+        '<span class="cap-val">' + (isHK ? '—' : '未接入（离线原型）') + '</span></div>' +
+      '<div class="cap-sub-label">真实北向/主力资金为离线原型未接入的实时数据</div>',
       { empty: false });
   }
 
@@ -817,6 +1375,7 @@ function renderFundamentalPanel(s) {
   const isHK = isHKStock(s);
 
   const valuationHTML = renderValuationCard(s, cur, isHK);
+  const forwardPEHTML = renderForwardPECard(s, cur, isHK);
 
   const six = calcSixGate(s); // 复用，不重算
   const financialsHTML = six.noData
@@ -827,12 +1386,18 @@ function renderFundamentalPanel(s) {
   const linkageHTML = renderLinkageCard(s, six, cur);
   const dividendHTML = renderDividendCard(s, cur, isHK);
 
-  const industryHTML = renderIndustryPlaceholder(s);
+  const industryHTML = renderIndustryCard(s);
+  const trendHTML = renderFinancialTrendCard(s, cur, isHK);
+  const profitHTML = renderProfitQualityCard(s, cur, isHK);
   const policyHTML = renderPolicyPlaceholder(s);
+  const fass = computeFundScore(s);
 
   el.innerHTML =
     '<div class="section-title">基本面</div>' +
-    '<div id="fundFinancials">' + valuationHTML + financialsHTML + linkageHTML + dividendHTML + '</div>' +
+    renderAssessmentGauge(fass.score, fass.label, fass.detail, '基本面评估') +
+    '<div id="fundFinancials">' + valuationHTML +
+      '<div class="panel-card" id="fundForwardPE"><div class="panel-card-title">预期市盈率 · 倒推</div>' + forwardPEHTML + '</div>' +
+      financialsHTML + linkageHTML + dividendHTML + trendHTML + profitHTML + '</div>' +
     '<div id="fundIndustry">' + industryHTML + '</div>' +
     '<div id="fundPolicy">' + policyHTML + '</div>';
 }
@@ -861,6 +1426,69 @@ function renderValuationCard(s, cur, isHK) {
     '<div class="detail-metrics">' + tags + '</div>' +
     thresholdHTML +
     '</div>';
+}
+
+// 预期市盈率子卡「内部内容」（外层 .panel-card 由 renderFundamentalPanel 包，标题「预期市盈率 · 倒推」）。
+// 基于 calcForwardPE 的透明推导，与静态市盈率对照，不编造假数字。
+function renderForwardPECard(s, cur, isHK) {
+  const r = calcForwardPE(s);
+  if (!r.hasData) {
+    return '<div class="placeholder-empty">财报数据缺失，预期市盈率暂不可计算</div>';
+  }
+
+  // 1. 两个核心指标并排：预期市盈率（未来12月）vs 静态市盈率（TTM）
+  const fpeVal = r.forwardPE != null ? fmtNum(r.forwardPE) : '—';
+  const ttmPEVal = s.pe_ttm != null ? fmtNum(s.pe_ttm) : '—';
+  const core =
+    '<div class="detail-metrics">' +
+      '<span class="metric-tag"><span class="label">预期市盈率（未来12月）</span><span class="val">' + fpeVal + '</span></span>' +
+      '<span class="metric-tag"><span class="label">静态市盈率（TTM）</span><span class="val">' + ttmPEVal + '</span></span>' +
+    '</div>' +
+    '<div class="cap-sub-label">预期市盈率 = 市值 ÷ 未来12月预期净利润</div>' +
+    '<div class="cap-sub-label">静态市盈率（交叉验证 市值÷净利润 ≈ ' + (r.trailingPEcalc != null ? fmtNum(r.trailingPEcalc) : '—') + '）</div>';
+
+  // 两者差值提示
+  let cmpHint = '';
+  if (r.forwardPE != null && s.pe_ttm != null) {
+    const txt = r.forwardPE < s.pe_ttm
+      ? '预期盈利增长，前瞻估值低于静态'
+      : '前瞻估值高于静态';
+    cmpHint = '<div class="forward-pe-hint">' + txt + '</div>';
+  }
+
+  // 2. 盈利增长假设 g（方向色 + 来源徽标）
+  const gSign = r.g > 0 ? '+' : '';
+  const gDirCls = r.g > 0 ? 'up' : (r.g < 0 ? 'down' : 'flat');
+  const srcCls = r.gSource === '分析师一致预期' ? 'src-analyst' : 'src-fin';
+  const gRow =
+    '<div class="cap-sub-label">盈利增长假设 g</div>' +
+    '<div class="growth-badge-row">' +
+      '<span class="growth-badge ' + gDirCls + '">' + gSign + fmtNum(r.g) + '%</span>' +
+      '<span class="growth-badge ' + srcCls + '">' + r.gSource + '</span>' +
+    '</div>';
+
+  // 3. 推导明细行
+  const detail =
+    '<div class="cap-sub-label">推导明细</div>' +
+    '<div class="flow-row"><span class="cap-label">总市值</span><span class="cap-val">' + fmtNum(r.mcap) + ' 亿</span></div>' +
+    '<div class="flow-row"><span class="cap-label">最新年报净利润（' + r.latestY + '）</span><span class="cap-val">' + fmtNum(r.ttmProfit) + ' 亿</span></div>' +
+    '<div class="flow-row"><span class="cap-label">未来12月预期净利润</span><span class="cap-val">' + fmtNum(r.forwardProfit12M) + ' 亿</span></div>' +
+    '<div class="flow-row"><span class="cap-label">未来半年预期净利润（参考）</span><span class="cap-val">' + fmtNum(r.forwardProfit6M) + ' 亿</span></div>';
+
+  // 4. 透明公式说明框
+  let note = '<div class="forward-pe-note">预期市盈率 = 总市值 ÷ 未来12个月预期归母净利润；未来12月净利润 = 最新年报净利润 × (1 + 增长假设)。增长假设优先取分析师一致预期，无则取财报最新同比（profit_growth）。';
+  if (r.extreme) {
+    note += '<br><span class="warn">⚠ 盈利增长假设波动较大（≤-50% 或 ≥100%），预期市盈率仅作方向参考。</span>';
+  }
+  note += '</div>';
+
+  // 5. 无分析师一致预期时的灰字说明
+  let finNote = '';
+  if (r.gSource === '财报同比') {
+    finNote = '<div class="cap-sub-label">当前无分析师一致预期数据源，已用财报同比倒推；接入一致预期后将自动优先采用。</div>';
+  }
+
+  return core + cmpHint + gRow + detail + note + finNote;
 }
 
 function thresholdRow(label, m) {
@@ -959,104 +1587,865 @@ function renderDividendCard(s, cur, isHK) {
     '</div>';
 }
 
-// 行业赛道（结构化占位，预留 s.industry 槽位，不填估算）
-function renderIndustryPlaceholder(s) {
-  const ind = s.industry || null;
-  const hasTags = ind && ind.tags && ind.tags.length > 0;
-  const hasConcept = ind && ind.concept && ind.concept.length > 0;
-  const hasPros = ind && ind.prosperity != null;
-  const hasComp = ind && ind.comparables && ind.comparables.length > 0;
-  let body = '<div class="cap-sub-label">行业标签</div>' +
-    (hasTags ? ind.tags.map(t => '<span class="metric-tag">' + t + '</span>').join(' ')
-             : '<div class="placeholder-empty sm">待接入（槽位 s.industry.tags）</div>') +
-    '<div class="cap-sub-label">概念板块</div>' +
-    (hasConcept ? ind.concept.map(t => '<span class="metric-tag concept">' + t + '</span>').join(' ')
-                : '<div class="placeholder-empty sm">待接入（槽位 s.industry.concept）</div>') +
-    '<div class="cap-sub-label">行业估值分位</div>' +
-    renderPercentBar('PE分位', ind && ind.pePercentile != null ? ind.pePercentile : null) +
-    renderPercentBar('PB分位', ind && ind.pbPercentile != null ? ind.pbPercentile : null) +
-    '<div class="cap-sub-label">景气指数</div>' +
-    (hasPros ? '<span class="metric-ph-val">' + ind.prosperity + '</span>' : '<div class="placeholder-empty sm">待接入（槽位 s.industry.prosperity）</div>') +
-    '<div class="cap-sub-label">可比公司</div>' +
-    (hasComp ? ind.comparables.map(c => '<div class="comparable-row">' + c + '</div>').join('')
-             : '<div class="placeholder-empty sm">待接入（槽位 s.industry.comparables）</div>');
-  return '<div class="panel-card" id="fundIndustryCard"><div class="panel-card-title">行业赛道</div>' + body + '</div>';
+// 财务趋势图（真实 annual_financials）：营收/净利润 3 年柱状 + 同比增速
+function renderFinancialTrendCard(s, cur, isHK) {
+  const af = s.annual_financials;
+  if (!af || !Object.keys(af).length) {
+    return '<div class="panel-card"><div class="panel-card-title">财务趋势（营收 / 净利润）</div>' +
+      '<div class="placeholder-empty">年度财务数据缺失，趋势图暂不可渲染</div></div>';
+  }
+  const years = Object.keys(af).sort();
+  const rev = years.map(function (y) { return af[y].revenue; });
+  const prof = years.map(function (y) { return af[y].profit; });
+  const revYoY = rev.map(function (v, i) { return i === 0 ? null : (rev[i - 1] ? (v - rev[i - 1]) / rev[i - 1] * 100 : null); });
+  const profYoY = prof.map(function (v, i) { return i === 0 ? null : (prof[i - 1] ? (v - prof[i - 1]) / prof[i - 1] * 100 : null); });
+  const maxRev = Math.max.apply(null, rev.filter(function (v) { return v != null; })) || 1;
+  const maxProf = Math.max.apply(null, prof.filter(function (v) { return v != null; })) || 1;
+
+  let bars = '<div class="ft-chart">';
+  years.forEach(function (y, i) {
+    const rh = rev[i] != null ? Math.max(2, Math.round(rev[i] / maxRev * 100)) : 0;
+    const ph = prof[i] != null ? Math.max(2, Math.round(prof[i] / maxProf * 100)) : 0;
+    bars += '<div class="ft-col">' +
+      '<div class="ft-bars">' +
+        '<div class="ft-bar ft-rev" style="height:' + rh + '%" title="营收 ' + fmtNum(rev[i]) + ' 亿"></div>' +
+        '<div class="ft-bar ft-prof" style="height:' + ph + '%" title="净利润 ' + fmtNum(prof[i]) + ' 亿"></div>' +
+      '</div>' +
+      '<div class="ft-yr">' + y + '</div>' +
+    '</div>';
+  });
+  bars += '</div>';
+
+  let tbl = '<div class="ft-table"><div class="ft-th"><span>年份</span><span>营收(亿)</span><span>营收YoY</span><span>净利润(亿)</span><span>净利YoY</span></div>';
+  years.forEach(function (y, i) {
+    const rY = revYoY[i], pY = profYoY[i];
+    tbl += '<div class="ft-tr">' +
+      '<span class="ft-td-yr">' + y + '</span>' +
+      '<span>' + fmtNum(rev[i]) + '</span>' +
+      '<span class="' + yoyCls(rY) + '">' + (rY == null ? '—' : (rY >= 0 ? '+' : '') + rY.toFixed(1) + '%') + '</span>' +
+      '<span>' + fmtNum(prof[i]) + '</span>' +
+      '<span class="' + yoyCls(pY) + '">' + (pY == null ? '—' : (pY >= 0 ? '+' : '') + pY.toFixed(1) + '%') + '</span>' +
+    '</div>';
+  });
+  tbl += '</div>';
+
+  const legend = '<div class="ft-legend"><span class="ft-lg ft-lg-rev">营收</span><span class="ft-lg ft-lg-prof">净利润</span></div>';
+  return '<div class="panel-card" id="fundTrend">' +
+    '<div class="panel-card-title">财务趋势（营收 / 净利润）</div>' +
+    legend + bars + tbl +
+    '<div class="note">柱高按各自年度最大值归一化（营收/净利润量级差异大，不可直接跨色比较）；绝对额与同比增速见下表。数据来源：real_data.js · annual_financials（单位：亿元）</div>' +
+  '</div>';
 }
 
-// 政策分析（结构化占位，预留 s.policy 槽位，不填估算）
+// 同比增速着色：涨（红）/ 跌（绿），与全局红涨绿跌一致
+function yoyCls(v) {
+  if (v == null) return '';
+  return v >= 0 ? 'up' : 'down';
+}
+
+// 盈利与质量（真实 sixgate）：毛利率/净利率/ROE/负债率/增速/现金流质量 + 衍生提示
+function renderProfitQualityCard(s, cur, isHK) {
+  const sg = s.sixgate;
+  if (!sg) {
+    return '<div class="panel-card"><div class="panel-card-title">盈利与质量</div>' +
+      '<div class="placeholder-empty">六关财务数据缺失（港股 / 未拉取），盈利质量卡暂不可渲染</div></div>';
+  }
+  const rows = [
+    { label: '毛利率', val: sg.gross_margin, unit: '%', good: sg.gross_margin >= 30, warn: sg.gross_margin >= 15 },
+    { label: '净利率', val: sg.net_margin, unit: '%', good: sg.net_margin >= 10, warn: sg.net_margin >= 5 },
+    { label: 'ROE', val: sg.roe, unit: '%', good: sg.roe >= 12, warn: sg.roe >= 8 },
+    { label: '资产负债率', val: sg.debt_ratio, unit: '%', good: sg.debt_ratio <= 50, warn: sg.debt_ratio <= 65, lowerBetter: true },
+    { label: '营收增速', val: sg.revenue_growth, unit: '%', good: sg.revenue_growth >= 10, warn: sg.revenue_growth >= 0 },
+    { label: '利润增速', val: sg.profit_growth, unit: '%', good: sg.profit_growth >= 10, warn: sg.profit_growth >= 0 },
+    { label: '经营现金流/利润', val: sg.ocf_to_profit, unit: 'x', good: sg.ocf_to_profit >= 1, warn: sg.ocf_to_profit >= 0.8 }
+  ];
+  function statusOf(r) {
+    if (r.lowerBetter) {
+      if (r.good) return { t: '优', c: 'good' };
+      if (r.warn) return { t: '良', c: 'warn' };
+      return { t: '警', c: 'bad' };
+    }
+    if (r.good) return { t: '优', c: 'good' };
+    if (r.warn) return { t: '良', c: 'warn' };
+    return { t: '警', c: 'bad' };
+  }
+  let html = '<div class="pq-grid">';
+  rows.forEach(function (r) {
+    const st = statusOf(r);
+    const valTxt = (r.val == null) ? '—' : (r.unit === 'x' ? r.val.toFixed(2) + 'x' : fmtNum(r.val) + r.unit);
+    html += '<div class="pq-cell">' +
+      '<div class="pq-label">' + r.label + '</div>' +
+      '<div class="pq-val">' + valTxt + '</div>' +
+      '<span class="pq-tag pq-' + st.c + '">' + st.t + '</span>' +
+    '</div>';
+  });
+  html += '</div>';
+
+  const notes = [];
+  if (sg.ocf_to_profit != null && sg.ocf_to_profit < 1) notes.push('盈利质量预警：经营现金流低于净利润（' + sg.ocf_to_profit.toFixed(2) + 'x），利润含金量偏弱。');
+  if (sg.debt_ratio != null && sg.debt_ratio > 70) notes.push('高杠杆：资产负债率 ' + sg.debt_ratio + '%，财务结构偏激进。');
+  if (sg.profit_growth != null && sg.profit_growth < 0) notes.push('利润负增长（' + sg.profit_growth + '%），关注降本与需求。');
+  if (sg.revenue_growth != null && sg.revenue_growth < 0) notes.push('营收负增长（' + sg.revenue_growth + '%）。');
+  if (sg.roe != null && sg.roe >= 15) notes.push('ROE 优秀（' + sg.roe + '%），股东回报能力强。');
+  if (sg.gross_margin != null && sg.gross_margin >= 40) notes.push('毛利率突出（' + sg.gross_margin + '%），生意属性好。');
+
+  let noteHtml = '';
+  if (notes.length) {
+    noteHtml = '<div class="pq-notes">' + notes.map(function (n) { return '<div class="pq-note">· ' + n + '</div>'; }).join('') + '</div>';
+  }
+  return '<div class="panel-card" id="fundProfitQuality">' +
+    '<div class="panel-card-title">盈利与质量（六关真实快照）</div>' +
+    html + noteHtml +
+    '<div class="note">数据来源：real_data.js · sixgate（数据期 ' + (sg.fetched_period || '—') + '）；"优/良/警"为相对阈值判断，非投资建议。</div>' +
+  '</div>';
+}
+
+// 业务板块构成与行业判断：基于 BUSINESS_SEGMENTS 真实营收拆分，
+// 给出主业集中度（top 占比 + HHI）判断，并联动 INDUSTRY_DATA 行业标签/阶段。
+// 不编造假数字：板块名/占比/毛利率均来自真实财报拆分；by_industry 缺省时回退 by_product。
+function renderBizSegments(s) {
+  var bs = (typeof BUSINESS_SEGMENTS !== 'undefined' && BUSINESS_SEGMENTS[s.symbol]) ? BUSINESS_SEGMENTS[s.symbol] : null;
+  if (!bs) {
+    return '<div class="cap-sub-label">业务板块构成与行业判断</div>' +
+      '<div class="placeholder-empty sm">业务板块数据待接入真实财报拆分（如 westockdata 主营构成）</div>';
+  }
+  var useInd = !!(bs.by_industry && bs.by_industry.length);
+  var segs = useInd ? bs.by_industry : (bs.by_product || []);
+  if (!segs.length) return '';
+  // 仅保留占比 >= 1% 的板块用于判断与展示
+  var main = segs.filter(function (x) { return (x.ratio || 0) >= 0.01; })
+                 .slice().sort(function (a, b) { return (b.ratio || 0) - (a.ratio || 0); });
+  if (!main.length) main = segs.slice().sort(function (a, b) { return (b.ratio || 0) - (a.ratio || 0); });
+  var top = main[0];
+  var topRatio = top ? (top.ratio || 0) : 0;
+  // 集中度判断
+  var verdict, vcls;
+  if (topRatio >= 0.7) { verdict = '高度集中于主业'; vcls = 'fav'; }
+  else if (topRatio >= 0.5) { verdict = '以主业为主、辅以多元业务'; vcls = 'fav'; }
+  else { verdict = '业务多元 / 跨行业布局'; vcls = 'unfav'; }
+  // HHI（赫芬达尔指数，反映业务集中/分散度）
+  var hhi = 0;
+  segs.forEach(function (x) { var r = x.ratio || 0; hhi += r * r; });
+  // 板块行
+  var rows = main.map(function (x) {
+    var r = x.ratio || 0;
+    var pm = (x.profit_margin != null) ? (Math.round(x.profit_margin * 1000) / 10) + '%' : '—';
+    return '<div class="bs-row">' +
+      '<span class="bs-name" title="' + (x.name || '') + '">' + (x.name || '—') + '</span>' +
+      '<div class="bs-bar"><div class="bs-fill" style="width:' + Math.round(r * 100) + '%"></div></div>' +
+      '<span class="bs-ratio">' + (Math.round(r * 1000) / 10) + '%</span>' +
+      '<span class="bs-margin">毛利 ' + pm + '</span>' +
+      '</div>';
+  }).join('');
+  var minorCount = segs.length - main.length;
+  // 联动 INDUSTRY_DATA 给出行业判断
+  var ind = (typeof INDUSTRY_DATA !== 'undefined' && INDUSTRY_DATA[s.symbol]) ? INDUSTRY_DATA[s.symbol] : null;
+  var headJudge = '基于 ' + (bs.report_date || '最新') + ' 年报真实营收拆分，公司「主业」为「' + (top ? top.name : '—') + '」';
+  var tailJudge = '';
+  if (ind) {
+    tailJudge = '结合行业标签「' + ind.industry + '」（阶段：' + ind.phase + '），' +
+      (topRatio >= 0.5 ? '主业景气度为该股核心变量。' : '需分板块评估各自景气，整体受多行业共同影响。');
+  }
+  return '<div class="cap-sub-label">业务板块构成与行业判断 ' +
+      '<span class="src-tag">' + (useInd ? '真实·营收拆分' : '真实·产品拆分') + '</span></div>' +
+    '<div class="bs-verdict ' + vcls + '">' + verdict + '（主业占比 ' + (Math.round(topRatio * 1000) / 10) + '% · HHI ' + (Math.round(hhi * 1000) / 10) + '）</div>' +
+    '<div class="bs-judge">' + headJudge + '。' + tailJudge + '</div>' +
+    '<div class="bs-rows">' + rows + '</div>' +
+    (minorCount > 0 ? '<div class="placeholder-empty sm">另有 ' + minorCount + ' 个占比 &lt;1% 的细分板块未列入</div>' : '');
+}
+
+// 行业景气度 + 同业对比（真实数据）：行业归属/阶段/锚点 + 样本内指标分位
+function renderIndustryCard(s) {
+  const ind = (typeof INDUSTRY_DATA !== 'undefined' && INDUSTRY_DATA[s.symbol]) ? INDUSTRY_DATA[s.symbol] : null;
+  const industryName = ind ? ind.industry : (s.industry && s.industry.name ? s.industry.name : '—');
+  const phase = ind ? ind.phase : '—';
+  const phaseCls = ind && ind.phaseCls ? ind.phaseCls : 'neutral';
+  const peers = ind && ind.peers ? ind.peers : [];
+  const anchors = ind && ind.anchors ? ind.anchors : [];
+
+  const stats = computeSampleStats();
+  const metrics = [
+    { key: 'pe', label: 'PE(TTM)', val: s.pe_ttm, dist: stats.pe, lowerBetter: true },
+    { key: 'roe', label: 'ROE', val: (s.sixgate ? s.sixgate.roe : null), dist: stats.roe, lowerBetter: false },
+    { key: 'rg', label: '营收增速', val: (s.sixgate ? s.sixgate.revenue_growth : null), dist: stats.rg, lowerBetter: false },
+    { key: 'dr', label: '负债率', val: (s.sixgate ? s.sixgate.debt_ratio : null), dist: stats.dr, lowerBetter: true }
+  ];
+  let cmp = '<div class="ind-cmp">';
+  metrics.forEach(function (m) {
+    if (m.val == null || !m.dist || m.dist.n < 2) {
+      cmp += '<div class="ind-cmp-row"><span class="ind-cmp-label">' + m.label + '</span><span class="ind-cmp-val">—</span></div>';
+      return;
+    }
+    const pct = percentileRank(m.dist.sorted, m.val);
+    const higher = m.lowerBetter ? pct <= 50 : pct >= 50;
+    const rel = m.lowerBetter
+      ? (pct <= 25 ? '低于 75% 样本（低估位）' : pct <= 50 ? '低于半数样本' : pct <= 75 ? '高于半数样本' : '高于 75% 样本（高位）')
+      : (pct >= 75 ? '高于 75% 样本（领先）' : pct >= 50 ? '高于半数样本' : pct >= 25 ? '低于半数样本' : '低于 75% 样本（落后）');
+    const valTxt = m.key === 'pe' ? fmtNum(m.val) : fmtNum(m.val) + '%';
+    cmp += '<div class="ind-cmp-row">' +
+      '<span class="ind-cmp-label">' + m.label + '</span>' +
+      '<span class="ind-cmp-val">' + valTxt + '</span>' +
+      '<div class="ind-cmp-bar"><div class="ind-cmp-fill ' + (higher ? 'fav' : 'unfav') + '" style="width:' + Math.round(pct) + '%"></div></div>' +
+      '<span class="ind-cmp-rel ' + (higher ? 'fav' : 'unfav') + '">' + rel + '</span>' +
+    '</div>';
+  });
+  cmp += '</div>';
+
+  const peerTags = peers.length
+    ? peers.map(function (p) { return '<span class="metric-tag">' + p + '</span>'; }).join(' ')
+    : '<div class="placeholder-empty sm">暂无同业标杆标签</div>';
+
+  const anchorHtml = anchors.length
+    ? '<div class="cap-sub-label">行业增长锚点（真实·已溯源）</div>' +
+      '<div class="ind-anchors">' + anchors.map(function (a) {
+        return '<div class="ind-anchor"><span class="ind-anchor-year">' + a.year + '</span>' +
+          '<span class="ind-anchor-text">' + a.text + '</span>' +
+          '<span class="ind-anchor-src">— ' + a.src + '</span></div>';
+      }).join('') + '</div>'
+    : '<div class="cap-sub-label">行业增长锚点</div><div class="placeholder-empty sm">行业增长数据待接入真实数据源（如 westockdata 板块行情）</div>';
+
+  return '<div class="panel-card" id="fundIndustryCard">' +
+    '<div class="panel-card-title">行业赛道 · 趋势与同业</div>' +
+    '<div class="ind-head"><span class="ind-name">' + industryName + '</span>' +
+      '<span class="ind-phase phase-' + phaseCls + '">' + phase + '</span></div>' +
+    renderBizSegments(s) +
+    '<div class="cap-sub-label">同业标杆（真实公司；指标以样本内对比为准）</div>' +
+    '<div class="ind-peers">' + peerTags + '</div>' +
+    anchorHtml +
+    '<div class="cap-sub-label">样本内相对位置（项目内置 14 只 A 股真实指标分位）</div>' +
+    cmp +
+    '<div class="note">分位基于 allStocks 真实 pe_ttm / sixgate 计算，反映个股在样本中的相对贵贱/强弱，非全市场分位。</div>' +
+  '</div>';
+}
+
+// 计算样本（allStocks）关键指标分布，供同业横向对比
+function computeSampleStats() {
+  const list = (typeof allStocks !== 'undefined' && Array.isArray(allStocks)) ? allStocks : [];
+  const pe = [], roe = [], rg = [], dr = [];
+  list.forEach(function (x) {
+    if (x.pe_ttm != null && x.pe_ttm > 0) pe.push(x.pe_ttm);
+    if (x.sixgate) {
+      if (x.sixgate.roe != null) roe.push(x.sixgate.roe);
+      if (x.sixgate.revenue_growth != null) rg.push(x.sixgate.revenue_growth);
+      if (x.sixgate.debt_ratio != null) dr.push(x.sixgate.debt_ratio);
+    }
+  });
+  return { pe: distOf(pe), roe: distOf(roe), rg: distOf(rg), dr: distOf(dr) };
+}
+function distOf(arr) {
+  const sorted = arr.slice().sort(function (a, b) { return a - b; });
+  return { sorted: sorted, n: sorted.length, min: sorted[0], max: sorted[sorted.length - 1] };
+}
+// 返回 value 在已排序升序数组中的百分位（0-100），越大表示越"高"
+function percentileRank(sorted, v) {
+  if (!sorted.length) return 50;
+  let cnt = 0;
+  for (let i = 0; i < sorted.length; i++) if (sorted[i] <= v) cnt++;
+  return Math.round(cnt / sorted.length * 100);
+}
+
+// 政策分析（离线原型未接入个股级政策研判；真实行业阶段来自 INDUSTRY_DATA）
 function renderPolicyPlaceholder(s) {
   const pol = s.policy || null;
   const hasTimeline = pol && pol.timeline && pol.timeline.length > 0;
-  let body = '<div class="cap-sub-label">政策事件时间线</div>' +
-    (hasTimeline ? pol.timeline.map(ev =>
-        '<div class="policy-item"><span class="policy-date">' + (ev.date || '') + '</span><span class="policy-text">' + (ev.text || '') + '</span></div>').join('')
-      : '<div class="placeholder-empty sm">待接入（槽位 s.policy.timeline）</div>');
-  const stance = pol && pol.stance ? pol.stance : '中性';
-  body += '<div class="cap-sub-label">政策倾向</div><span class="stance-tag stance-' + stance + '">' + stance + '（待接入）</span>';
-  return '<div class="panel-card" id="fundPolicyCard"><div class="panel-card-title">政策分析</div>' + body + '</div>';
+  const ind = (typeof INDUSTRY_DATA !== 'undefined' && INDUSTRY_DATA[s.symbol]) ? INDUSTRY_DATA[s.symbol] : null;
+  let body = '<div class="cap-sub-label">政策事件时间线</div>';
+  if (hasTimeline) {
+    body += pol.timeline.map(function (ev) {
+      return '<div class="policy-item"><span class="policy-date">' + (ev.date || '') + '</span><span class="policy-text">' + (ev.text || '') + '</span></div>';
+    }).join('');
+  } else {
+    body += '<div class="placeholder-empty sm">该个股暂无政策事件时间线数据（行业政策环境见「行业赛道」卡）</div>';
+  }
+  // 政策倾向：仅在确有真实研判时展示，否则诚实标注未单独评估（不暴露内部槽位名）
+  let stanceHTML;
+  if (pol && pol.stance && pol.stance !== '中性') {
+    stanceHTML = '<div class="cap-sub-label">政策倾向</div><span class="stance-tag stance-' + pol.stance + '">' + pol.stance + '</span>';
+  } else {
+    stanceHTML = '<div class="cap-sub-label">政策倾向</div><span class="stance-tag stance-中性">中性</span>' +
+      '<div class="cap-sub-label" style="margin-top:4px">未单独评估个股政策倾向（离线原型未接入个股级政策研判）</div>';
+  }
+  // 关联行业阶段（真实数据锚点，指向行业赛道卡的增长锚点）
+  let indHTML = '';
+  if (ind && ind.phase) {
+    indHTML = '<div class="cap-sub-label" style="margin-top:8px">关联行业阶段</div>' +
+      '<span class="ind-phase ind-phase-' + (ind.phaseCls || 'neutral') + '">' + ind.phase + '</span>' +
+      '<div class="cap-sub-label" style="margin-top:4px">政策驱动因素见「行业赛道」卡的增长锚点</div>';
+  }
+  return '<div class="panel-card" id="fundPolicyCard"><div class="panel-card-title">政策分析</div>' + body + stanceHTML + indHTML + '</div>';
 }
 
 // ============================================================================
-// v1 情绪面面板（结构化占位：保留专业骨架 + 数据源槽位 s.news / s.heat；不编造假数字）
+// ============================================================================
+// 情绪面模块（合并原「情绪面」+「舆论面」：反馈市场各方面对此个股的情绪与热度）
+// 数据：s.news / s.heat（个股对象） + window.OPINION_DATA[symbol]（舆论样本） + s.opinion（用户覆盖/标注）
+// 颜色语义：看多·利好·乐观 = 红(--up)，看空·利空·悲观 = 绿(--down)（与「涨红跌绿」一致）
 // ============================================================================
 
-function renderSentimentPanel(s) {
-  const el = document.getElementById('tab-sent');
-  if (!el) return;
-  const news = s.news || null;
-  const heat = s.heat || null;
-
-  // 新闻结构
-  let newsBody;
-  if (news && news.length) {
-    newsBody = news.map(n =>
-      '<div class="news-item">' +
-        '<span class="news-sent news-' + sentClass(n.sentiment) + '">' + (n.sentiment || '中性') + '</span>' +
-        '<span class="news-title">' + (n.title || '') + '</span>' +
-        '<span class="news-time">' + (n.time || '') + '</span>' +
-      '</div>').join('');
-    const pos = news.filter(n => n.sentiment === '正面').length;
-    const neu = news.filter(n => n.sentiment === '中性').length;
-    const neg = news.filter(n => n.sentiment === '负面').length;
-    const total = news.length || 1;
-    newsBody += '<div class="cap-sub-label">新闻情绪分布</div>' +
-      renderPercentBar('正面', pos / total * 100, '#27ae60') +
-      renderPercentBar('中性', neu / total * 100, '#999') +
-      renderPercentBar('负面', neg / total * 100, '#e74c3c');
-  } else {
-    newsBody = '<div class="cap-sub-label">新闻流</div><div class="placeholder-empty sm">待接入新闻源（槽位 s.news）</div>' +
-      renderPercentBar('正面', null, '#27ae60') +
-      renderPercentBar('中性', null, '#999') +
-      renderPercentBar('负面', null, '#e74c3c');
-  }
-  const newsHTML = '<div class="panel-card" id="sentNews"><div class="panel-card-title">相关新闻</div>' + newsBody + '</div>';
-
-  // 热度结构
-  let heatBody;
-  if (heat) {
-    heatBody = '<div class="cap-sub-label">搜索热度趋势</div>' +
-      (heat.searchTrend && heat.searchTrend.length ? renderMiniTrendSVG(heat.searchTrend) : renderSkeletonMini('待接入')) +
-      '<div class="cap-sub-label">讨论热度趋势</div>' +
-      (heat.discussTrend && heat.discussTrend.length ? renderMiniTrendSVG(heat.discussTrend) : renderSkeletonMini('待接入')) +
-      '<div class="cap-sub-label">关注度排名</div>' +
-      (heat.rank != null ? '<span class="metric-ph-val">' + heat.rank + '</span>' : '<div class="placeholder-empty sm">待接入（槽位 s.heat.rank）</div>') +
-      '<div class="cap-sub-label">社媒多空情绪</div>' +
-      renderPercentBar('看多', heat.socialBullBear ? heat.socialBullBear.bull : null, '#e74c3c') +
-      renderPercentBar('看空', heat.socialBullBear ? heat.socialBullBear.bear : null, '#27ae60');
-  } else {
-    heatBody = '<div class="cap-sub-label">搜索热度趋势</div>' + renderSkeletonMini('待接入') +
-      '<div class="cap-sub-label">讨论热度趋势</div>' + renderSkeletonMini('待接入') +
-      '<div class="cap-sub-label">关注度排名</div><div class="placeholder-empty sm">待接入（槽位 s.heat.rank）</div>' +
-      '<div class="cap-sub-label">社媒多空情绪</div>' +
-      renderPercentBar('看多', null, '#e74c3c') +
-      renderPercentBar('看空', null, '#27ae60');
-  }
-  const heatHTML = '<div class="panel-card" id="sentHeat"><div class="panel-card-title">热度</div>' + heatBody + '</div>';
-
-  el.innerHTML = '<div class="section-title">情绪面</div>' + newsHTML + heatHTML;
-}
-
-function sentClass(x) {
-  if (x === '正面' || x === '负面' || x === '中性') return x;
+// 归一化情绪标签 → 利好/利空/中性（兼容 s.news 的 正面/负面 与 OPINION_DATA 的 利好/利空）
+function normSent(x) {
+  if (x === '利好' || x === '正面') return '利好';
+  if (x === '利空' || x === '负面') return '利空';
   return '中性';
 }
+
+// 合并多源数据：个股对象 s + 舆论样本 OPINION_DATA + 用户覆盖 s.opinion
+function getSentimentData(s) {
+  var base = (typeof OPINION_DATA !== 'undefined' && OPINION_DATA[s.symbol]) ? OPINION_DATA[s.symbol] : null;
+  var ov = s.opinion || null;
+  var sh = s.heat || null;
+  var HD = (typeof HEAT_DATA !== 'undefined' && HEAT_DATA[s.symbol]) ? HEAT_DATA[s.symbol] : null;
+  var news = (s.news && s.news.length) ? s.news : (base ? base.news : []);
+  var heat = null;
+  if (sh || (base && base.heat) || HD) {
+    var bh = (base && base.heat) || {};
+    heat = {
+      searchTrend: (sh && sh.searchTrend) || bh.searchTrend || null,
+      discussTrend: (sh && sh.discussTrend) || bh.discussTrend || null,
+      socialBullBear: (sh && sh.socialBullBear) || bh.socialBullBear || null,
+      xueqiu: bh.xueqiu || (sh && sh.xueqiu) || null,
+      guba: bh.guba || (sh && sh.guba) || null,
+      // 异常放量日：优先用真实成交量序列实时计算（修复此前快照字段恒为空的缺陷）
+      anomalies: (HD && HD.volTrend && HD.volTrend.length >= 8) ? computeVolumeAnomalies(HD.volTrend) : (bh.anomalies || (sh && sh.anomalies) || []),
+      // 真实数据源（东方财富 人气榜 + 历史日K 成交量/换手率）
+      rank: (HD && HD.rank != null) ? HD.rank : ((sh && sh.rank != null) ? sh.rank : (bh.rank != null ? bh.rank : null)),
+      rankChg: (HD && HD.rankChg != null) ? HD.rankChg : null,
+      rankChgStage: (HD && HD.rankChgStage != null) ? HD.rankChgStage : null,
+      turnoverTrend: (HD && HD.turnoverTrend && HD.turnoverTrend.length) ? HD.turnoverTrend : null,
+      volTrend: (HD && HD.volTrend && HD.volTrend.length) ? HD.volTrend : null,
+      avgTurnover: (HD && HD.avgTurnover != null) ? HD.avgTurnover : null,
+      realHeat: !!(HD && (HD.turnoverTrend || HD.rank != null))
+    };
+  }
+  var sentiment = (ov && ov.sentiment) || (base && base.sentiment) || null;
+  var reports = (base && base.reports) || [];
+  var events = (base && base.events) || [];
+  var celebrity = (base && base.celebrity_quotes) || [];
+  var userMarks = (ov && ov.userMarks) || {};
+  return { sentiment: sentiment, news: news, heat: heat, reports: reports, events: events, celebrity: celebrity, userMarks: userMarks };
+}
+
+// 极性 → 0-100（看多/利好偏红、看空/利空偏绿）
+function sentScoreFromPolar(bull, bear, total) {
+  if (!total) return null;
+  return Math.round(50 + (bull - bear) / total * 50);
+}
+
+// 热度序列的"当前活跃度"0-100：取末值在区间内的相对位置
+function heatLevel(values) {
+  if (!Array.isArray(values) || values.length < 2) return null;
+  var mn = Math.min.apply(null, values), mx = Math.max.apply(null, values);
+  if (mx === mn) return 60;
+  var last = values[values.length - 1];
+  return Math.round((last - mn) / (mx - mn) * 100);
+}
+
+// 异常放量日：成交量相对其前序滚动均线（最多 20 日、至少 5 日）放大 >= 2.0 倍。
+// 用真实 volume 序列实时计算，避免依赖快照里的静态字段（此前快照 anomalies 恒为空）。
+function computeVolumeAnomalies(vol) {
+  if (!Array.isArray(vol) || vol.length < 8) return [];
+  var out = [];
+  for (var i = 6; i < vol.length; i++) {
+    var win = Math.min(20, i);            // 取前 win 日做基线
+    if (win < 5) continue;
+    var sum = 0;
+    for (var j = i - win; j < i; j++) sum += vol[j];
+    var ma = sum / win;
+    if (ma > 0 && vol[i] >= 2.0 * ma) out.push(i);
+  }
+  return out;
+}
+
+// 计算多维度情绪/热度（方向性维度参与综合评分，热度维度仅展示关注度）
+function computeSentimentDimensions(s, sd) {
+  var dims = [];
+  // 1. 新闻情绪
+  if (sd.news && sd.news.length) {
+    var nb = 0, ne = 0;
+    sd.news.forEach(function (n) {
+      var x = normSent(n.sentiment);
+      if (x === '利好') nb++; else if (x === '利空') ne++;
+    });
+    dims.push({ key: 'news', label: '新闻情绪', score: sentScoreFromPolar(nb, ne, nb + ne), type: 'sent' });
+  }
+  // 2. 社媒多空
+  if (sd.heat && sd.heat.socialBullBear) {
+    var b = sd.heat.socialBullBear.bull || 0, r = sd.heat.socialBullBear.bear || 0;
+    dims.push({ key: 'social', label: '社媒多空', score: sentScoreFromPolar(b, r, b + r), type: 'sent' });
+  }
+  // 3. 研报评级
+  if (sd.reports && sd.reports.length) {
+    var sum = 0, cnt = 0;
+    sd.reports.forEach(function (rp) {
+      var rt = rp.rating;
+      if (rt === '买入' || rt === '增持') sum += 1;
+      else if (rt === '减持' || rt === '卖出') sum -= 1;
+      cnt++;
+    });
+    dims.push({ key: 'report', label: '研报评级', score: Math.round(50 + (sum / cnt) * 50), type: 'sent' });
+  }
+  // 4. 名人言论（样本 + 名人模块关联，去重）
+  var celebMerged = (typeof getCelebrityQuotesForStock === 'function')
+    ? sd.celebrity.concat(getCelebrityQuotesForStock(s.symbol))
+    : sd.celebrity.slice();
+  var seen = {};
+  celebMerged = celebMerged.filter(function (c) { if (seen[c.quote]) return false; seen[c.quote] = 1; return true; });
+  var agg = (typeof aggregateCelebritySentiment === 'function') ? aggregateCelebritySentiment(celebMerged) : null;
+  if (agg && agg.total > 0) dims.push({ key: 'celeb', label: '名人言论', score: sentScoreFromPolar(agg.bull, agg.bear, agg.total), type: 'sent' });
+  // 5. 情绪趋势（当前情绪水平）
+  if (sd.sentiment && sd.sentiment.score != null) dims.push({ key: 'trend', label: '情绪趋势', score: sd.sentiment.score, type: 'sent' });
+  else if (sd.sentiment && sd.sentiment.trend && sd.sentiment.trend.length) dims.push({ key: 'trend', label: '情绪趋势', score: sd.sentiment.trend[sd.sentiment.trend.length - 1], type: 'sent' });
+  // 6/7. 热度维度（关注度，非方向性）
+  if (sd.heat && sd.heat.turnoverTrend) dims.push({ key: 'activity', label: '成交活跃度', score: heatLevel(sd.heat.turnoverTrend), type: 'heat' });
+  if (sd.heat && sd.heat.searchTrend) dims.push({ key: 'search', label: '搜索热度', score: heatLevel(sd.heat.searchTrend), type: 'heat' });
+  return { dims: dims, celebMerged: celebMerged, agg: agg };
+}
+
+// 多维情绪/热度雷达图（SVG，六~七轴）
+function renderSentimentRadar(dims) {
+  if (!dims || dims.length < 3) return '<div class="placeholder-empty sm">维度不足，暂无法绘制雷达</div>';
+  var W = 280, H = 252, cx = W / 2, cy = H / 2 + 6, R = 86;
+  var n = dims.length;
+  function ang(i) { return -Math.PI / 2 + i * 2 * Math.PI / n; }
+  function pt(i, r) { return [cx + r * Math.cos(ang(i)), cy + r * Math.sin(ang(i))]; }
+  var rings = '';
+  [0.25, 0.5, 0.75, 1].forEach(function (f) {
+    var p = [];
+    for (var i = 0; i < n; i++) { var q = pt(i, R * f); p.push(q[0].toFixed(1) + ',' + q[1].toFixed(1)); }
+    rings += '<polygon points="' + p.join(' ') + '" fill="none" stroke="#e6e2d8" stroke-width="1"/>';
+  });
+  var axes = '', labels = '';
+  for (var i = 0; i < n; i++) {
+    var o = pt(i, R);
+    axes += '<line x1="' + cx + '" y1="' + cy + '" x2="' + o[0].toFixed(1) + '" y2="' + o[1].toFixed(1) + '" stroke="#e6e2d8" stroke-width="1"/>';
+    var lp = pt(i, R + 18);
+    var anchor = Math.abs(lp[0] - cx) < 6 ? 'middle' : (lp[0] < cx ? 'end' : 'start');
+    labels += '<text x="' + lp[0].toFixed(1) + '" y="' + (lp[1] + 3).toFixed(1) + '" text-anchor="' + anchor + '" font-size="11" fill="#7A7368">' + dims[i].label + '</text>';
+  }
+  var dp = [];
+  for (var j = 0; j < n; j++) { var r = (dims[j].score == null ? 50 : dims[j].score) / 100 * R; var q = pt(j, r); dp.push(q[0].toFixed(1) + ',' + q[1].toFixed(1)); }
+  var poly = '<polygon points="' + dp.join(' ') + '" fill="rgba(176,125,30,0.20)" stroke="#B07D1E" stroke-width="2"/>';
+  var dots = '';
+  for (var k = 0; k < n; k++) { var r2 = (dims[k].score == null ? 50 : dims[k].score) / 100 * R; var q2 = pt(k, r2); dots += '<circle cx="' + q2[0].toFixed(1) + '" cy="' + q2[1].toFixed(1) + '" r="2.6" fill="#B07D1E"/>'; }
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" class="sent-radar-svg">' + rings + axes + poly + dots + labels + '</svg>';
+}
+
+// 维度判定：看多/看空/中性
+function dimVerdict(sc) {
+  if (sc == null) return { t: '待接入', c: 'sent-dim-mid' };
+  if (sc >= 60) return { t: '看多', c: 'sent-dim-bull' };
+  if (sc <= 40) return { t: '看空', c: 'sent-dim-bear' };
+  return { t: '中性', c: 'sent-dim-mid' };
+}
+
+// 合并后的情绪面主面板
+function renderSentimentPanel(s) {
+  var el = document.getElementById('tab-sent');
+  if (!el) return;
+  var ss = computeSentScore(s);
+  var dims = ss.dims || [];
+  var sd = ss.sd;
+  var mgmtList = getManagementSpeeches(s.symbol);
+  // 无数据降级
+  if (!dims.length && !sd.news.length && !sd.reports.length && !sd.celebrity.length && !sd.heat && !mgmtList.length) {
+    el.innerHTML = '<div class="section-title">情绪面</div>' +
+      renderPlaceholderCard('市场情绪与舆论聚合', '<div class="placeholder-empty">数据·待接入</div>', {});
+    return;
+  }
+
+  // 1. 情绪概览：综合分 + 温度计 + 30天趋势 + 用户个人判断
+  var sent = sd.sentiment || { level: '中性', score: ss.score, trend: [] };
+  var judge = opUserJudgement(s, sd);
+  var lvlCls = ss.score >= 60 ? 'op-lvl-bull' : ss.score <= 40 ? 'op-lvl-bear' : 'op-lvl-mid';
+  var overviewHTML =
+    '<div class="panel-card" id="sentOverview"><div class="panel-card-title">情绪概览</div>' +
+      '<div class="sent-overview-top">' +
+        '<div class="sent-score-big ' + lvlCls + '">' + ss.score + '</div>' +
+        '<div class="sent-overview-right">' +
+          opThermoBar(ss.score, ss.score >= 60 ? '乐观' : ss.score <= 40 ? '悲观' : '中性') +
+          '<div class="op-gauge-meta"><span class="op-level ' + lvlCls + '">' + opEsc(ss.label) + '</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="cap-sub-label">近 30 天情绪趋势</div>' +
+      renderOpinionTrendSVG(sent.trend && sent.trend.length ? sent.trend : []) +
+      '<div class="cap-sub-label">我的个人判断</div>' +
+      '<div class="op-judge ' + judge.cls + '">' + opEsc(judge.text) + '</div>' +
+      (judge.has ? opThermoBar(judge.score, judge.score >= 60 ? '乐观' : judge.score <= 40 ? '悲观' : '中性') : '') +
+    '</div>';
+
+  // 2. 情绪/热度雷达 + 多维分解
+  var chips = dims.map(function (d) {
+    var v = dimVerdict(d.score);
+    var suffix = d.type === 'heat' ? ' · 热度' : '';
+    return '<div class="sent-dim-chip ' + v.c + '"><span class="sent-dim-label">' + d.label + suffix + '</span>' +
+      '<span class="sent-dim-val">' + (d.score == null ? '—' : d.score) + '</span>' +
+      '<span class="sent-dim-verdict">' + v.t + '</span></div>';
+  }).join('');
+  var radarHTML =
+    '<div class="panel-card" id="sentRadar"><div class="panel-card-title">市场情绪 · 多维度雷达</div>' +
+      '<div class="sent-radar-wrap">' + renderSentimentRadar(dims) + '</div>' +
+      '<div class="sent-dim-chips">' + chips + '</div>' +
+    '</div>';
+
+  // 3. 热度总览（真实数据源：东财 历史日K 成交量/换手率 + 人气榜）
+  var hd = sd.heat;
+  var isHK = s.symbol && s.symbol.indexOf('.HK') >= 0;
+  var volUnit = isHK ? '股' : '手';
+  var heatHTML = '<div class="panel-card" id="sentHeat"><div class="panel-card-title">热度总览 <span class="src-tag">真实数据·东财</span></div>';
+  if (hd) {
+    // 成交活跃度（换手率%）：全市场通用的真实热度主指标，覆盖全部样本
+    heatHTML += '<div class="cap-sub-label">成交活跃度（换手率%） <span class="src-tag">东财·真实</span></div>';
+    heatHTML += (hd.turnoverTrend ? renderMiniTrendSVG(hd.turnoverTrend) : renderSkeletonMini('待接入'));
+    if (hd.avgTurnover != null) {
+      var lastTO = (hd.turnoverTrend && hd.turnoverTrend.length) ? hd.turnoverTrend[hd.turnoverTrend.length - 1] : null;
+      heatHTML += '<span class="metric-ph-val">近30日均值 ' + hd.avgTurnover + '%' + (lastTO != null ? ' · 末值 ' + lastTO + '%' : '') + '</span>';
+    }
+    // 成交量趋势（真实 · 单位按市场：A股=手 / 港股=股）
+    heatHTML += '<div class="cap-sub-label">成交量趋势（' + volUnit + '） <span class="src-tag">东财·真实</span></div>';
+    heatHTML += (hd.volTrend ? renderMiniTrendSVG(hd.volTrend) : renderSkeletonMini('待接入'));
+    // 异常放量日（真实 · 成交量相对前序滚动均线放大 >= 2 倍，运行时计算）
+    var anoms = hd.anomalies || [];
+    if (hd.volTrend) {
+      heatHTML += '<div class="cap-sub-label">异常放量日（近30日，成交量 ≥ 前序 2 倍）</div>';
+      if (anoms.length) {
+        heatHTML += '<div class="op-anomaly-note">⚠️ ' + anoms.map(function (d) { return 'D' + (d + 1); }).join('、') + '</div>';
+      } else {
+        heatHTML += '<div class="placeholder-empty sm">近30日无异常放量</div>';
+      }
+    }
+    // 市场关注度排名（东财人气榜，仅覆盖高关注个股，排名缺失≠数据缺失）
+    heatHTML += '<div class="cap-sub-label">市场关注度排名 <span class="src-tag">东财人气榜</span></div>';
+    if (hd.rank != null) {
+      heatHTML += '<span class="metric-ph-val">全市场第 ' + hd.rank + ' 名</span>';
+      if (hd.rankChg != null) {
+        var hotUp = hd.rankChg >= 0;
+        heatHTML += ' <span class="' + (hotUp ? 'op-lvl-bull' : 'op-lvl-bear') + '">' + (hotUp ? '↑升温 ' : '↓降温 ') + Math.abs(hd.rankChg) + '</span>';
+      }
+    } else {
+      heatHTML += '<div class="placeholder-empty sm">未进入东财人气榜 TOP（非数据缺失，该榜仅覆盖高关注个股）</div>';
+    }
+    // 雪球/股吧帖子量（样本数据，非真实源，明确标注）
+    if (hd.xueqiu) { heatHTML += '<div class="cap-sub-label">雪球帖子量（近30天·样本） <span class="src-tag sample">样本</span></div>' + renderOpinionTrendSVG(hd.xueqiu); }
+    if (hd.guba) { heatHTML += '<div class="cap-sub-label">东方财富股吧帖子量（近30天·样本） <span class="src-tag sample">样本</span></div>' + renderOpinionTrendSVG(hd.guba); }
+    // 社媒多空
+    if (hd.socialBullBear) {
+      heatHTML += '<div class="cap-sub-label">社媒多空情绪</div>' +
+        renderPercentBar('看多', hd.socialBullBear.bull, 'var(--up,#C0392B)') +
+        renderPercentBar('看空', hd.socialBullBear.bear, 'var(--down,#1E8E5A)');
+    }
+  } else {
+    heatHTML += renderSkeletonMini('待接入（暂无热度序列数据）');
+  }
+  heatHTML += '</div>';
+
+  // 4. 相关新闻（含手动标注）
+  var newsSorted = (sd.news || []).slice().sort(function (a, b) { return (b.time || '').localeCompare(a.time || ''); });
+  var userMarks = sd.userMarks;
+  var newsItems = newsSorted.map(function (n, i) {
+    var cur = userMarks[i];
+    var btns = ['利好', '利空', '中性'].map(function (m) {
+      var active = cur === m ? ' active' : '';
+      var c = m === '利好' ? 'op-mk-bull' : m === '利空' ? 'op-mk-bear' : 'op-mk-mid';
+      return '<span class="op-mark-btn ' + c + active + '" onclick="markNewsSentiment(\'' + s.symbol + '\',' + i + ',\'' + m + '\')">' + m + '</span>';
+    }).join('');
+    return '<div class="op-news-item">' +
+      '<div class="op-news-head"><span class="op-news-sent ' + opNewsSentClass(normSent(n.sentiment)) + '">' + opEsc(normSent(n.sentiment)) + '</span>' +
+      '<span class="op-news-title">' + opEsc(n.title) + '</span>' +
+      '<span class="op-news-time">' + opEsc(n.time) + '</span></div>' +
+      '<div class="op-news-sum">' + opEsc(n.summary || '') + '</div>' +
+      '<div class="op-news-foot"><span class="op-news-src">来源：' + opEsc(n.source || '') + '</span>' +
+      '<span class="op-news-marks">我的标注：' + btns + '</span></div></div>';
+  }).join('');
+  var newsHTML = '<div class="panel-card" id="sentNews"><div class="panel-card-title">相关新闻</div>' +
+    (newsItems || '<div class="placeholder-empty sm">待接入新闻源</div>') + '</div>';
+
+  // 5. 研报摘要
+  var reportItems = (sd.reports || []).slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); }).map(function (r) {
+    return '<div class="op-report-item"><div class="op-report-head"><span class="op-rating ' + opRatingClass(r.rating) + '">' + opEsc(r.rating) + '</span>' +
+      '<span class="op-report-title">' + opEsc(r.title) + '</span></div>' +
+      '<div class="op-report-meta">机构：' + opEsc(r.broker) + ' · 目标价：' + (r.target_price != null ? '¥' + r.target_price : '—') + ' · ' + opEsc(r.date) + '</div>' +
+      '<div class="op-report-sum">' + opEsc(r.summary || '') + '</div></div>';
+  }).join('');
+  var reportHTML = '<div class="panel-card" id="sentReports"><div class="panel-card-title">研报摘要（近 30 天）</div>' +
+    (reportItems || '<div class="placeholder-empty sm">待接入券商研报</div>') + '</div>';
+
+  // 6. 舆论事件标注
+  var eventItems = (sd.events || []).slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); }).map(function (e) {
+    var sev = e.severity === 'high' ? 'op-ev-high' : 'op-ev-mid';
+    return '<div class="op-event-item ' + sev + '"><span class="op-event-date">' + opEsc(e.date) + '</span>' +
+      '<span class="op-event-type">' + opEsc(e.type) + '</span>' +
+      '<span class="op-event-title">' + opEsc(e.title) + '</span></div>';
+  }).join('');
+  var eventHTML = '<div class="panel-card" id="sentEvents"><div class="panel-card-title">舆论事件标注</div>' +
+    (eventItems || '<div class="placeholder-empty sm">暂无重大舆论事件</div>') + '</div>';
+
+  // 7. 关联名人言论（样本 + 名人模块关联）
+  var agg = ss.agg; var celebMerged = ss.celebMerged || [];
+  var vclsShort = agg ? agg.vcls.replace('cel-agg-', '') : 'none';
+  var aggHTML = '';
+  if (agg) {
+    aggHTML = '<div class="op-celeb-agg ' + vclsShort + '">' +
+      '<div class="op-celeb-agg-head"><span class="op-celeb-agg-verdict">' + opEsc(agg.verdict) + '</span>' +
+      '<span class="op-celeb-agg-count">共 ' + agg.total + ' 条关联言论</span></div>' +
+      '<div class="op-celeb-bar"><span class="op-celeb-bar-seg bull" style="width:' + agg.bullPct + '%"></span>' +
+      '<span class="op-celeb-bar-seg neu" style="width:' + agg.neuPct + '%"></span>' +
+      '<span class="op-celeb-bar-seg bear" style="width:' + agg.bearPct + '%"></span></div>' +
+      '<div class="op-celeb-agg-legend">利好 ' + agg.bull + ' · 中性 ' + agg.neutral + ' · 利空 ' + agg.bear + '</div>' +
+      (agg.total > 0 ? '<div class="op-celeb-agg-note">注：对「' + opEsc(s.name) + '」关联言论的主动汇总，仅作信息参考，不构成投资建议。</div>' : '') +
+      '</div>';
+  }
+  var celebItems = celebMerged.map(function (c) {
+    return '<div class="op-celeb-item"><div class="op-celeb-quote">“' + opEsc(c.quote) + '”</div>' +
+      '<div class="op-celeb-meta"><b>' + opEsc(c.name) + '</b> · ' + opEsc(c.title) + ' · ' + opEsc(c.date) + ' · ' +
+      '<span class="' + opNewsSentClass(c.sentiment) + '">' + opEsc(c.sentiment) + '</span></div></div>';
+  }).join('');
+  var celebHTML = '<div class="panel-card" id="sentCeleb"><div class="panel-card-title">关联名人言论<span class="example-badge">来自名人模块</span></div>' +
+    aggHTML + (celebItems || '<div class="placeholder-empty sm">暂无关联到该股票的名人观点</div>') + '</div>';
+
+  // 8. 公司管理层公开言论（数据：window.MANAGEMENT_SPEECHES）
+  var mgmtHTML = renderManagementSpeeches(s, mgmtList);
+
+  el.innerHTML = '<div class="section-title">情绪面</div>' +
+    overviewHTML + radarHTML + heatHTML + newsHTML + reportHTML + eventHTML + celebHTML + mgmtHTML;
+}
+
+// 公司管理层公开言论（数据：window.MANAGEMENT_SPEECHES，基于公开报道整理）
+function getManagementSpeeches(symbol) {
+  if (typeof MANAGEMENT_SPEECHES === 'undefined') return [];
+  var list = MANAGEMENT_SPEECHES[symbol];
+  return (list && list.length) ? list.slice() : [];
+}
+
+function mgmtDetailLink(sp, companyName) {
+  if (sp.link) return sp.link;
+  var q = sp.query || ((sp.speaker || '') + ' ' + (companyName || ''));
+  return 'https://so.eastmoney.com/news/s?keyword=' + encodeURIComponent(q);
+}
+
+function renderManagementSpeeches(s, list) {
+  var html = '<div class="panel-card" id="sentMgmt"><div class="panel-card-title">公司管理层公开言论 <span class="src-tag">公开报道整理</span></div>';
+  if (!list || !list.length) {
+    html += '<div class="placeholder-empty sm">暂无该公司管理层公开言论样本（可由 IR / 新闻源实时接入）</div></div>';
+    return html;
+  }
+  var items = list.map(function (sp) {
+    var link = mgmtDetailLink(sp, s.name);
+    return '<div class="mgmt-item">' +
+      '<div class="mgmt-head">' +
+        '<span class="mgmt-speaker">' + opEsc(sp.speaker) + '</span>' +
+        '<span class="mgmt-title">' + opEsc(sp.title) + '</span>' +
+        '<span class="mgmt-date">' + opEsc(sp.date) + '</span>' +
+      '</div>' +
+      '<div class="mgmt-sum">' + opEsc(sp.summary) + '</div>' +
+      '<div class="mgmt-foot">' +
+        '<span class="mgmt-source">来源：' + opEsc(sp.source || '') + '</span>' +
+        '<a class="mgmt-link" href="' + opEsc(link) + '" target="_blank" rel="noopener noreferrer">查看详情 ›</a>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+  html += items + '</div>';
+  return html;
+}
+
+function opEsc(x) {
+  if (x == null) return '';
+  return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// 情绪温度计（横向 bar）：0-100，红→灰→绿三档
+function opThermoBar(score, level) {
+  score = Math.max(0, Math.min(100, score || 0));
+  // 颜色语义：乐观=红(--up)，悲观=绿(--down)（与「涨红跌绿」一致）
+  var col = level === '乐观' ? '#c0392b' : level === '悲观' ? '#1e8e5a' : '#999';
+  return '<div class="op-thermo">' +
+    '<div class="op-thermo-track">' +
+      '<div class="op-thermo-fill" style="width:' + score + '%;background:linear-gradient(90deg,#27ae60,#f1c40f 50%,#e74c3c)"></div>' +
+      '<div class="op-thermo-needle" style="left:' + score + '%;background:' + col + '"></div>' +
+    '</div>' +
+    '<div class="op-thermo-zones"><span>悲观</span><span>中性</span><span>乐观</span></div>' +
+  '</div>';
+}
+
+// ============= 板块基本评估温度计（技术面 / 基本面 / 情绪面 共用） =============
+// 复用 舆论面 的 opThermoBar + op-gauge CSS，给出 0-100 评估分 + 标签 + 解读，
+// 让三个面板像舆论面「市场情绪温度计」一样有一张直观的整体评估图。
+function renderAssessmentGauge(score, label, detailHTML, titleText) {
+  score = Math.max(0, Math.min(100, Math.round(score || 0)));
+  var level = score >= 60 ? '乐观' : (score <= 40 ? '悲观' : '中性');
+  var lcls = score >= 60 ? 'op-lvl-bull' : (score <= 40 ? 'op-lvl-bear' : 'op-lvl-mid');
+  return '<div class="panel-card" id="assessGauge">' +
+    '<div class="panel-card-title">' + (titleText || '板块基本评估') + '</div>' +
+    '<div class="op-gauge-row">' +
+      '<div class="op-gauge-left">' +
+        opThermoBar(score, level) +
+        '<div class="op-gauge-meta"><span class="op-level ' + lcls + '">' + (label || '中性') + '</span>' +
+        '<span class="op-score">评估分 ' + score + '</span></div>' +
+      '</div>' +
+      (detailHTML ? '<div class="op-gauge-right">' + detailHTML + '</div>' : '') +
+    '</div>' +
+  '</div>';
+}
+
+// 技术面评估：均线排列 + 收盘价相对 MA + RSI + MACD + BOLL带宽 + BIAS + ADX
+function computeTechScore(s) {
+  var ph = s.price_history;
+  if (!ph || !Array.isArray(ph.closes) || ph.closes.length < 30) {
+    return { score: 50, label: '数据不足·中性', detail: '<div class="cap-sub-label">暂无足够历史K线，无法评估技术面</div>' };
+  }
+  var cd = buildCD(s);
+  var closes = ph.closes;
+  var m5 = lastVal(calcMA(closes, 5)), m10 = lastVal(calcMA(closes, 10)), m20 = lastVal(calcMA(closes, 20));
+  var m60 = lastVal(calcMA(closes, 60));
+  var rsi = lastVal(calcRSI(closes, 14));
+  var macd = calcMACD(closes, 12, 26, 9);
+  var score = 50;
+  if (m5 != null && m10 != null && m20 != null) {
+    if (m5 > m10 && m10 > m20) score += 18; else if (m5 < m10 && m10 < m20) score -= 18;
+  }
+  var last = closes[closes.length - 1];
+  if (m20 != null) score += (last > m20 ? 6 : -6);
+  if (m60 != null) score += (last > m60 ? 4 : -4);
+  if (rsi != null) {
+    if (rsi > 70) score -= 8; else if (rsi < 30) score += 8;
+    else if (rsi >= 55) score += 5; else if (rsi <= 45) score -= 5;
+  }
+  var prevDif = null, prevDea = null, lastDif = null, lastDea = null;
+  for (var i = macd.dif.length - 1; i >= 0; i--) { if (macd.dif[i] != null && macd.dea[i] != null) { lastDif = macd.dif[i]; lastDea = macd.dea[i]; break; } }
+  for (var j = macd.dif.length - 2; j >= 0; j--) { if (macd.dif[j] != null && macd.dea[j] != null) { prevDif = macd.dif[j]; prevDea = macd.dea[j]; break; } }
+  if (prevDif != null && lastDif != null) {
+    var pd = prevDif - prevDea, ld = lastDif - lastDea;
+    if (pd <= 0 && ld > 0) score += 8; else if (pd >= 0 && ld < 0) score -= 8;
+  }
+  // BOLL 带宽：挤压/扩张 + 价格位置
+  var bw = calcBOLLWidth(closes, 20, 2, 20);
+  if (bw.squeeze) score += 2;
+  else if (bw.expand) {
+    if (bw.pos != null && bw.pos > 0.7) score += 4; else if (bw.pos != null && bw.pos < 0.3) score -= 4;
+  }
+  // BIAS(6)：偏离过大反向修正
+  var bias = lastVal(calcBIAS(closes, 6));
+  if (bias != null) {
+    if (bias > 8) score -= 4; else if (bias < -8) score += 4;
+    else if (bias >= 0) score += 2; else score -= 2;
+  }
+  // ADX 趋势强度
+  var adx = calcADX(cd.h, cd.l, closes, 14);
+  var adxV = lastVal(adx.adx), pDI = lastVal(adx.plusDI), mDI = lastVal(adx.minusDI);
+  if (adxV != null) {
+    if (adxV >= 25 && pDI != null && mDI != null) {
+      if (pDI > mDI) score += 6; else if (pDI < mDI) score -= 6;
+    }
+  }
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  var label = score >= 70 ? '强势看多' : score >= 60 ? '偏多' : score > 40 ? '震荡' : score > 30 ? '偏空' : '弱势看空';
+  return { score: score, label: label, detail: '<div class="cap-sub-label">综合 均线排列 / RSI / MACD / BOLL带宽 / BIAS / ADX</div>' };
+}
+
+// 基本面评估：六关安全边际 + 综合内在价值偏离 + 预期市盈率
+function computeFundScore(s) {
+  var six = calcSixGate(s);
+  var score = 50;
+  if (six && six.overall) {
+    if (six.overall.cls === 'pass' || six.overall.text === '便宜') score += 15;
+    else if (six.overall.cls === 'fail') score -= 15;
+    else if (six.overall.cls === 'warn') score -= 3;
+  }
+  var ivs = calcIntrinsicValues(s);
+  var comp = ivs.filter(function (r) { return r.name.indexOf('综合估值') >= 0; })[0];
+  if (comp && typeof comp.devPct === 'number') score += Math.max(-20, Math.min(20, comp.devPct / 2));
+  var fpe = calcForwardPE(s);
+  if (fpe.hasData && s.pe_ttm != null && fpe.forwardPE != null) { if (fpe.forwardPE < s.pe_ttm) score += 4; else score -= 2; }
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  var label = score >= 70 ? '明显低估' : score >= 60 ? '偏低估' : score > 40 ? '估值合理' : score > 30 ? '偏贵' : '明显高估';
+  var detail = (six && six.noData)
+    ? '<div class="cap-sub-label">港股六关财务缺失，仅基于价格/估值指标</div>'
+    : '<div class="cap-sub-label">综合 六关安全边际 + 内在价值偏离 + 预期市盈率</div>';
+  return { score: score, label: label, detail: detail };
+}
+
+// 情绪面综合评分：方向性维度（新闻/社媒/研报/名人/趋势）按权重加权；热度维度仅展示不计入
+function computeSentScore(s) {
+  var sd = getSentimentData(s);
+  var res = computeSentimentDimensions(s, sd);
+  var dims = res.dims;
+  var sentDims = dims.filter(function (d) { return d.type === 'sent'; });
+  var wmap = { news: 0.25, social: 0.20, report: 0.20, celeb: 0.15, trend: 0.20 };
+  var wsum = 0, acc = 0, valid = 0;
+  sentDims.forEach(function (d) {
+    if (d.score == null) return;
+    var w = wmap[d.key] != null ? wmap[d.key] : 0.2;
+    acc += d.score * w; wsum += w; valid++;
+  });
+  var score = wsum > 0 ? Math.round(acc / wsum) : 50;
+  var label = score >= 60 ? '情绪偏乐观' : score <= 40 ? '情绪偏悲观' : '情绪中性';
+  if (valid === 0) label = '中性·待接入';
+  var detail = valid
+    ? '<div class="cap-sub-label">综合 ' + sentDims.map(function (d) { return d.label; }).join(' / ') + '</div>'
+    : '<div class="cap-sub-label">暂无新闻/社媒/研报/名人情绪数据</div>';
+  return { score: score, label: label, detail: detail, dims: dims, sd: sd, celebMerged: res.celebMerged, agg: res.agg };
+}
+
+// 近 N 日情绪趋势（带面积填充，较大尺寸）
+function renderOpinionTrendSVG(values) {
+  if (!Array.isArray(values) || values.length < 2) return renderSkeletonMini('待接入');
+  var W = 300, H = 70, P = 4;
+  var mn = Math.min.apply(null, values), mx = Math.max.apply(null, values);
+  if (mn === mx) { mn -= 1; mx += 1; }
+  var x = function (i) { return P + i / (values.length - 1) * (W - 2 * P); };
+  var y = function (v) { return P + (1 - (v - mn) / (mx - mn)) * (H - 2 * P); };
+  var pts = '', area = 'M' + x(0).toFixed(1) + ',' + (H - P) + ' ';
+  for (var i = 0; i < values.length; i++) { pts += x(i).toFixed(1) + ',' + y(values[i]).toFixed(1) + ' '; area += x(i).toFixed(1) + ',' + y(values[i]).toFixed(1) + ' '; }
+  area += 'L' + x(values.length - 1).toFixed(1) + ',' + (H - P) + ' Z';
+  var up = values[values.length - 1] >= values[0];
+  var stroke = up ? '#e74c3c' : '#27ae60';
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" preserveAspectRatio="none" class="op-trend-svg">' +
+    '<path d="' + area + '" fill="' + stroke + '" opacity="0.08"/>' +
+    '<polyline points="' + pts.trim() + '" fill="none" stroke="' + stroke + '" stroke-width="1.6"/>' +
+  '</svg>';
+}
+
+function opRatingClass(r) {
+  if (r === '买入' || r === '增持') return 'op-rating-bull';
+  if (r === '减持' || r === '卖出') return 'op-rating-bear';
+  return 'op-rating-mid';
+}
+
+function opNewsSentClass(sent) {
+  if (sent === '利好') return 'op-sent-bull';
+  if (sent === '利空') return 'op-sent-bear';
+  return 'op-sent-mid';
+}
+
+// 用户在新闻上的手动标注 → 计算"用户个人判断"子指标
+function opUserJudgement(s, od) {
+  var marks = (s.opinion && s.opinion.userMarks) || {};
+  var bull = 0, bear = 0, neu = 0;
+  Object.keys(marks).forEach(function (k) {
+    var m = marks[k];
+    if (m === '利好') bull++; else if (m === '利空') bear++; else if (m === '中性') neu++;
+  });
+  var total = bull + bear + neu;
+  if (total === 0) return { has: false, text: '暂无手动标注', cls: 'op-judge-none', bull: bull, bear: bear };
+  // 净多空：利好-利空 映射到 0-100（50 为中性）
+  var net = Math.round(50 + (bull - bear) / total * 50);
+  var lvl = net >= 60 ? '偏乐观' : net <= 40 ? '偏悲观' : '中性';
+  var cls = net >= 60 ? 'op-judge-bull' : net <= 40 ? 'op-judge-bear' : 'op-judge-mid';
+  return { has: true, text: lvl + '（利好' + bull + '/利空' + bear + '/中性' + neu + '）', cls: cls, score: net, bull: bull, bear: bear, neu: neu };
+}
+
+// 用户点击新闻的 利好/利空/中性 按钮
+function markNewsSentiment(symbol, idx, mark) {
+  var s = null;
+  if (typeof allStocks !== 'undefined') s = allStocks.find(function (x) { return x.symbol === symbol; });
+  if (!s && typeof currentStockId !== 'undefined') s = allStocks.find(function (x) { return x.id === currentStockId; });
+  if (!s) return;
+  if (!s.opinion) s.opinion = {};
+  if (!s.opinion.userMarks) s.opinion.userMarks = {};
+  if (s.opinion.userMarks[idx] === mark) delete s.opinion.userMarks[idx];
+  else s.opinion.userMarks[idx] = mark;
+  if (typeof saveSettings === 'function') saveSettings();
+  renderSentimentPanel(s);
+}
+
+// （原 renderOpinionPanel 已合并至 renderSentimentPanel —— 2026-07-19 情绪面/舆论面合并）
+

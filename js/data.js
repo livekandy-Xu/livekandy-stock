@@ -1,4 +1,151 @@
 // ============= REFRESH DATA =============
+
+// 统一行情持久化：所有股票（内置+自定义）刷新后的实时价都写入 stockinsight_quotes
+function persistStockQuote(s) {
+  try {
+    const raw = localStorage.getItem('stockinsight_quotes') || '{}';
+    const map = JSON.parse(raw);
+    map[s.symbol] = {
+      current_price: s.current_price, prev_close: s.prev_close,
+      pe_ttm: s.pe_ttm, pb: s.pb,
+      total_market_cap_yi: s.total_market_cap_yi, total_shares_yi: s.total_shares_yi,
+      eps_ttm: s.eps_ttm,
+      lastRefreshed: Date.now()
+    };
+    localStorage.setItem('stockinsight_quotes', JSON.stringify(map));
+  } catch(e) {}
+}
+
+function loadPersistedQuotes() {
+  try { return JSON.parse(localStorage.getItem('stockinsight_quotes') || '{}'); }
+  catch(e) { return {}; }
+}
+
+// 全量急存：把所有股票当前行情写入 stockinsight_quotes。
+// 与 persistStockQuote(单只) 互补——用于页面隐藏/卸载时兜底保存最新内存状态，
+// 覆盖"刷新成功但单只 persist 被跳过"或"非刷新途径改价"的场景。
+// 注意：仅当价格与已存值一致时保留原 lastRefreshed，避免把未真正刷新的股票误标为"刚刚刷新"。
+function persistAllQuotes() {
+  if (typeof allStocks === 'undefined' || !Array.isArray(allStocks)) return;
+  try {
+    const raw = localStorage.getItem('stockinsight_quotes') || '{}';
+    const map = JSON.parse(raw);
+    allStocks.forEach(s => {
+      if (!s || !s.symbol) return;
+      const prev = map[s.symbol];
+      const keepTs = prev && prev.current_price === s.current_price && prev.lastRefreshed ? prev.lastRefreshed : Date.now();
+      map[s.symbol] = {
+        current_price: s.current_price, prev_close: s.prev_close,
+        pe_ttm: s.pe_ttm, pb: s.pb,
+        total_market_cap_yi: s.total_market_cap_yi, total_shares_yi: s.total_shares_yi,
+        eps_ttm: s.eps_ttm,
+        lastRefreshed: keepTs
+      };
+    });
+    localStorage.setItem('stockinsight_quotes', JSON.stringify(map));
+  } catch(e) {}
+}
+
+// 探测浏览器本地存储是否真正可用（部分浏览器在 file:// 或隐私模式下会静默禁用，
+// 导致刷新数据无法跨会话保存）。用 try 写读探针，避免被 SecurityError 等静默吞掉。
+function isStorageOK() {
+  try {
+    const k = '__si_probe__';
+    localStorage.setItem(k, '1');
+    const ok = localStorage.getItem(k) === '1';
+    localStorage.removeItem(k);
+    return ok;
+  } catch(e) { return false; }
+}
+
+// 导出数据备份为 JSON 文件（行情+买卖设置+自定义股+自选列表）。
+// 这是 file:// 或存储不可用环境下的"必保险"——文件在磁盘上，跨重启/跨浏览器都在。
+function exportDataFile() {
+  try {
+    if (typeof persistAllQuotes === 'function') persistAllQuotes();
+    const payload = buildExportPayload();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'stockinsight-data-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    alert('已导出数据备份文件。下次打开页面后用「导入数据」即可恢复本次刷新结果。');
+  } catch(e) { alert('导出失败: ' + (e && e.message ? e.message : e)); }
+}
+
+// 构造导出负载（与 DOM 解耦，便于测试与复用）。
+function buildExportPayload() {
+  return {
+    app: 'StockInsight',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    quotes: loadPersistedQuotes(),
+    settings: JSON.parse(localStorage.getItem('stockinsight_settings') || '{}'),
+    customStocks: JSON.parse(localStorage.getItem('stockinsight_custom_stocks') || '{}'),
+    watchlist: JSON.parse(localStorage.getItem('stockinsight_watchlist') || '[]')
+  };
+}
+
+// 从导出的 JSON 文件恢复数据：合并写入各 localStorage 键，然后重新初始化整个应用。
+function importDataFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function() {
+    try {
+      applyImportPayload(JSON.parse(reader.result));
+      alert('导入成功，正在重新加载页面数据...');
+      if (typeof init === 'function') init();
+    } catch(e) { alert('导入失败: ' + (e && e.message ? e.message : e)); }
+  };
+  reader.readAsText(file);
+}
+
+// 把导入负载合并写入各 localStorage 键（与文件读取/DOM 解耦，便于测试）。
+function applyImportPayload(data) {
+  if (!data) return false;
+  if (data.quotes) localStorage.setItem('stockinsight_quotes', JSON.stringify(data.quotes));
+  if (data.settings) localStorage.setItem('stockinsight_settings', JSON.stringify(data.settings));
+  if (data.customStocks) localStorage.setItem('stockinsight_custom_stocks', JSON.stringify(data.customStocks));
+  if (data.watchlist) localStorage.setItem('stockinsight_watchlist', JSON.stringify(data.watchlist));
+  return true;
+}
+
+// 页面隐藏/卸载时兜底急存，最大化"关闭前那一刻的最新行情"被保留的概率。
+if (typeof window !== 'undefined' && window.addEventListener) {
+  const saveOnExit = function() { if (typeof persistAllQuotes === 'function') persistAllQuotes(); };
+  window.addEventListener('pagehide', saveOnExit);
+  window.addEventListener('beforeunload', saveOnExit);
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'hidden') saveOnExit();
+    });
+  }
+}
+
+// 统一股息率推导：dividend_yield 由 dps_ttm（每股分红，来自分红记录）与现价推导，
+// 作为股息率的唯一权威来源，避免多路径抓取（腾讯接口末尾列/加股猜测列）不一致导致失真。
+function syncDividendYield(s) {
+  if (s && s.dps_ttm > 0 && s.current_price > 0) {
+    s.dividend_yield = s.dps_ttm / s.current_price * 100;
+  }
+  return s && s.dividend_yield ? s.dividend_yield : 0;
+}
+
+// 数据新鲜度文本
+function refreshAgeText(ts) {
+  if (!ts) return { text: '静态数据（点刷新更新）', cls: 'static' };
+  const diff = Date.now() - ts;
+  if (diff < 5 * 60 * 1000) return { text: '实时', cls: 'live' };
+  const d = new Date(ts);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return { text: '缓存（更新于 ' + hh + ':' + mm + '）', cls: 'cached' };
+}
+
 function refreshAllStockData() {
   // Show overlay
   const overlay = document.createElement('div');
@@ -48,7 +195,9 @@ function refreshAllStockData() {
           const newPE = parseFloat(parts[39]) || 0;
           const newPB = parseFloat(parts[46]) || 0;
           const newMC = task.stock.market === 'hk' ? parseFloat(parts[44]) || 0 : parseFloat(parts[45]) || 0;
-          const newYield = parseFloat(parts[parts.length - 4]) || 0;
+          // 注意：股息率/dps 不在此处刷新——分红数据来源于完整历史获取(data_server.py)，
+          // 日级行情刷新不会改变分红。直接用存储的 dps_ttm 推导股息率，使其随现价更新，
+          // 避免抓取腾讯接口末尾不可靠列导致股息率失真（曾把中国平安 5.47% 覆盖成乱值）。
           
           if (newPrice > 0) {
             task.stock.current_price = newPrice;
@@ -58,12 +207,10 @@ function refreshAllStockData() {
             task.stock.total_market_cap_yi = newMC;
             task.stock.total_shares_yi = newPrice > 0 ? newMC / newPrice : 0;
             task.stock.eps_ttm = newPE > 0 ? newPrice / newPE : 0;
-            task.stock.dividend_yield = newYield;
-            task.stock.dps_ttm = newYield > 0 ? newPrice * newYield / 100 : 0;
+            // 股息率由每股分红推导（有完整分红数据时），否则保留原值（不覆盖为错误列）
+            syncDividendYield(task.stock);
             
-            if (task.stock.is_custom) {
-              saveCustomStockData(task.stock);
-            }
+            persistStockQuote(task.stock);
           }
         }
       } catch(e) { console.warn('Refresh error for', task.stock.symbol, e); }
@@ -99,6 +246,8 @@ function finishRefresh() {
   if (overlay) overlay.remove();
 
   recomputeAutoPrices();
+  saveSettings();
+  if (typeof persistAllQuotes === 'function') persistAllQuotes();
 
   // Update display
   saveWatchlist();
@@ -165,6 +314,9 @@ function fetchFullData(stockId, code, market, name) {
       s.dividends = data.dividends || [];
       s.annual_dividends = data.annual_dividends || {};
       s.price_history = data.price_history || null;
+      // 财报（年度营收/净利）与六关指标：后端若抓到则写入，前端面板即可展示基本面
+      if (data.annual_financials) s.annual_financials = data.annual_financials;
+      if (data.sixgate) s.sixgate = data.sixgate;
       s.has_full_data = true;
       
       // Default buy/sell prices if not set
@@ -309,16 +461,10 @@ function addStockByCode() {
       const total_mc = market === 'hk' ? parseFloat(parts[44]) || 0 : parseFloat(parts[45]) || 0;
       const total_shares = current_price > 0 ? total_mc / current_price : 0;
       const eps_ttm = pe_ttm > 0 ? current_price / pe_ttm : 0;
-      // DPS: approximate from dividend yield if available
-      // Try multiple positions for dividend yield (varies by market)
-      let dividend_yield_val = parseFloat(parts[37]) || 0;
-      if (dividend_yield_val === 0 || dividend_yield_val > 20) {
-        dividend_yield_val = parseFloat(parts[38]) || 0;
-      }
-      if (dividend_yield_val === 0 || dividend_yield_val > 20) {
-        dividend_yield_val = parseFloat(parts[40]) || 0;
-      }
-      const dps_ttm = dividend_yield_val > 0 ? current_price * dividend_yield_val / 100 : 0;
+      // 腾讯接口未提供可靠的每股分红/股息率列（列位置随版本变化），
+      // 自定义股票暂不以猜测值填充股息率，待“获取完整历史数据”(data_server.py)回填准确值。
+      const dps_ttm = 0;
+      const dividend_yield_val = 0;
       
       if (current_price <= 0) {
         alert('该股票数据异常（价格为0），请检查代码');

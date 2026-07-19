@@ -23,6 +23,12 @@ from datetime import datetime, timedelta
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8090
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
+# 让后端自带 akshare 路径：即便用系统 python 运行 data_server.py，
+# 也能从项目内的 py-backend/.venv 找到 akshare（用于抓取财报六关指标）。
+_VENV_SP = os.path.join(ROOT, "py-backend", ".venv", "Lib", "site-packages")
+if os.path.isdir(_VENV_SP) and _VENV_SP not in sys.path:
+    sys.path.insert(0, _VENV_SP)
+
 
 # ============== Data Fetch Functions ==============
 
@@ -158,6 +164,68 @@ def calc_ttm_dividends(dividends):
     return round(ttm_dps, 4)
 
 
+def fetch_financials(market, code):
+    """抓取年度财报（营收/净利）与六关指标，返回 {annual_financials, sixgate} 或 None。
+    依赖 akshare（项目 venv 已装）。失败时返回 None，不影响 K线/分红刷新。"""
+    try:
+        import akshare as ak
+    except Exception as e:
+        print(f"  akshare 不可用，跳过财报: {e}")
+        return None
+    sym_ak = ("sh" if market == "sh" else "sz" if market == "sz" else "hk") + code
+    try:
+        df = ak.stock_financial_abstract(symbol=sym_ak)
+    except Exception as e:
+        print(f"  财报抓取失败: {e}")
+        return None
+    try:
+        import math
+        periods = [c for c in df.columns if c not in ("选项", "指标")]
+        data = {}
+        for _, row in df.iterrows():
+            ind = row["指标"]
+            for p in periods:
+                v = row[p]
+                try:
+                    if v is not None and not (isinstance(v, float) and math.isnan(v)):
+                        data.setdefault(p, {})[ind] = float(v)
+                except Exception:
+                    pass
+        annual = sorted([p for p in data if p.endswith("1231")])
+        if not annual:
+            return None
+        years = annual[-3:]
+        af = {}
+        for p in years:
+            yr = p[:4]
+            d = data[p]
+            rev = d.get("营业总收入")
+            prof = d.get("归母净利润")
+            if rev and prof:
+                af[yr] = {"revenue": round(rev / 1e8, 2), "profit": round(prof / 1e8, 2)}
+        lp = annual[-1]
+        ld = data[lp]
+
+        def g(name):
+            v = ld.get(name)
+            return round(v, 2) if isinstance(v, (int, float)) and not (isinstance(v, float) and math.isnan(v)) else None
+
+        six = {
+            "gross_margin": g("毛利率"),
+            "net_margin": g("销售净利率"),
+            "revenue_growth": g("营业总收入增长率"),
+            "profit_growth": g("归属母公司净利润增长率"),
+            "debt_ratio": g("资产负债率"),
+            "roe": g("净资产收益率(ROE)"),
+            "ocf_to_profit": g("经营活动净现金/归属母公司的净利润"),
+            "fetched_period": lp,
+        }
+        return {"annual_financials": af, "sixgate": six}
+    except Exception as e:
+        print(f"  财报解析失败: {e}")
+        return None
+
+
 def fetch_stock_full_data(code, market):
     """Fetch complete data for a single stock"""
     print(f"\n[FETCH] Full data: {market}{code}...")
@@ -198,9 +266,17 @@ def fetch_stock_full_data(code, market):
     annual_dividends = {k: v for k, v in sorted(annual.items(), reverse=True)}
 
     # 3. K-line history
-    print("  [3/3] Fetching K-line history...")
+    print("  [3/4] Fetching K-line history...")
     prices = fetch_prices_chunked(market, code)
     print(f"    {len(prices)} trading days, {prices[0]['date'] if prices else 'N/A'} ~ {prices[-1]['date'] if prices else 'N/A'}")
+
+    # 4. Financials (annual report + six-gate metrics)
+    print("  [4/4] Fetching financials...")
+    fin = fetch_financials(market, code)
+    if fin:
+        print(f"    Financial years: {list(fin['annual_financials'].keys())}, ROE: {fin['sixgate'].get('roe')}")
+    else:
+        print("    Financials skipped (akshare unavailable or fetch failed)")
 
     # Build result
     recent_divs = [dv for dv in dividends if dv["year"] >= 2021]
@@ -227,9 +303,11 @@ def fetch_stock_full_data(code, market):
             "highs": [p["high"] for p in prices],
             "lows": [p["low"] for p in prices],
         },
+        "annual_financials": fin["annual_financials"] if fin else None,
+        "sixgate": fin["sixgate"] if fin else None,
     }
 
-    print(f"  [OK] Complete! {len(prices)} days, {len(dividends)} dividends")
+    print(f"  [OK] Complete! {len(prices)} days, {len(dividends)} dividends, financials={'yes' if fin else 'no'}")
     return result
 
 

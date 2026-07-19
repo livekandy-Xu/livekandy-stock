@@ -1,0 +1,262 @@
+/* ============================================================
+   StockInsight · 编辑风浅色主题覆盖层 (app-theme.css)
+   ------------------------------------------------------------
+   仅覆盖视觉，不改动任何 HTML 结构 / JS 行为。
+   在 prototype.html 中于 styles.css 之后加载，按源顺序生效。
+   红涨绿跌等数据语义色一律保留，不做改动。
+   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+:root{
+  /* 暖纸面 · 墨色（纸感精密，暖中性替代冷蓝灰） */
+  --bg:#FBFAF7; --card:#FFFFFF; --ink:#23201A; --ink-soft:#4A453C;
+  --text:#2C2820; --muted:#7A7368; --faint:#A89F90;
+  --border:#ECE6DA; --border-strong:#DBD3C4;
+  /* 品牌强调：琥珀金（替代原蓝，克制使用） */
+  --gold:#B07D1E; --gold-soft:#F6EEDD;
+  --blue:#A8741C; --blue-soft:#F6EEDD; --blue-strong:#875C12;
+  /* 涨跌：A股铁律红涨绿跌，仅微调色相，不改变语义 */
+  --up:#C0392B; --down:#1E8E5A;
+  --sans:'Manrope',-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;
+  --display:Georgia,'Songti SC','Source Han Serif SC','Noto Serif SC',serif;
+  --mono:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+  --shadow:0 1px 2px rgba(40,30,20,.04),0 10px 28px rgba(40,30,20,.06);
+  --radius:12px; --radius-sm:8px;
+  --t:.18s cubic-bezier(.22,.61,.36,1);
+}
+
+/* ---------- base typography ---------- */
+body{ background:var(--bg); color:var(--text); font-family:var(--sans); font-size:15px;
+  -webkit-font-smoothing:antialiased; }
+.num,.mono,.cur-price,.price-large,.price-change,.target-gap,
+.iv-table .num,.eval-table .num,.div-table .num,.sotp-table .num,
+.mc-val,.sg-m-val,.flow-val,.policy-money-table .num,
+.kline-indicators .indicator-val,.iv-verdict{ font-family:var(--mono);
+  font-variant-numeric:tabular-nums; letter-spacing:-.2px; }
+.list-header h1,.detail-header h2,.section-title,.panel-card-title,
+.cap-label,.metric-tag .label{ color:var(--ink); }
+.list-header p,.detail-header .symbol{ color:var(--muted); }
+
+/* ---------- layout shell (warm paper) ---------- */
+.app{ background:var(--bg); }
+.sidebar{ width:248px; background:var(--bg); color:var(--ink-soft);
+  border-right:1px solid var(--border); padding:18px 0; }
+.logo{ font-size:20px; font-weight:800; color:var(--ink); padding:0 20px 16px;
+  border-bottom:1px solid var(--border); letter-spacing:-.3px;
+  font-family:var(--display); display:flex; align-items:center; gap:9px; }
+.logo::before{ content:""; width:11px; height:11px; border-radius:3px; flex:none;
+  background:var(--gold); box-shadow:0 0 0 3px var(--gold-soft); }
+.sidebar-stock{ padding:10px 20px; color:var(--ink-soft); }
+.sidebar-stock:hover{ background:#F2F5F9; }
+.sidebar-stock.active{ background:var(--blue-soft); border-left:3px solid var(--blue); color:var(--ink); }
+.sidebar-stock .name{ font-size:14px; font-weight:600; color:var(--ink); }
+.sidebar-stock .cur-price{ font-size:13px; color:var(--ink-soft); }
+.sidebar-stock .remove-btn{ color:var(--faint); }
+.sidebar-stock .remove-btn:hover{ color:var(--up); }
+.add-stock-box{ padding:14px 20px; border-top:1px solid var(--border); margin-top:8px; }
+.add-stock-box label{ font-size:12px; color:var(--muted); margin-bottom:6px; }
+.add-stock-row input{ background:#fff; border:1px solid var(--border-strong); color:var(--text); border-radius:6px; }
+.add-stock-row input::placeholder{ color:var(--faint); }
+.add-stock-row input:focus{ border-color:var(--blue); outline:none; }
+.add-stock-row button{ background:var(--ink); color:#fff; border-radius:6px; }
+.add-stock-row button:hover{ background:#27406B; }
+.main{ flex:1; padding:28px; background:var(--bg); max-height:none; }
+
+/* ---------- buttons / tabs / chips (unify to ink-blue) ---------- */
+.refresh-btn{ background:var(--ink); color:#fff; }
+.refresh-btn:hover{ background:#27406B; }
+.back-btn{ border:1px solid var(--border-strong); color:var(--ink-soft); }
+.back-btn:hover{ background:#F2F5F9; }
+.sort-tag{ border:1px solid var(--border-strong); background:#fff; color:var(--ink-soft); }
+.sort-tag:hover{ border-color:var(--blue); color:var(--blue); }
+.sort-tag.active{ background:var(--blue); color:#fff; border-color:var(--blue); }
+.mode-btn{ border:1px solid var(--border-strong); background:#fff; color:var(--ink-soft); }
+.mode-btn.active{ background:var(--blue); color:#fff; border-color:var(--blue); }
+.detail-tab-btn{ color:var(--muted); }
+.detail-tab-btn:hover{ color:var(--blue); }
+.detail-tab-btn.active{ color:var(--blue); border-bottom-color:var(--blue); }
+.sg-toggle-btn{ border:1px solid var(--border-strong); background:#fff; color:var(--muted); }
+.sg-toggle-btn.active{ background:var(--blue); color:#fff; border-color:var(--blue); }
+.period-btn{ border:1px solid var(--border-strong); background:#fff; color:var(--muted); }
+.period-btn:hover{ border-color:var(--blue); color:var(--blue); }
+.period-btn.active{ background:var(--blue); color:#fff; border-color:var(--blue); }
+.iv-expand-btn{ color:var(--blue); }
+.iv-expand-btn:hover{ color:#27406B; }
+.reset-link{ color:var(--blue); }
+
+/* ---------- cards / panels (editorial) ---------- */
+.section-box,.panel-card{ background:var(--card); border:1px solid var(--border);
+  border-radius:var(--radius); box-shadow:var(--shadow); }
+.section-title{ font-size:16px; font-weight:700; }
+.panel-card-title{ font-size:16px; font-weight:700; }
+.stock-cards{ gap:16px; }
+.stock-card{ background:#fff; border:1px solid var(--border); border-radius:var(--radius);
+  box-shadow:var(--shadow); }
+.stock-card:hover{ box-shadow:0 6px 18px rgba(27,42,74,.12); transform:translateY(-2px); }
+.stock-card .card-name{ font-size:18px; font-weight:700; color:var(--ink); }
+.stock-card .card-symbol{ font-size:12px; color:var(--faint); }
+.stock-card .card-price{ font-size:28px; font-weight:700; color:var(--ink); }
+.stock-card .card-metric span{ color:var(--ink); }
+.stock-table th{ background:#FCFDFE; border-bottom:2px solid var(--border); color:var(--muted); }
+.stock-table td{ border-bottom:1px solid #F1F3F7; color:var(--ink-soft); }
+.stock-table tr:hover{ background:var(--blue-soft); }
+.stock-table .name-cell{ font-weight:600; color:var(--ink); }
+.stock-table .name-cell:hover{ color:var(--blue); }
+.stock-table .num{ font-family:var(--mono); }
+.price-card{ background:#fff; border:1px solid var(--border); border-radius:var(--radius);
+  box-shadow:var(--shadow); }
+.price-card-title{ color:var(--ink); }
+.metric-tag{ background:#F2F4F8; color:var(--ink-soft); }
+.metric-tag .val{ color:var(--ink); }
+.calc-results{ background:#FCFDFE; border:1px solid var(--border); }
+.calc-row .label{ color:var(--muted); }
+.calc-row .val{ color:var(--ink); }
+
+/* ---------- tables (iv/eval/div/sotp) light ---------- */
+.iv-table th{ color:var(--muted); border-bottom:2px solid var(--border); }
+.iv-table td{ border-bottom:1px solid #F1F3F7; color:var(--ink-soft); }
+.iv-reasoning{ background:#FCFDFE; border-left:3px solid var(--blue); color:var(--ink-soft); }
+.eval-table th{ color:var(--muted); border-bottom:2px solid var(--border); }
+.eval-table td{ border-bottom:1px solid #F1F3F7; color:var(--ink-soft); }
+.eval-bar{ background:#E6E9EF; }
+.div-table th{ color:var(--muted); border-bottom:2px solid var(--border); }
+.div-table td{ border-bottom:1px solid #F1F3F7; color:var(--ink-soft); }
+.sotp-table th{ color:var(--muted); border-bottom:2px solid var(--border); }
+.sotp-table td{ border-bottom:1px solid #F1F3F7; color:var(--ink-soft); }
+.sotp-pe-input{ border:1px solid var(--border-strong); }
+.sotp-pe-input:focus{ border-color:var(--blue); outline:none; }
+.sotp-summary{ background:#FCFDFE; border:1px solid var(--border); }
+.sotp-summary-row .label{ color:var(--muted); }
+.sotp-summary-row .val{ color:var(--ink); }
+.btn-del-seg{ border:1px solid var(--up); color:var(--up); }
+.btn-del-seg:hover{ background:var(--up); color:#fff; }
+.deviation-box{ background:#fff; border:1px solid var(--border); box-shadow:var(--shadow); }
+.dev-row .dev-label{ color:var(--muted); }
+.dev-row .dev-val{ color:var(--ink); }
+
+/* ---------- four masters consensus ---------- */
+.master-consensus{ background:linear-gradient(135deg,#FCFDFE,#F2F6FB);
+  border:1px solid var(--border); }
+.mc-label{ color:var(--muted); }
+.mc-val{ color:var(--ink); }
+.mc-dev{ color:var(--muted); }
+
+/* ---------- 六关 Checklist (purple -> ink-blue for cohesion) ---------- */
+.sg-info{ background:#FCFDFE; border:1px solid var(--border); color:var(--ink-soft); }
+.sg-info b{ color:var(--ink); }
+.sg-gate{ border:1px solid var(--border); border-radius:10px; }
+.sg-gate-head{ background:#F7F9FC; border-bottom:1px solid var(--border); }
+.sg-gate-no{ background:var(--ink); }
+.sg-gate-name{ color:var(--ink); }
+.sg-stars{ color:var(--gold); }
+.sg-mastertag{ color:var(--blue); background:var(--blue-soft); }
+.sg-gate-body{ color:var(--ink-soft); }
+.sg-metric td{ border-bottom:1px solid #F1F3F7; }
+.sg-m-label{ color:var(--ink-soft); }
+.sg-narrative{ background:#FCFDFE; border-left:3px solid var(--blue); color:var(--text); }
+.sg-narr-label{ color:var(--blue); }
+.sg-extra{ background:#FFFBF3; border:1px solid var(--gold-soft); }
+.sg-extra-title{ color:var(--gold); }
+.sg-mirror b{ color:var(--gold); }
+.sg-quote{ border-left:3px solid var(--gold); color:var(--muted); }
+.sg-overall{ border:1px solid var(--border); background:#FCFDFE; color:var(--ink); }
+.sg-ov-table th{ background:#F7F9FC; color:var(--ink-soft); border:1px solid var(--border); }
+.sg-ov-table td{ border:1px solid var(--border); color:var(--ink-soft); }
+.sg-ov-table a{ color:var(--blue); }
+.sg-ov-table a:hover{ color:#27406B; }
+
+/* ---------- policy / tech skeletons (lift to light) ---------- */
+.policy-timeline::before,.policy-fc-timeline::before{ background:var(--border); }
+.policy-tl-dot{ box-shadow:0 0 0 1px var(--border-strong); border:2px solid #fff; }
+.policy-tl-body{ background:#FCFDFE; border:1px solid var(--border); }
+.policy-tl-name{ color:var(--ink); }
+.policy-tl-summary{ color:var(--muted); }
+.policy-change-row,.policy-cewc-item,.policy-dir-card,.policy-fc-dim,.policy-fc-body{
+  background:#FCFDFE; border:1px solid var(--border); }
+.policy-change-dim{ color:var(--ink); }
+.policy-change-from{ color:var(--muted); }
+.policy-change-to{ color:var(--blue); }
+.policy-change-arrow{ color:var(--blue); }
+.policy-k-label{ color:var(--muted); }
+.policy-thermo{ background:#FCFDFE; border:1px solid var(--border); }
+.policy-thermo-label{ color:var(--ink-soft); }
+.policy-thermo-track{ background:#E6E9EF; }
+.policy-thermo-from{ color:var(--muted); }
+.policy-thermo-to{ color:var(--blue); }
+.policy-thermo-arrow{ color:var(--blue); }
+.policy-dir-theme{ color:var(--ink); }
+.policy-money-ind{ background:#FCFDFE; border:1px solid var(--border); }
+.policy-money-ind-name{ color:var(--ink); }
+.policy-money-summary{ background:#FCFDFE; border:1px solid var(--border); }
+.us-transmission{ background:#F0F6FF; border-left:3px solid var(--blue); color:var(--ink-soft); }
+.tech-kline-svg{ background:#fff; border:1px solid var(--border); }
+.tech-vol-svg{ background:#FCFDFE; }
+.kline-indicators .indicator-card{ background:#FCFDFE; border:1px solid var(--border); }
+.kline-indicators .indicator-name{ color:var(--muted); }
+.kline-indicators .indicator-val{ color:var(--ink); }
+.kline-ma-legend{ color:var(--muted); }
+.kline-summary{ color:var(--muted); }
+.linkage-row{ border-bottom:1px solid #F1F3F7; color:var(--ink-soft); }
+.metric-ph{ border-bottom:1px solid #F1F3F7; }
+.metric-ph-label{ color:var(--muted); }
+.metric-ph-val{ color:var(--ink); }
+.comparable-row{ border-bottom:1px solid #F1F3F7; color:var(--ink-soft); }
+.flow-row{ color:var(--ink-soft); }
+.flow-track{ background:#E6E9EF; }
+.flow-fill{ background:var(--blue); }
+.flow-val{ color:var(--muted); }
+.cap-row{ border-bottom:1px solid #F1F3F7; }
+.cap-label{ color:var(--muted); }
+.cap-val{ color:var(--ink); }
+.skel-chart,.skel-mini{ background:#FCFDFE; border:1px dashed var(--border); }
+.skel-chart-label,.skel-cap,.skel-volume{ color:var(--faint); }
+.placeholder-empty,.placeholder-empty.sm{ background:#FCFDFE; border:1px dashed var(--border); color:var(--faint); }
+.note{ color:var(--faint); }
+.src-note{ color:var(--muted); }
+.src-note b{ color:var(--ink); }
+
+/* ---------- concept chips (purple -> ink-blue) ---------- */
+.metric-tag.concept{ background:var(--blue-soft); color:var(--blue); border-color:var(--blue-soft); }
+.policy-sector-chip{ background:var(--blue-soft); color:var(--blue); }
+
+/* ---------- gold accent: section titles get a slim editorial bar ---------- */
+.section-title{ border-left:3px solid var(--gold); padding-left:10px; border-radius:2px; }
+
+/* ============================================================
+   纸感精密 · 微交互与排版层次（追加打磨）
+   ============================================================ */
+
+/* 编辑体大标题：列表页 / 详情页主标题用衬线，给出"研报"气质 */
+.list-header h1,.detail-header h2{ font-family:var(--display); font-weight:700; letter-spacing:-.3px; }
+.detail-header .symbol{ letter-spacing:.3px; }
+
+/* 详情页 Tab：分段下划线，选中态琥珀金 */
+#detailTabBar{ display:flex; gap:26px; border-bottom:1px solid var(--border); margin:6px 0 22px; }
+.detail-tab-btn{ border-bottom:2px solid transparent; padding:10px 2px; font-weight:600;
+  font-size:14px; color:var(--muted); cursor:pointer; background:none; }
+.detail-tab-btn:hover{ color:var(--blue); }
+.detail-tab-btn.active{ color:var(--blue); border-bottom-color:var(--blue); }
+
+/* 统一微交互过渡（状态变化用 ease-out，不堆动画） */
+.refresh-btn,.back-btn,.sort-tag,.mode-btn,.detail-tab-btn,.sg-toggle-btn,
+.period-btn,.iv-expand-btn,.add-stock-row button,.tag,.src-badge{
+  transition:background var(--t),color var(--t),border-color var(--t),box-shadow var(--t),transform var(--t); }
+.stock-card,.price-card,.panel-card,.section-box,.deviation-box{
+  transition:box-shadow var(--t),transform var(--t),border-color var(--t); }
+
+/* 焦点可见性：琥珀金描边，键盘可达 */
+:focus-visible{ outline:2px solid var(--blue); outline-offset:2px; border-radius:4px; }
+.add-stock-row input:focus{ border-color:var(--blue); box-shadow:0 0 0 3px var(--blue-soft); outline:none; }
+
+/* 主按钮（墨黑/琥珀）精炼 */
+.refresh-btn{ background:var(--ink); color:#fff; border:none; border-radius:var(--radius-sm);
+  padding:7px 14px; font-weight:600; letter-spacing:.2px; }
+.refresh-btn:hover{ background:#3a342b; }
+.add-stock-row button{ background:var(--ink); border-radius:var(--radius-sm); font-weight:600; }
+.add-stock-row button:hover{ background:#3a342b; }
+
+/* 细分滚动条，贴合暖纸 */
+::-webkit-scrollbar{ width:10px; height:10px; }
+::-webkit-scrollbar-thumb{ background:#E4DDCD; border-radius:6px; border:2px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover{ background:#D4CBB6; }
+::-webkit-scrollbar-track{ background:transparent; }

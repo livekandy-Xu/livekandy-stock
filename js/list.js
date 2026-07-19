@@ -74,12 +74,21 @@ function renderStockList() {
     return '<span style="cursor:pointer" onclick="sortStocks(\'' + field + '\')">' + label + '<span class="sort-arrow">' + arrow + '</span></span>';
   };
   
+  const _newestTs = allStocks.reduce((m, s) => Math.max(m, s.lastRefreshed || 0), 0);
+  const _age = refreshAgeText(_newestTs || null);
+
   el.innerHTML = 
     '<div class="list-header">' +
       '<h1>自选股</h1>' +
       '<p>共' + allStocks.length + '只 | 点击表头排序 | 红色行=接近卖出目标，绿色行=接近买入目标</p>' +
       '<button class="refresh-btn" id="refreshBtnList" onclick="refreshAllStockData()">刷新行情</button>' +
+      '<button class="refresh-btn" style="background:#555;margin-left:8px" onclick="exportDataFile()">⬇️ 导出数据</button>' +
+      '<button class="refresh-btn" style="background:#555;margin-left:8px" onclick="document.getElementById(\'importFileInput\').click()">⬆️ 导入数据</button>' +
+      '<input type="file" id="importFileInput" accept="application/json" style="display:none" onchange="if(this.files &amp;&amp; this.files[0]) importDataFile(this.files[0])">' +
+      '<span id="dataAgeBadge" class="data-age ' + _age.cls + '">' + _age.text + '</span>' +
       '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showHomeOverview()">📊 跨公司六关总览</button>' +
+      '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showMacro(\'china\')">📊 宏观经济</button>' +
+      '<button class="refresh-btn" style="background:#7b5ea7;margin-left:8px" onclick="showCelebrity()">🗣️ 名人言论</button>' +
     '</div>' +
     '<div class="sort-bar">' +
       '<span class="sort-tag' + (sc.field === 'buydev' ? ' active' : '') + '" onclick="sortStocks(\'buydev\')">距买入</span>' +

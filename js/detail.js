@@ -101,6 +101,7 @@ function renderPriceCard(s, side) {
   const source = isBuy ? s.buy_source : s.sell_source;
   const srcLabel = source === 'manual' ? '我填写的' : '系统建议';
   const srcCls = source === 'manual' ? 'src-manual' : 'src-auto';
+  const age = refreshAgeText(s.lastRefreshed || null);
   const sug = isBuy ? getSuggestedBuy(s) : getSuggestedSell(s);
   const sugText = sug.basis === 'analysis' ? (s.currency + sug.price.toFixed(2)) : '—';
   const arbHtml = isBuy ? '' : (() => { const a = getArbSpacePct(s); return a==null ? '—' : '+' + a.toFixed(1) + '%'; })();
@@ -115,6 +116,7 @@ function renderPriceCard(s, side) {
         ${isBuy ? '买入价设定' : '卖出价设定'}
         <span class="tag ${side}-tag">${isBuy ? '买' : '卖'}</span>
         <span class="src-badge ${srcCls}">${srcLabel}</span>
+        <span class="data-age ${age.cls}" style="margin-left:8px;font-size:11px">${age.text}</span>
       </div>
       <div class="src-note ${srcCls}">
         ${source === 'auto'
@@ -383,11 +385,14 @@ function calcArrivalRatio(s, windowDays) {
 }
 
 function getEvalAssess(winRate3yr, winRate1yr) {
-  if (winRate3yr >= 60 && winRate1yr >= 20) return { text: '极佳机会', cls: 'eval-assess-good' };
-  if (winRate3yr >= 40 && winRate1yr >= 10) return { text: '好机会', cls: 'eval-assess-good' };
-  if (winRate3yr >= 25) return { text: '尚可', cls: 'eval-assess-ok' };
-  if (winRate3yr >= 10) return { text: '轻仓试探', cls: 'eval-assess-ok' };
-  if (winRate3yr < 5 && winRate1yr < 5) return { text: '胜率极低', cls: 'eval-assess-bad' };
+  // 1年胜率为近期主参考（贴近"现在按此买入价交易"的实际意义），
+  // 3年胜率仅作长期辅助背书。原规则以3年胜率>=60为主门槛，导致任何有波动的
+  // 股票在3年维度几乎总能回到卖出价 → 综合评估对买入价极不敏感、普遍"极佳机会"。
+  if (winRate1yr >= 50 && winRate3yr >= 60) return { text: '极佳机会', cls: 'eval-assess-good' };
+  if (winRate1yr >= 25 && winRate3yr >= 40) return { text: '好机会', cls: 'eval-assess-good' };
+  if (winRate1yr >= 15) return { text: '尚可', cls: 'eval-assess-ok' };
+  if (winRate1yr >= 5) return { text: '轻仓试探', cls: 'eval-assess-ok' };
+  if (winRate1yr < 5 && winRate3yr < 5) return { text: '胜率极低', cls: 'eval-assess-bad' };
   return { text: '观望', cls: 'eval-assess-ok' };
 }
 
@@ -444,7 +449,11 @@ function updateEvaluation(s) {
   
   const signalResults = holds.map(h => calcSignalWinRate(s, h.days));
   const arrivalResult = calcArrivalRatio(s, 1095); // 3yr price contact
-  const assess = getEvalAssess(signalResults[3].winRate, signalResults[1].winRate);
+  // 护栏：买入价 >= 卖出价时该组合无意义（买入即亏损），综合评估直接判"设定无效"，
+  // 绝不再输出"极佳机会"。此情形赔率=0、仓位建议=不建议，三者保持一致。
+  const assess = !isValid
+    ? { text: '设定无效（买入价须低于卖出价）', cls: 'eval-assess-na' }
+    : getEvalAssess(signalResults[3].winRate, signalResults[1].winRate);
   
   const rows = holds.map((h, idx) => {
     const r = signalResults[idx];
@@ -490,5 +499,8 @@ function updateEvaluation(s) {
       '<strong>核心方法论</strong>：每次股价从买入价上方跌穿买入价计为一次"买入信号"，检查该信号后持有期内是否到达卖出价。胜率 = 成功次数/总信号次数。期望收益 = 胜率×赔率 - (1-胜率)×1。<br>' +
       '<strong>优于天数占比法</strong>：天数占比法将连续低迷期的每一天都独立计数，严重高估或低估概率。离散信号法只计算"实际可操作的买入点"，更贴近真实交易。' +
     '</div>' +
-    '<div class="note">信号数过少(＜5)时胜率统计意义有限。持有期越长 → 价值回归概率越高 → 胜率越高（红利股尤为明显）。</div>';
+    (buyP > (s.current_price || 0)
+      ? '<div class="note" style="color:#c62828">⚠️ 买入价 ' + buyP.toFixed(2) + ' 高于当前价 ' + (s.current_price || 0).toFixed(2) + '，安全边际为负，回测胜率不反映真实下行风险，请谨慎。</div>'
+      : '') +
+    '<div class="note">信号数过少(＜5)时胜率统计意义有限。持有期越长 → 价值回归概率越高 → 胜率越高（红利股尤为明显）。评估以1年胜率为主参考、3年胜率为长期背书。</div>';
 }
