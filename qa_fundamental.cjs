@@ -161,9 +161,12 @@ check('业务板块判断给出集中度结论(高度集中于主业)', bizHTML.
 check('业务板块判断含 HHI 指标', bizHTML.indexOf('HHI') >= 0);
 check('业务板块判断联动行业标签(新能源汽车)', bizHTML.indexOf('新能源汽车') >= 0);
 check('业务板块判断含毛利率列', bizHTML.indexOf('毛利') >= 0);
-// 港股阿里巴巴：business_segments.js 暂无其条目 → 应优雅降级(待接入)，不崩
+// 港股阿里巴巴：business_segments.js 现已补真实营收拆分(2024-12-31) → 应渲染真实板块，不再降级
 const bizAli = P.renderIndustryCard(alibaba);
-check('阿里的业务板块判断渲染(降级·待接入)', bizAli.indexOf('业务板块构成与行业判断') >= 0 && bizAli.indexOf('待接入') >= 0);
+check('阿里业务板块判断渲染(已补真实数据·非待接入)', bizAli.indexOf('业务板块构成与行业判断') >= 0 && bizAli.indexOf('淘天集团') >= 0 && bizAli.indexOf('待接入') < 0);
+// BUSINESS_SEGMENTS 覆盖应达 14/14（已补齐阿里/小米/三七互娱/阳光电源的真实营收拆分）
+const bsMiss = all.filter(function (x) { return !(P.BUSINESS_SEGMENTS && P.BUSINESS_SEGMENTS[x.symbol]); });
+check('BUSINESS_SEGMENTS 覆盖 14/14（含港股与补全样本）', bsMiss.length === 0, '缺失=' + bsMiss.map(function (s) { return s.symbol; }).join(','));
 // 中国平安 by_industry 为空 → 回退 by_product，仍应渲染板块判断
 const paFind = all.find(function (x) { return x.symbol === '601318.SH'; });
 const bizPA = P.renderIndustryCard(paFind);

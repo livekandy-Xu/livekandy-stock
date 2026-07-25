@@ -90,6 +90,9 @@ function renderStockList() {
       '<h1>自选股</h1>' +
       '<p>共' + allStocks.length + '只 | 点击表头排序 | 红色行=接近卖出目标，绿色行=接近买入目标</p>' +
       '<button class="refresh-btn" id="refreshBtnList" onclick="refreshAllStockData()">刷新行情</button>' +
+      helpQ('刷新行情', '仅更新<b>实时股价、涨跌幅、PE/PB、市值</b>。数据源：腾讯财经行情接口（qt.gtimg.cn），由浏览器直接拉取，<b>无需后端</b>。'
+        + '不会更新 K线、历史分红、年度财报、六关护城河——这些需点「更新全量数据 / 获取完整数据」（需先启动 data_server.py）。'
+        + '<span class="hp-note">刷新结果按股票写入本地缓存；若用 file:// 直接打开，重启浏览器可能不保留，建议用 http://localhost 访问或「导出数据」。</span>') +
       '<button class="refresh-btn" style="background:#555;margin-left:8px" onclick="exportDataFile()">⬇️ 导出数据</button>' +
       '<button class="refresh-btn" style="background:#555;margin-left:8px" onclick="document.getElementById(\'importFileInput\').click()">⬆️ 导入数据</button>' +
       '<input type="file" id="importFileInput" accept="application/json" style="display:none" onchange="if(this.files &amp;&amp; this.files[0]) importDataFile(this.files[0])">' +
@@ -98,6 +101,9 @@ function renderStockList() {
       '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showMacro(\'china\')">📊 宏观经济</button>' +
       '<button class="refresh-btn" style="background:#7b5ea7;margin-left:8px" onclick="showCelebrity()">🗣️ 名人言论</button>' +
       '<button class="refresh-btn" style="background:#16a085;margin-left:8px" onclick="refreshAllFullData()">🔄 更新全量数据</button>' +
+      helpQ('更新全量数据', '批量对所有自选股执行<b>完整数据获取</b>：5 年 K线、历史分红、年度财报（营收/净利）、六关护城河指标，经本地后端 data_server.py 抓取并写入缓存。'
+        + '<b>需先在终端运行</b> <code>python data_server.py 8090</code> 启动后端，否则会提示「获取失败」。'
+        + '<span class="hp-note">宏观经济、名人言论为静态快照，不随此刷新；若个股为内置样本且暂无真实财报，相关字段显示「不适用」（不编造假数据）。</span>') +
       '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showNotes()">📝 笔记</button>' +
     '</div>' +
     '<div class="sort-bar">' +

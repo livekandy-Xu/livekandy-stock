@@ -83,8 +83,8 @@ function renderDetail() {
   el.innerHTML = `
     ${detailNavHtml}
     <button class="back-btn" style="margin-top:50px" onclick="currentStockId=null;renderSidebar();renderStockList();">← 返回列表</button>
-    <button class="refresh-btn" id="refreshBtnDetail" onclick="refreshAllStockData()">🔄 刷新行情</button>
-    <button class="refresh-btn" id="fetchFullBtn" style="background:#27ae60;margin-left:4px" onclick="fetchFullData('${s.id}','${s.code}','${s.market}','${s.name}')">${s.has_full_data ? '🔄 更新完整数据' : '📊 获取完整数据'}</button>
+    <button class="refresh-btn" id="refreshBtnDetail" onclick="refreshAllStockData()">🔄 刷新行情</button>${helpQ('刷新行情', '仅更新<b>实时股价、涨跌幅、PE/PB、市值</b>。数据源：腾讯财经行情接口（qt.gtimg.cn），浏览器直接拉取，<b>无需后端</b>。不会更新 K线、历史分红、年度财报、六关护城河——这些需点「获取/更新完整数据」（需先启动 data_server.py）。<span class="hp-note">刷新结果写入本地缓存；file:// 直接打开时重启可能不保留，建议用 http://localhost 访问或「导出数据」。</span>')}
+    <button class="refresh-btn" id="fetchFullBtn" style="background:#27ae60;margin-left:4px" onclick="fetchFullData('${s.id}','${s.code}','${s.market}','${s.name}')">${s.has_full_data ? '🔄 更新完整数据' : '📊 获取完整数据'}</button>${helpQ('获取完整数据', '通过本地后端 <b>data_server.py</b> 抓取<b>该个股</b>：5 年 K线、历史分红、年度财报（营收/净利）、六关护城河指标，并写入本地缓存。<b>需先在终端运行</b> <code>python data_server.py 8090</code> 启动后端，否则提示「获取失败」。<span class="hp-note">若该股为内置样本且暂无真实财报，相关字段显示「不适用」（不编造假数据）。</span>')}
     <button class="refresh-btn" style="background:#2f7ed8;margin-left:4px" onclick="showNotes('${s.symbol}')">📝 笔记(${getNoteCountForStock(s.symbol)})</button>
 
     <!-- Header -->

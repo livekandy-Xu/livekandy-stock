@@ -596,5 +596,75 @@ const BUSINESS_SEGMENTS = {
         "profit_margin": 0.5320204039009385
       }
     ]
+  },
+  "09988.HK": {
+    "report_date": "2024-12-31",
+    "by_product": [
+      { "name": "淘天集团", "income": 376288281147.68, "cost": null, "profit": null, "ratio": 0.4586, "profit_margin": null },
+      { "name": "阿里国际数字商业集团", "income": 106605546158.16, "cost": null, "profit": null, "ratio": 0.1299, "profit_margin": null },
+      { "name": "云智能集团", "income": 94921385650.96, "cost": null, "profit": null, "ratio": 0.1157, "profit_margin": null },
+      { "name": "所有其他", "income": 164443220535.76, "cost": null, "profit": null, "ratio": 0.2004, "profit_margin": null },
+      { "name": "菜鸟集团", "income": 86064316845.04, "cost": null, "profit": null, "ratio": 0.1049, "profit_margin": null },
+      { "name": "本地生活集团", "income": 55010582676.32, "cost": null, "profit": null, "ratio": 0.0670, "profit_margin": null },
+      { "name": "大文娱集团", "income": 18047816502.48, "cost": null, "profit": null, "ratio": 0.0220, "profit_margin": null }
+    ],
+    "by_industry": [
+      { "name": "淘天集团", "income": 376288281147.68, "cost": null, "profit": null, "ratio": 0.4586, "profit_margin": null },
+      { "name": "阿里国际数字商业集团", "income": 106605546158.16, "cost": null, "profit": null, "ratio": 0.1299, "profit_margin": null },
+      { "name": "云智能集团", "income": 94921385650.96, "cost": null, "profit": null, "ratio": 0.1157, "profit_margin": null },
+      { "name": "所有其他", "income": 164443220535.76, "cost": null, "profit": null, "ratio": 0.2004, "profit_margin": null },
+      { "name": "菜鸟集团", "income": 86064316845.04, "cost": null, "profit": null, "ratio": 0.1049, "profit_margin": null },
+      { "name": "本地生活集团", "income": 55010582676.32, "cost": null, "profit": null, "ratio": 0.0670, "profit_margin": null },
+      { "name": "大文娱集团", "income": 18047816502.48, "cost": null, "profit": null, "ratio": 0.0220, "profit_margin": null }
+    ]
+  },
+  "01810.HK": {
+    "report_date": "2024-12-31",
+    "by_product": [
+      { "name": "智能手机", "income": 191759000000, "cost": null, "profit": null, "ratio": 0.5241, "profit_margin": null },
+      { "name": "IoT与生活消费产品", "income": 104104000000, "cost": null, "profit": null, "ratio": 0.2845, "profit_margin": null },
+      { "name": "互联网服务", "income": 34115000000, "cost": null, "profit": null, "ratio": 0.0932, "profit_margin": null },
+      { "name": "智能电动汽车等创新业务", "income": 32754000000, "cost": null, "profit": null, "ratio": 0.0895, "profit_margin": null },
+      { "name": "其他相关业务", "income": 3174000000, "cost": null, "profit": null, "ratio": 0.0087, "profit_margin": null }
+    ],
+    "by_industry": [
+      { "name": "智能手机", "income": 191759000000, "cost": null, "profit": null, "ratio": 0.5241, "profit_margin": null },
+      { "name": "IoT与生活消费产品", "income": 104104000000, "cost": null, "profit": null, "ratio": 0.2845, "profit_margin": null },
+      { "name": "互联网服务", "income": 34115000000, "cost": null, "profit": null, "ratio": 0.0932, "profit_margin": null },
+      { "name": "智能电动汽车等创新业务", "income": 32754000000, "cost": null, "profit": null, "ratio": 0.0895, "profit_margin": null },
+      { "name": "其他相关业务", "income": 3174000000, "cost": null, "profit": null, "ratio": 0.0087, "profit_margin": null }
+    ]
+  },
+  "002555.SZ": {
+    "report_date": "2024-12-31",
+    "by_product": [
+      { "name": "移动游戏", "income": 16882137496.98, "cost": null, "profit": null, "ratio": 0.9680, "profit_margin": null },
+      { "name": "网页游戏", "income": 410474829.76, "cost": null, "profit": null, "ratio": 0.0235, "profit_margin": null },
+      { "name": "其他业务", "income": 148345168.84, "cost": null, "profit": null, "ratio": 0.0085, "profit_margin": null }
+    ],
+    "by_industry": [
+      { "name": "移动游戏", "income": 16882137496.98, "cost": null, "profit": null, "ratio": 0.9680, "profit_margin": null },
+      { "name": "网页游戏", "income": 410474829.76, "cost": null, "profit": null, "ratio": 0.0235, "profit_margin": null },
+      { "name": "其他业务", "income": 148345168.84, "cost": null, "profit": null, "ratio": 0.0085, "profit_margin": null }
+    ]
+  },
+  "300274.SZ": {
+    "report_date": "2024-12-31",
+    "by_product": [
+      { "name": "光伏逆变器等电力电子转换设备", "income": 29127038840.90, "cost": null, "profit": null, "ratio": 0.3741, "profit_margin": null },
+      { "name": "储能系统", "income": 24959166127.81, "cost": null, "profit": null, "ratio": 0.3206, "profit_margin": null },
+      { "name": "新能源投资开发", "income": 21003004297.89, "cost": null, "profit": null, "ratio": 0.2698, "profit_margin": null },
+      { "name": "光伏电站发电", "income": 1139013042.32, "cost": null, "profit": null, "ratio": 0.0146, "profit_margin": null },
+      { "name": "其他", "income": 1475911871.56, "cost": null, "profit": null, "ratio": 0.0190, "profit_margin": null },
+      { "name": "其他业务", "income": 152832784.15, "cost": null, "profit": null, "ratio": 0.0020, "profit_margin": null }
+    ],
+    "by_industry": [
+      { "name": "光伏逆变器等电力电子转换设备", "income": 29127038840.90, "cost": null, "profit": null, "ratio": 0.3741, "profit_margin": null },
+      { "name": "储能系统", "income": 24959166127.81, "cost": null, "profit": null, "ratio": 0.3206, "profit_margin": null },
+      { "name": "新能源投资开发", "income": 21003004297.89, "cost": null, "profit": null, "ratio": 0.2698, "profit_margin": null },
+      { "name": "光伏电站发电", "income": 1139013042.32, "cost": null, "profit": null, "ratio": 0.0146, "profit_margin": null },
+      { "name": "其他", "income": 1475911871.56, "cost": null, "profit": null, "ratio": 0.0190, "profit_margin": null },
+      { "name": "其他业务", "income": 152832784.15, "cost": null, "profit": null, "ratio": 0.0020, "profit_margin": null }
+    ]
   }
 };

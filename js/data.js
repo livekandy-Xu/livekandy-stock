@@ -253,6 +253,14 @@ function refreshAgeText(ts) {
   return { text: '缓存（更新于 ' + hh + ':' + mm + '）', cls: 'cached' };
 }
 
+// 数据刷新说明：问号帮助图标。hover 或键盘聚焦（focus）时显示说明浮层。
+// title=小标题，body=HTML 说明内容（可含 <b> 等内联标签）。
+function helpQ(title, body) {
+  return '<span class="help-q" tabindex="0" role="button" aria-label="数据刷新说明：' + title + '">?'
+    + '<span class="help-pop"><span class="hp-title">' + title + '</span>' + body + '</span>'
+    + '</span>';
+}
+
 function refreshAllStockData() {
   // Show overlay
   const overlay = document.createElement('div');
