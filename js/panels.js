@@ -1042,7 +1042,7 @@ function renderSectionNav(navId, items) {
   return '<nav class="detail-nav detail-nav--pane" id="' + navId + '">' +
     items.map(function (it) {
       return '<a href="javascript:void(0)" data-target="' + it[0] + '" onclick="scrollToSection(\'' + it[0] + '\')">' + it[1] + '</a>';
-    }).join('') + '</nav>';
+    }).join('') + '</nav><div class="detail-nav-spacer"></div>';
 }
 
 const TECH_NAV_ITEMS = [

@@ -76,8 +76,10 @@ body{ background:var(--bg); color:var(--text); font-family:var(--sans); font-siz
 .detail-tab-btn:hover{ color:var(--blue); }
 .detail-tab-btn.active{ color:var(--blue); border-bottom-color:var(--blue); }
 
-/* 页卡快捷跳转：各 Tab 顶部的区块锚点导航（sticky，区别于买卖测算的 fixed） */
-.detail-nav--pane{ position:sticky; top:0; left:auto; right:auto; z-index:25; box-shadow:0 2px 8px rgba(0,0,0,.08); margin-bottom:10px }
+/* 页卡快捷跳转：技术/基本/情绪三个 Tab 顶部的区块锚点导航，与买卖测算一致用 fixed 置顶跟随 */
+.detail-nav--pane{ position:fixed; top:0; left:264px; right:24px; z-index:30; box-shadow:0 2px 10px rgba(0,0,0,.12) }
+/* 固定导航脱离文档流，用占位条把下方内容顶到导航下方（与买卖测算 back-btn margin-top 等效） */
+.detail-nav-spacer{ height:46px }
 .sg-toggle-btn{ border:1px solid var(--border-strong); background:#fff; color:var(--muted); }
 .sg-toggle-btn.active{ background:var(--blue); color:#fff; border-color:var(--blue); }
 .period-btn{ border:1px solid var(--border-strong); background:#fff; color:var(--muted); }
