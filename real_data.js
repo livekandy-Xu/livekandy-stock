@@ -7333,6 +7333,11 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
+      "2019": { "revenue": 1277.39, "profit": 16.14 },
+      "2020": { "revenue": 1565.98, "profit": 42.34 },
+      "2021": { "revenue": 2161.42, "profit": 30.45 },
+      "2022": { "revenue": 4240.61, "profit": 166.22 },
+
       "2023": {
         "revenue": 6023.15,
         "profit": 313.44
@@ -14717,6 +14722,11 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
+      "2019": { "revenue": 11688.67, "profit": 1494.07 },
+      "2020": { "revenue": 12183.15, "profit": 1430.99 },
+      "2021": { "revenue": 11804.44, "profit": 1016.18 },
+      "2022": { "revenue": 8803.55, "profit": 1110.08 },
+
       "2023": {
         "revenue": 9137.89,
         "profit": 1092.74
@@ -22080,6 +22090,11 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
+      "2019": { "revenue": 900.09, "profit": 69.34 },
+      "2020": { "revenue": 965.24, "profit": 70.78 },
+      "2021": { "revenue": 1101.44, "profit": 87.05 },
+      "2022": { "revenue": 1226.98, "profit": 94.31 },
+
       "2023": {
         "revenue": 1257.58,
         "profit": 104.29
@@ -29468,6 +29483,11 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
+      "2019": { "revenue": 121.36, "profit": 18.75 },
+      "2020": { "revenue": 120.97, "profit": 40.04 },
+      "2021": { "revenue": 148.36, "profit": 60.63 },
+      "2022": { "revenue": 94.25, "profit": 27.9 },
+
       "2023": {
         "revenue": 119.04,
         "profit": 48.27
@@ -36017,19 +36037,13 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2023": {
-        "revenue": 10381.87,
-        "profit": 786.85
-      },
-      "2024": {
-        "revenue": 10796.65,
-        "profit": 1365.11
-      },
-      "2025": {
-        "revenue": 11593.75,
-        "profit": 1156.66
-      }
-    },
+      "2019": { "revenue": 5556, "profit": 1627 },
+      "2020": { "revenue": 7819, "profit": 1642 },
+      "2021": { "revenue": 9299, "profit": 676 },
+      "2022": { "revenue": 9469, "profit": 715 },
+      "2023": { "revenue": 10381.87, "profit": 882.57 },
+      "2024": { "revenue": 10796.65, "profit": 1269.38 }
+},
     "sixgate": null
   },
   {
@@ -43371,6 +43385,11 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
+      "2019": { "revenue": 128.72, "profit": 18.55 },
+      "2020": { "revenue": 165.35, "profit": 29.6 },
+      "2021": { "revenue": 229.02, "profit": 50.97 },
+      "2022": { "revenue": 393.55, "profit": 88.14 },
+
       "2023": {
         "revenue": 403.41,
         "profit": 97
@@ -50729,6 +50748,11 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
+      "2019": { "revenue": 232.89, "profit": 53.28 },
+      "2020": { "revenue": 277.35, "profit": 63.28 },
+      "2021": { "revenue": 259.06, "profit": 45.3 },
+      "2022": { "revenue": 212.75, "profit": 39.06 },
+
       "2023": {
         "revenue": 228.2,
         "profit": 43.02
@@ -58092,6 +58116,11 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
+      "2019": { "revenue": 17.42, "profit": 8.98 },
+      "2020": { "revenue": 28.44, "profit": 17.24 },
+      "2021": { "revenue": 35.1, "profit": 19.11 },
+      "2022": { "revenue": 35.59, "profit": 16.91 },
+
       "2023": {
         "revenue": 35.64,
         "profit": 14.02
@@ -65450,6 +65479,11 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
+      "2019": { "revenue": 557.97, "profit": 3.44 },
+      "2020": { "revenue": 640.32, "profit": 7 },
+      "2021": { "revenue": 950.37, "profit": 9.22 },
+      "2022": { "revenue": 913.01, "profit": 7.3 },
+
       "2023": {
         "revenue": 920.43,
         "profit": 7.56
@@ -72804,6 +72838,11 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
+      "2019": { "revenue": 94.23, "profit": 1.83 },
+      "2020": { "revenue": 105.94, "profit": 6.85 },
+      "2021": { "revenue": 121.4, "profit": 5.33 },
+      "2022": { "revenue": 139.86, "profit": 5.79 },
+
       "2023": {
         "revenue": 146.73,
         "profit": 13.34
@@ -80162,6 +80201,11 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
+      "2019": { "revenue": 27.89, "profit": 5.07 },
+      "2020": { "revenue": 28.74, "profit": 5.16 },
+      "2021": { "revenue": 31.79, "profit": 5.46 },
+      "2022": { "revenue": 30.8, "profit": 5.35 },
+
       "2023": {
         "revenue": 30.3,
         "profit": 5.72
@@ -87594,19 +87638,13 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2023": {
-        "revenue": 832.9,
-        "profit": 46.03
-      },
-      "2024": {
-        "revenue": 1206,
-        "profit": 118.04
-      },
-      "2025": {
-        "revenue": 1122.85,
-        "profit": 53.62
-      }
-    },
+      "2019": { "revenue": 2058.39, "profit": 100.44 },
+      "2020": { "revenue": 2458.66, "profit": 203.13 },
+      "2021": { "revenue": 3283.09, "profit": 193.39 },
+      "2022": { "revenue": 2800.44, "profit": 24.74 },
+      "2023": { "revenue": 2709.7, "profit": 174.74 },
+      "2024": { "revenue": 3659.1, "profit": 236.58 }
+},
     "sixgate": null
   },
   {
@@ -95003,6 +95041,11 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
+      "2019": { "revenue": 132.27, "profit": 21.15 },
+      "2020": { "revenue": 144, "profit": 27.61 },
+      "2021": { "revenue": 162.16, "profit": 28.76 },
+      "2022": { "revenue": 164.06, "profit": 29.54 },
+
       "2023": {
         "revenue": 165.47,
         "profit": 26.59
@@ -102375,6 +102418,11 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
+      "2019": { "revenue": 130.03, "profit": 8.93 },
+      "2020": { "revenue": 192.86, "profit": 19.54 },
+      "2021": { "revenue": 241.37, "profit": 15.83 },
+      "2022": { "revenue": 402.57, "profit": 35.93 },
+
       "2023": {
         "revenue": 722.51,
         "profit": 96.09

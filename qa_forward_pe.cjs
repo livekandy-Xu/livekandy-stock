@@ -96,9 +96,12 @@ const sandbox = {
   setTimeout: function () { return 0; },
   clearTimeout: function () {},
   encodeURIComponent: encodeURIComponent,
-  decodeURIComponent: decodeURIComponent
+  decodeURIComponent: decodeURIComponent,
+  escapeHTML: function (s) { return String(s == null ? '' : s); },
+  localStorage: { _m: {}, getItem(k) { return (k in this._m) ? this._m[k] : null; }, setItem(k, v) { this._m[k] = v; } }
 };
 const context = vm.createContext(sandbox);
+sandbox.window = sandbox; sandbox.globalThis = sandbox;
 
 // ===================== 加载 js/panels.js =====================
 let loadErr = null;
@@ -108,6 +111,21 @@ try {
 } catch (e) {
   loadErr = e;
 }
+
+// 面板集成（renderFundamentalPanel）依赖 research2(r2*/rsRenderSubset) 与详情页锚点导航(detail.js)；
+// 其 research 模块运行时又依赖 INDUSTRY_DATA/BUSINESS_SEGMENTS/FUNDAMENTAL_LIVE（与 qa_fundamental 一致）。
+// 加法原则：仅补充加载，不改动 panels.js 本身。
+function _qaLoad(file) {
+  const code = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  vm.runInContext(code + '\n;globalThis.__D = (typeof REAL_STOCK_DATA !== "undefined") ? REAL_STOCK_DATA : null;', context, { filename: file });
+}
+try {
+  _qaLoad('industry_data.js');
+  _qaLoad('business_segments.js');
+  _qaLoad('js/fundamental_live.js');
+  _qaLoad('js/research2.js');
+  _qaLoad('js/detail.js');
+} catch (e) { /* 任一模块缺失不阻断 forward PE 单测 */ }
 
 const calcForwardPE = context.calcForwardPE;
 const renderForwardPECard = context.renderForwardPECard;

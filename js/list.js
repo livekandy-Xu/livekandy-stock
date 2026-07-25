@@ -77,6 +77,14 @@ function renderStockList() {
   const _newestTs = allStocks.reduce((m, s) => Math.max(m, s.lastRefreshed || 0), 0);
   const _age = refreshAgeText(_newestTs || null);
 
+  // 列表底色图例：绿底=接近买入目标，红底=接近卖出目标，白底=中性/观望
+  const legendHtml =
+    '<div class="list-legend">' +
+      '<span class="leg-item"><span class="leg-swatch" style="background:#e8f5e9;border-color:#c8e6c9"></span>绿底：接近买入目标（距买入 −10%~0%）</span>' +
+      '<span class="leg-item"><span class="leg-swatch" style="background:#ffebee;border-color:#ffcdd2"></span>红底：接近卖出目标（距卖出 −10%~+10%）</span>' +
+      '<span class="leg-item"><span class="leg-swatch" style="background:#fff;border-color:#ddd"></span>白底：中性 / 观望</span>' +
+    '</div>';
+
   el.innerHTML = 
     '<div class="list-header">' +
       '<h1>自选股</h1>' +
@@ -89,6 +97,8 @@ function renderStockList() {
       '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showHomeOverview()">📊 跨公司六关总览</button>' +
       '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showMacro(\'china\')">📊 宏观经济</button>' +
       '<button class="refresh-btn" style="background:#7b5ea7;margin-left:8px" onclick="showCelebrity()">🗣️ 名人言论</button>' +
+      '<button class="refresh-btn" style="background:#16a085;margin-left:8px" onclick="refreshAllFullData()">🔄 更新全量数据</button>' +
+      '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showNotes()">📝 笔记</button>' +
     '</div>' +
     '<div class="sort-bar">' +
       '<span class="sort-tag' + (sc.field === 'buydev' ? ' active' : '') + '" onclick="sortStocks(\'buydev\')">距买入</span>' +
@@ -100,6 +110,7 @@ function renderStockList() {
       '<span class="sort-tag' + (sc.field === 'mc' ? ' active' : '') + '" onclick="sortStocks(\'mc\')">市值</span>' +
       '<span class="sort-tag' + (sc.field === 'name' ? ' active' : '') + '" onclick="sortStocks(\'name\')">名称</span>' +
     '</div>' +
+    legendHtml +
     '<table class="stock-table"><thead><tr>' +
       '<th>' + makeSortHead('名称', 'name') + '</th>' +
       '<th class="num">' + makeSortHead('现价', 'price') + '</th>' +

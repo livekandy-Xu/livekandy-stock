@@ -74,7 +74,10 @@ check('refreshAllStockData 已移除 parts[length-4] 股息率读取', !/parts\[
 check('addStockByCode 已移除 parts[37/38/40] 猜测股息率',
   !/parseFloat\(parts\[37\]\)/.test(dataSrc) && !/parseFloat\(parts\[38\]\)/.test(dataSrc) && !/parseFloat\(parts\[40\]\)/.test(dataSrc));
 check('刷新 onload 调用 syncDividendYield 而非覆盖', /syncDividendYield\(task\.stock\)/.test(dataSrc));
-check('persistStockQuote 不再写入 dividend_yield/dps_ttm', !/dividend_yield: s\.dividend_yield/.test(dataSrc) && !/dps_ttm: s\.dps_ttm/.test(dataSrc));
+// 仅审计 quotes-only 持久化 persistStockQuote 不写股息率字段；
+// 完整数据持久化 saveFullData 写入 dps_ttm/dividend_yield 属有意行为（来自服务端准确分红计算），不在本审计范围。
+const pqBody = (dataSrc.match(/function persistStockQuote\([\s\S]*?\n\}/) || [''])[0];
+check('persistStockQuote 不再写入 dividend_yield/dps_ttm', !/dividend_yield: s\.dividend_yield/.test(pqBody) && !/dps_ttm: s\.dps_ttm/.test(pqBody));
 
 console.log('=== 用例5：init 统一推导 + 持久化快照不覆盖股息率（state.js）===');
 const stateSrc = fs.readFileSync(path.join(root, 'js/state.js'), 'utf8');

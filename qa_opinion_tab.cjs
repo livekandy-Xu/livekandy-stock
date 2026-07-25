@@ -19,6 +19,7 @@ const opSrc = fs.readFileSync('opinion_data.js', 'utf8');
 const detailSrc = fs.readFileSync('js/detail.js', 'utf8');
 const panelsSrc = fs.readFileSync('js/panels.js', 'utf8');
 const heatSrc = fs.readFileSync('heat_data.js', 'utf8');
+const socialSrc = fs.readFileSync('social_data.js', 'utf8');
 
 const pane = { _h: '', set innerHTML(v) { this._h = v; }, get innerHTML() { return this._h; } };
 const ctx = {
@@ -38,6 +39,7 @@ vm.runInContext(detailSrc, ctx);
 vm.runInContext(panelsSrc, ctx);
 vm.runInContext(opSrc, ctx);
 vm.runInContext(heatSrc, ctx);
+vm.runInContext(socialSrc, ctx);
 
 function find(sym) { const r = REAL.find(x => x.symbol === sym); const s = Object.assign({}, r); s.id = r.id; return s; }
 function count(s, sub) { return s.split(sub).length - 1; }
@@ -127,6 +129,28 @@ console.log('=== 用例5：比亚迪/中国平安/阳光电源 合并后均有�
     pane._h.indexOf('研报摘要') >= 0 && pane._h.indexOf('舆论事件标注') >= 0 &&
     pane._h.indexOf('关联名人言论') >= 0);
 });
+
+console.log('=== 用例6：社媒平台(小红书/抖音/百度) 待接入骨架 + 真实快照点亮 ===');
+// 6a: 无社交数据时三张卡均渲染诚实「待接入」
+pane._h = ''; ctx.renderSentimentPanel(byl); // byl = 比亚迪
+check('热度总览含「小红书 讨论热度」卡', pane._h.indexOf('小红书 讨论热度') >= 0);
+check('热度总览含「抖音 讨论热度」卡', pane._h.indexOf('抖音 讨论热度') >= 0);
+check('热度总览含「百度 讨论热度」卡', pane._h.indexOf('百度 讨论热度') >= 0);
+check('三张卡均标注「待接入」(无免费接口)', count(pane._h, '待接入') >= 3, '待接入出现 ' + count(pane._h, '待接入') + ' 次');
+check('待接入说明点出百度屏蔽金融词/小红书抖音反爬', pane._h.indexOf('百度指数明确屏蔽金融类关键词') >= 0 && pane._h.indexOf('小红书/抖音需登录签名且反爬') >= 0);
+
+// 6b: 注入真实快照(模拟后端抓取) → 百度卡点亮，其余仍待接入
+ctx.SOCIAL_DATA['002594.SZ'] = {
+  baidu: { discussTrend: Array.from({ length: 30 }, function (_, i) { return 50 + (i % 7) * 3; }), bull: 120, bear: 40, heatScore: 72, fetchedAt: '2026-07-24' },
+  xhs: null, douyin: null
+};
+pane._h = ''; ctx.renderSentimentPanel(byl);
+check('注入百度快照后该卡标注「快照·非实时」', pane._h.indexOf('快照·非实时') >= 0);
+check('百度卡渲染讨论量趋势', pane._h.indexOf('讨论量趋势（近30天）') >= 0);
+check('百度卡渲染热度值', pane._h.indexOf('热度值 72 / 100') >= 0);
+check('百度卡渲染多空情绪(看多/看空)', pane._h.indexOf('看多') >= 0 && pane._h.indexOf('看空') >= 0);
+check('百度卡标注抓取日期', pane._h.indexOf('快照抓取于 2026-07-24') >= 0);
+check('小红书/抖音 在注入百度后仍待接入', count(pane._h, '待接入') >= 2, '剩余待接入 ' + count(pane._h, '待接入') + ' 次');
 
 console.log('\n=== 结果 ===');
 console.log('通过 ' + pass + ' 项, 失败 ' + fail + ' 项');

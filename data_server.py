@@ -22,6 +22,10 @@ from datetime import datetime, timedelta
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8090
 ROOT = os.path.dirname(os.path.abspath(__file__))
+# 用户本地数据（行情/买卖价/完整数据/笔记等）的磁盘落盘点。
+# 由前端在每次变更时 POST 覆盖；即使页面以 file:// 双击打开，只要后端在运行，
+# 数据就存到这里、跨浏览器重启保留。该文件不入库（见 .gitignore）。
+USER_DATA_FILE = os.path.join(ROOT, "user_data.json")
 
 # 让后端自带 akshare 路径：即便用系统 python 运行 data_server.py，
 # 也能从项目内的 py-backend/.venv 找到 akshare（用于抓取财报六关指标）。
@@ -429,6 +433,12 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
             self._handle_fetch()
         elif parsed.path == "/api/llm":
             self._handle_llm()
+        elif parsed.path == "/api/fetch_macro":
+            self._handle_static_source("macro")
+        elif parsed.path == "/api/fetch_celebrity":
+            self._handle_static_source("celebrity")
+        elif parsed.path == "/api/save_user_data":
+            self._handle_save_user_data()
         else:
             self.send_error(404, "Not Found")
 
@@ -440,6 +450,10 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             self.wfile.write(json.dumps({"status": "ok", "message": "StockInsight data server running"}).encode())
+            return
+        # 拉取磁盘上的用户数据（前端用 GET）
+        if self.path == "/api/load_user_data":
+            self._handle_load_user_data()
             return
         super().do_GET()
 
@@ -524,6 +538,46 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
             traceback.print_exc()
             self._send_json(200, {"ok": False, "error": str(e)})
 
+    def _handle_static_source(self, kind):
+        # 宏观经济 / 财经名人言论 为静态快照（无实时源），此处仅回填诚实状态。
+        # 未来接入实时源时，在此实现抓取并返回真实数据即可，前端刷新逻辑无需改动。
+        label = "宏观经济" if kind == "macro" else "财经名人言论"
+        self._send_json(200, {
+            "static": True,
+            "kind": kind,
+            "message": label + "为静态快照，尚未接入实时源；重新生成数据文件后刷新本页即可更新。",
+        })
+
+    def _handle_save_user_data(self):
+        # 把前端传来的全部持久化键（行情/买卖价/完整数据/笔记/SOTP/宏观等）原子写入磁盘。
+        # 这是 file:// 下 localStorage 跨重启丢失的根治手段：数据在服务器本地文件，不在浏览器。
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(length) if length else b"{}"
+            data = json.loads(body.decode("utf-8", errors="replace"))
+            tmp = USER_DATA_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False)
+            os.replace(tmp, USER_DATA_FILE)  # 原子替换，避免写一半被读
+            self._send_json(200, {"ok": True, "savedAt": datetime.now().isoformat(), "bytes": os.path.getsize(USER_DATA_FILE)})
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self._send_json(500, {"ok": False, "error": str(e)})
+
+    def _handle_load_user_data(self):
+        # 返回磁盘上的用户数据；不存在时明确返回 ok:false，前端回退到浏览器 localStorage。
+        if os.path.exists(USER_DATA_FILE):
+            try:
+                with open(USER_DATA_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                self._send_json(200, {"ok": True, "data": data})
+                return
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": str(e)})
+                return
+        self._send_json(200, {"ok": False, "data": None})
+
     def _send_json(self, status, data):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -538,6 +592,12 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
         else:
             pass  # Suppress static file logs
 
+    def end_headers(self):
+        # 开发预览：禁用静态/接口缓存，避免浏览器长期缓存旧 JS/CSS 导致「改了代码却看不到」
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+        self.send_header("Pragma", "no-cache")
+        super().end_headers()
+
 
 def main():
     print("=" * 50)
@@ -551,7 +611,8 @@ def main():
     print("\n  Press Ctrl+C to stop\n")
 
     os.chdir(ROOT)  # Change to root directory so SimpleHTTPRequestHandler serves from there
-    server = http.server.HTTPServer(("0.0.0.0", PORT), StockInsightHandler)
+    # 多线程服务器：避免浏览器 keep-alive 单连接阻塞后续请求（单线程 HTTPServer 会导致页面偶发打不开）
+    server = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), StockInsightHandler)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

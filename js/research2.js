@@ -1,0 +1,594 @@
+// ============= RESEARCH FUSION MODULES (Phase 2/3) =============
+// 阶段2 = 需新增数据接入（资金面 / 一致预期 / BEAT-MISS / 卖方评级）
+// 阶段3 = 结构型新增（KPI 快照条 / 月线红绿 / 同业对比 / 商业模式&护城河 / 行业景气）
+// 设计范式融合自 5 份优秀单页研究报告（阳光电源/阿里财报点评等）。
+//
+// 铁律（与项目一致，不可妥协）：所有数字必须来自系统既有真实数据——
+//   annual_financials / sixgate / BUSINESS_SEGMENTS / INDUSTRY_DATA /
+//   price_history / allStocks 样本分位（computeSampleStats + percentileRank）。
+// 缺少外部数据源的模块（资金面 / 一致预期前瞻 / 卖方评级 / 行业双轴时序）
+// 只搭视觉框架并明确标注「待接入」，绝不编造任何占位数字。
+// 纯原生实现：CSS 条形 / SVG / 内联样式，零外部依赖（不引入 echarts/d3/Chart.js）。
+// 加法原则：本文件只新增函数与渲染容器，不改动任何既有逻辑。
+
+// ---------- 小工具 ----------
+function r2esc(x) {
+  return String(x == null ? '' : x).replace(/[&<>]/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c];
+  });
+}
+function r2pct(v, d) {
+  if (v == null || isNaN(v)) return '—';
+  d = d == null ? 1 : d;
+  return (v >= 0 ? '+' : '') + v.toFixed(d) + '%';
+}
+function r2f2(v) {
+  if (v == null || isNaN(v)) return '—';
+  return v.toFixed(2);
+}
+function r2section(title, body, extraNote) {
+  return '<div class="section-title">' + r2esc(title) + '</div>' + body +
+    (extraNote ? '<div class="note">' + extraNote + '</div>' : '');
+}
+// 横向分位条：value 为实际值，rank 为 0-100 百分位，goodHigh=true 表示越高越好
+function r2HBar(label, valueText, rank, goodHigh, accent) {
+  rank = Math.max(0, Math.min(100, rank == null ? 0 : rank));
+  // 颜色语义：goodHigh 时高=红(好)、低=绿(差)；反之为低=绿(好)、高=红(差)
+  var color;
+  if (accent) color = accent;
+  else if (goodHigh) color = rank >= 66 ? 'var(--up)' : rank >= 33 ? 'var(--gold)' : 'var(--down)';
+  else color = rank <= 33 ? 'var(--down)' : rank <= 66 ? 'var(--gold)' : 'var(--up)';
+  return '<div class="r2-hbar-row">' +
+    '<span class="r2-hbar-label">' + r2esc(label) + '</span>' +
+    '<span class="r2-hbar-track"><span class="r2-hbar-fill" style="width:' + rank.toFixed(0) + '%;background:' + color + '"></span></span>' +
+    '<span class="r2-hbar-val">' + r2esc(valueText) + '</span>' +
+    '<span class="r2-hbar-rank">' + rank.toFixed(0) + '分位</span>' +
+    '</div>';
+}
+
+// 样本统计（真实，14 只 allStocks 的真实 pe_ttm / sixgate 指标）
+function r2Sample() {
+  try {
+    if (typeof computeSampleStats === 'function') return computeSampleStats();
+  } catch (e) {}
+  return null;
+}
+function r2MedianOf(sorted) {
+  if (!sorted || !sorted.length) return null;
+  var n = sorted.length, m = Math.floor(n / 2);
+  return n % 2 ? sorted[m] : (sorted[m - 1] + sorted[m]) / 2;
+}
+
+// =====================================================================
+// 模块1：KPI 快照条（阶段3 — 真实字段 + 年报）
+// =====================================================================
+function r2KpiStrip(s) {
+  var items = [];
+  items.push({ k: '现价', v: s.currency + r2f2(s.current_price) });
+  items.push({ k: 'PE(TTM)', v: r2f2(s.pe_ttm) });
+  items.push({ k: 'PB', v: r2f2(s.pb) });
+  items.push({ k: '股息率', v: (s.dividend_yield != null ? s.dividend_yield.toFixed(2) : '—') + '%' });
+  items.push({ k: '总市值', v: r2f2(s.total_market_cap_yi) + '亿' });
+
+  // 最新年报营收 / 净利（真实 annual_financials）
+  var af = s.annual_financials;
+  if (af) {
+    var yrs = Object.keys(af).sort();
+    if (yrs.length) {
+      var ly = yrs[yrs.length - 1], d = af[ly];
+      if (d.revenue != null) items.push({ k: '营收(' + ly + ')', v: r2f2(d.revenue) + '亿' });
+      if (d.profit != null) items.push({ k: '净利(' + ly + ')', v: r2f2(d.profit) + '亿' });
+    }
+  }
+  // 估值锚（综合估值中位数，真实程序化估算）
+  try {
+    var rs = calcIntrinsicValues(s);
+    var comp = rs.filter(function (r) { return r.name && r.name.indexOf('综合估值') >= 0; })[0];
+    if (comp && comp.iv > 0) items.push({ k: '估值锚(中位)', v: s.currency + r2f2(comp.iv) });
+  } catch (e) {}
+
+  var cells = items.map(function (it) {
+    return '<div class="r2-kpi"><span class="r2-kpi-k">' + r2esc(it.k) + '</span><span class="r2-kpi-v">' + r2esc(it.v) + '</span></div>';
+  }).join('');
+  return '<div class="r2-kpi-strip">' + cells + '</div>' +
+    '<div class="note">KPI 来自实时行情字段与年报真实数据（营收/净利单位：亿元）；估值锚为六模型综合估值中位数（程序化估算，非目标价）。</div>';
+}
+
+// =====================================================================
+// 模块2：股价月线红绿 mini（阶段3 — 真实 price_history，涨红跌绿）
+// =====================================================================
+function r2MonthlyMini(s) {
+  var ph = s.price_history;
+  if (!ph || !ph.dates || !ph.closes || ph.dates.length < 2) {
+    return '<div class="note">暂无 K 线数据，无法生成月线涨跌图。</div>';
+  }
+  // 按月聚合：取每月首/末收盘价，计算月度涨跌幅
+  var byMonth = {};
+  for (var i = 0; i < ph.dates.length; i++) {
+    var ym = String(ph.dates[i]).slice(0, 7);
+    var c = ph.closes[i];
+    if (!byMonth[ym]) byMonth[ym] = { first: c, last: c };
+    else byMonth[ym].last = c;
+  }
+  var months = Object.keys(byMonth).sort();
+  if (months.length < 2) return '<div class="note">K 线数据不足 2 个月，无法生成月线图。</div>';
+  // 取最近 30 个月
+  if (months.length > 30) months = months.slice(months.length - 30);
+  var maxAbs = 1;
+  var data = months.map(function (ym) {
+    var o = byMonth[ym];
+    var pct = o.first > 0 ? (o.last - o.first) / o.first * 100 : 0;
+    if (Math.abs(pct) > maxAbs) maxAbs = Math.abs(pct);
+    return { ym: ym, pct: pct };
+  });
+  var bars = data.map(function (d) {
+    var h = Math.min(100, Math.abs(d.pct) / maxAbs * 100);
+    var color = d.pct >= 0 ? 'var(--up)' : 'var(--down)'; // 涨红跌绿
+    var ymShort = d.ym.slice(2); // YY-MM
+    return '<div class="r2-mm-col" title="' + d.ym + ' ' + r2pct(d.pct) + '">' +
+      '<span class="r2-mm-pct">' + (d.pct >= 0 ? '+' : '') + d.pct.toFixed(0) + '</span>' +
+      '<span class="r2-mm-bar" style="height:' + h.toFixed(0) + '%;background:' + color + '"></span>' +
+      '<span class="r2-mm-lab">' + ymShort + '</span></div>';
+  }).join('');
+  return '<div class="r2-mm-chart">' + bars + '</div>' +
+    '<div class="note">月线涨跌 = 每月末收盘价相对月初的涨跌幅；<b>红=涨、绿=跌</b>（A股惯例）。基于日线收盘价按月聚合，非独立月线数据源。</div>';
+}
+
+// =====================================================================
+// 模块3：同业对比（阶段3 — 真实样本分位 + INDUSTRY_DATA 同业名）
+// =====================================================================
+function r2PeerCompare(s) {
+  var stats = r2Sample();
+  var ind = (typeof INDUSTRY_DATA !== 'undefined' && INDUSTRY_DATA[s.symbol]) ? INDUSTRY_DATA[s.symbol] : null;
+  if (!stats) return '<div class="note">样本统计不可用，无法计算同业分位。</div>';
+
+  var rows = [];
+  // PE：越低越便宜（goodHigh=false）
+  if (s.pe_ttm != null && s.pe_ttm > 0) {
+    rows.push(r2HBar('PE(TTM)', r2f2(s.pe_ttm), percentileRank(stats.pe.sorted, s.pe_ttm), false));
+  }
+  // ROE：越高越好
+  if (s.sixgate && s.sixgate.roe != null) {
+    rows.push(r2HBar('ROE', r2f2(s.sixgate.roe) + '%', percentileRank(stats.roe.sorted, s.sixgate.roe), true));
+  }
+  // 营收增速：越高越好
+  if (s.sixgate && s.sixgate.revenue_growth != null) {
+    rows.push(r2HBar('营收增速', r2pct(s.sixgate.revenue_growth), percentileRank(stats.rg.sorted, s.sixgate.revenue_growth), true));
+  }
+  // 负债率：越低越好（goodHigh=false，越低越绿）
+  if (s.sixgate && s.sixgate.debt_ratio != null) {
+    rows.push(r2HBar('负债率', r2f2(s.sixgate.debt_ratio) + '%', percentileRank(stats.dr.sorted, s.sixgate.debt_ratio), false));
+  }
+
+  var peersHtml = '';
+  if (ind && ind.peers && ind.peers.length) {
+    peersHtml = '<div class="r2-peer-list"><span class="r2-peer-h">同业对标：</span>' +
+      ind.peers.map(function (p) { return '<span class="r2-peer-tag">' + r2esc(p) + '</span>'; }).join('') + '</div>';
+  }
+  return '<div class="r2-hbar-list">' + rows.join('') + '</div>' + peersHtml +
+    '<div class="note">分位基于 allStocks（项目内置 ' + (stats.pe.n || 0) + ' 只样本）真实 pe_ttm / sixgate 指标实时计算，反映个股在样本中的相对贵贱/强弱，<b>非全市场分位</b>。同业对标公司名来自 INDUSTRY_DATA（真实公开信息）。</div>';
+}
+
+// =====================================================================
+// 模块4：商业模式 & 护城河（阶段3 — BUSINESS_SEGMENTS 真实 + 六关护城河星）
+// =====================================================================
+function r2BizModel(s) {
+  var seg = (typeof BUSINESS_SEGMENTS !== 'undefined' && BUSINESS_SEGMENTS[s.symbol]) ? BUSINESS_SEGMENTS[s.symbol] : null;
+  // 护城河（六关第三关，真实程序化打分）
+  var d = null;
+  try { d = calcSixGate(s); } catch (e) {}
+  var moatStars = (d && d.gates && d.gates[2]) ? d.gates[2].stars : null;
+  var moat = moatStars != null ? { stars: moatStars, verdict: (d.gates[2].verdict ? d.gates[2].verdict.text : '') } : null;
+
+  var segHtml;
+  if (!seg || !seg.by_product || !seg.by_product.length) {
+    segHtml = '<div class="note">该个股暂无业务收入分段数据（BUSINESS_SEGMENTS 未覆盖），商业模式分段待接入。</div>';
+  } else {
+    var maxRatio = 0.0001;
+    seg.by_product.forEach(function (p) { if (p.ratio > maxRatio) maxRatio = p.ratio; });
+    var bars = seg.by_product.map(function (p) {
+      var w = p.ratio / maxRatio * 100;
+      var pm = p.profit_margin != null ? (p.profit_margin * 100).toFixed(1) + '%' : '—';
+      return '<div class="r2-seg-row">' +
+        '<span class="r2-seg-name" title="' + r2esc(p.name) + '">' + r2esc(p.name) + '</span>' +
+        '<span class="r2-seg-track"><span class="r2-seg-fill" style="width:' + w.toFixed(0) + '%"></span></span>' +
+        '<span class="r2-seg-ratio">' + (p.ratio * 100).toFixed(1) + '%</span>' +
+        '<span class="r2-seg-pm">利润率' + pm + '</span>' +
+        '</div>';
+    }).join('');
+    segHtml = '<div class="r2-seg-list">' + bars + '</div>' +
+      '<div class="note">收入占比基于 BUSINESS_SEGMENTS 真实财报分部数据（' + (seg.report_date || '最新年报') + '），利润率=分部利润/分部收入。这是客观业务结构，护城河定性需结合能力圈独立判断。</div>';
+  }
+
+  var moatHtml;
+  if (!moat) {
+    moatHtml = '<div class="r2-moat"><span class="r2-moat-h">护城河</span><span class="note" style="margin:0">六关护城河评分不可用（港股或未拉取年报）。</span></div>';
+  } else {
+    var starStr = '★★★★★'.slice(0, Math.max(0, Math.min(5, moat.stars))) + '☆☆☆☆☆'.slice(0, Math.max(0, 5 - Math.min(5, moat.stars)));
+    moatHtml = '<div class="r2-moat"><span class="r2-moat-h">护城河</span>' +
+      '<span class="r2-moat-stars">' + starStr + '</span>' +
+      '<span class="r2-moat-verdict">' + r2esc(moat.verdict) + '</span></div>' +
+      '<div class="note">护城河评分来自六关第三关（ROE 等财务代理 + 程序化打分），星标=达标项数量。定性护城河类型与趋势需 LLM 生成或人工研判。</div>';
+  }
+  return segHtml + moatHtml + r2BizNarrative(s, seg, moatStars);
+}
+
+// 深入商业分析：A=真实营收分部 + B=护城河定性 的"文本版"叙事卡（离线无 LLM 时由真实财报代理程序化推断）
+// 仅使用真实可得字段（分部集中度 / 净利率 / 营收CAGR / ROE / 六关护城河星），不编造定性结论，并明确标注"程序化推断"。
+function r2BizNarrative(s, seg, moatStars) {
+  var fin = s.annual_financials || {};
+  var years = Object.keys(fin).map(Number).sort();
+  var revCagr = null, netMargin = null;
+  if (years.length >= 2) {
+    var first = fin[years[0]], lastY = fin[years[years.length - 1]];
+    if (first.revenue > 0 && lastY.revenue > 0) {
+      revCagr = (Math.pow(lastY.revenue / first.revenue, 1 / (years.length - 1)) - 1) * 100;
+    }
+    if (lastY.revenue > 0) netMargin = lastY.profit / lastY.revenue * 100;
+  }
+  var roe = (s.pe_ttm > 0 && s.pb > 0) ? s.pb / s.pe_ttm * 100 : null;
+  // 业务结构集中度（真实分部）
+  var topRatio = 0, topName = '';
+  if (seg && seg.by_product && seg.by_product.length) {
+    seg.by_product.forEach(function (p) { if (p.ratio > topRatio) { topRatio = p.ratio; topName = p.name; } });
+  }
+  // 商业模式类型（基于真实分部结构推断）
+  var archetype;
+  if (topRatio >= 0.7) archetype = '核心主业聚焦型（' + (topName || '单一主业') + ' 占营收 ' + (topRatio * 100).toFixed(0) + '%）';
+  else if (topRatio >= 0.45) archetype = '主航道 + 延展型（核心业务占 ' + (topRatio * 100).toFixed(0) + '%）';
+  else archetype = '多元业务组合型（无明显单一主业）';
+  // 盈利画像
+  var profTxt = netMargin != null
+    ? (netMargin >= 30 ? '高毛利（净利率 ' + netMargin.toFixed(1) + '%）'
+      : netMargin >= 15 ? '中高毛利（' + netMargin.toFixed(1) + '%）'
+      : netMargin >= 5 ? '中等毛利（' + netMargin.toFixed(1) + '%）'
+      : netMargin >= 0 ? '低毛利（' + netMargin.toFixed(1) + '%）'
+      : '阶段性亏损（净利率 ' + netMargin.toFixed(1) + '%）')
+    : '净利率数据缺失';
+  // 增长画像
+  var growTxt = revCagr != null
+    ? (revCagr >= 20 ? '高成长（营收 CAGR ' + revCagr.toFixed(1) + '%）'
+      : revCagr >= 10 ? '稳健成长（' + revCagr.toFixed(1) + '%）'
+      : revCagr >= 0 ? '低速增长（' + revCagr.toFixed(1) + '%）'
+      : '营收下滑（' + revCagr.toFixed(1) + '%）')
+    : '增长数据缺失';
+  // 护城河推断（结合真实 ROE + 净利率 + 六关星，程序化）
+  var moatType = '待研判';
+  if (roe != null && netMargin != null) {
+    if (roe >= 20 && netMargin >= 20) moatType = '品牌 / 定价权（高 ROE + 高净利，强壁垒特征）';
+    else if (roe >= 15 && netMargin >= 10) moatType = '规模 / 成本壁垒（中高 ROE + 中高净利）';
+    else if (topRatio >= 0.7 && (roe >= 10 || netMargin >= 10)) moatType = '主业专注 + 效率壁垒';
+    else if (roe >= 10 || netMargin >= 10) moatType = '效率型壁垒（中等 ROE/净利）';
+    else moatType = '壁垒较弱（低 ROE / 低净利）';
+  }
+  var moatStarTxt = moatStars != null ? ('（六关护城河 ' + moatStars + '★）') : '';
+  // 关键风险（基于真实结构 + 盈利）
+  var risks = [];
+  if (topRatio >= 0.7) risks.push('业务集中：' + (topName || '核心主业') + ' 占 ' + (topRatio * 100).toFixed(0) + '%，单一行业/客户波动敏感');
+  if (netMargin != null && netMargin < 5) risks.push('盈利薄：净利率 ' + netMargin.toFixed(1) + '%，成本/价格敏感');
+  if (revCagr != null && revCagr < 0) risks.push('营收承压：近 ' + years.length + '年 CAGR ' + revCagr.toFixed(1) + '%');
+  if (risks.length === 0) risks.push('未见显著结构性风险（基于当前分部与盈利结构）');
+
+  var rows = [
+    ['商业模式', archetype],
+    ['盈利画像', profTxt],
+    ['增长画像', growTxt],
+    ['护城河推断', moatType + moatStarTxt],
+    ['关键风险', risks.join('；')]
+  ];
+  return '<div class="r2-biz-narr">' +
+    '<div class="r2-biz-narr-h">深入商业分析（程序化定性 · 真实数据驱动）</div>' +
+    '<div class="r2-biz-narr-grid">' + rows.map(function (r) {
+      return '<div class="r2-biz-narr-row"><span class="r2-biz-narr-k">' + r2esc(r[0]) + '</span>' +
+        '<span class="r2-biz-narr-v">' + r2esc(r[1]) + '</span></div>';
+    }).join('') + '</div>' +
+    '<div class="note">以上为基于真实财报分部、净利率、营收 CAGR、ROE 与六关护城河星的程序化推断（非 LLM 生成），不构成投资建议。' +
+    '护城河具体类型（品牌/网络/转换成本/规模）与战略趋势建议接入 LLM 或人工深度研判。</div>' +
+    '</div>';
+}
+
+// =====================================================================
+// 模块5：行业景气（阶段3 — INDUSTRY_DATA 真实锚点；双轴图待接入）
+// =====================================================================
+function r2IndustryTrend(s) {
+  var ind = (typeof INDUSTRY_DATA !== 'undefined' && INDUSTRY_DATA[s.symbol]) ? INDUSTRY_DATA[s.symbol] : null;
+  if (!ind) return '<div class="note">该个股暂无行业赛道数据（INDUSTRY_DATA 未覆盖）。</div>';
+
+  var phaseCls = ind.phaseCls || 'neutral';
+  var anchorsHtml = '';
+  if (ind.anchors && ind.anchors.length) {
+    anchorsHtml = '<div class="r2-anchor-list">' + ind.anchors.map(function (a) {
+      return '<div class="r2-anchor"><span class="r2-anchor-year">' + (a.year || '') + '</span>' +
+        '<span class="r2-anchor-text">' + r2esc(a.text) + '</span>' +
+        '<span class="r2-anchor-src">来源：' + r2esc(a.src || '公开披露') + '</span></div>';
+    }).join('') + '</div>';
+  }
+  // 双轴景气图（装机量柱 + 价格线）：无时间序列数据 → 待接入框架
+  var chartHtml = '<div class="r2-axis-frame">' +
+    '<div class="r2-axis-title">行业景气双轴图（装机量柱 + 价格线）</div>' +
+    '<div class="r2-axis-pending">📡 待接入真实行业时序数据源（如乘联会月度零售量、光伏组件价格等）。接入后此处渲染真实柱状+折线双轴图。</div>' +
+    '</div>';
+
+  return '<div class="r2-phase"><span class="r2-phase-tag r2-phase-' + phaseCls + '">' + r2esc(ind.industry || '') + '</span>' +
+    '<span class="r2-phase-stage">' + r2esc(ind.phase || '') + '</span></div>' +
+    anchorsHtml + chartHtml +
+    '<div class="note">行业阶段与增长锚点来自 INDUSTRY_DATA（真实公开披露，均标注来源年份）；双轴时序图待接入真实数据源，绝不编造百分比。</div>';
+}
+
+// =====================================================================
+// 模块6：一致预期表（阶段2 — 年报实际真实；前瞻待接入）
+// =====================================================================
+function r2Consensus(s) {
+  var af = s.annual_financials;
+  if (!af) return '<div class="note">暂无年报数据，无法生成一致预期表。</div>';
+  var yrs = Object.keys(af).sort();
+  var shares = s.total_shares_yi || (s.total_market_cap_yi && s.current_price ? s.total_market_cap_yi / s.current_price : null);
+
+  // 实际年份列
+  var actualCols = yrs.map(function (y) {
+    var d = af[y];
+    var eps = (shares && d.profit != null) ? d.profit / shares : null;
+    var prev = af[String(Number(y) - 1)];
+    var yoy = (prev && prev.profit) ? (d.profit - prev.profit) / prev.profit * 100 : null;
+    return { tag: y + 'A', revenue: d.revenue, profit: d.profit, eps: eps, yoy: yoy, actual: true };
+  });
+  // 前瞻年份列（待接入）
+  var fwdYears = ['2026E', '2027E', '2028E'];
+  // 仅当最新实际年 < 2025 时，才追加未覆盖年份；否则统一展示 3 个前瞻占位
+  var fwdCols = fwdYears.map(function (y) { return { tag: y, actual: false }; });
+
+  var allCols = actualCols.concat(fwdCols);
+  function cell(v, actual, unit) {
+    if (!actual) return '<td class="r2-td-pending">待接入</td>';
+    if (v == null) return '<td>—</td>';
+    return '<td>' + (unit === '%' ? r2pct(v) : r2f2(v)) + (unit === '亿' ? '亿' : '') + '</td>';
+  }
+  var headCells = allCols.map(function (c) {
+    return '<th class="' + (c.actual ? 'r2-th-actual' : 'r2-th-pending') + '">' + c.tag + '</th>';
+  }).join('');
+  var revRow = '<tr><td class="r2-row-h">营收(亿)</td>' + allCols.map(function (c) {
+    return c.actual ? cell(c.revenue, true, '亿') : cell(null, false);
+  }).join('') + '</tr>';
+  var profRow = '<tr><td class="r2-row-h">净利(亿)</td>' + allCols.map(function (c) {
+    return c.actual ? cell(c.profit, true, '亿') : cell(null, false);
+  }).join('') + '</tr>';
+  var epsRow = '<tr><td class="r2-row-h">EPS</td>' + allCols.map(function (c) {
+    return c.actual ? cell(c.eps, true) : cell(null, false);
+  }).join('') + '</tr>';
+  var yoyRow = '<tr><td class="r2-row-h">净利YoY</td>' + allCols.map(function (c) {
+    return c.actual ? cell(c.yoy, true, '%') : cell(null, false);
+  }).join('') + '</tr>';
+
+  return '<div class="r2-table-wrap"><table class="r2-table"><thead><tr><th>指标</th>' + headCells + '</tr></thead>' +
+    '<tbody>' + revRow + profRow + epsRow + yoyRow + '</tbody></table></div>' +
+    '<div class="note">实际列（A）来自年报真实营收/净利，EPS=净利/总股本，YoY 为同比。前瞻列（E）为分析师一致预期，<b>当前未接入一致预期数据源，标注「待接入」</b>，绝不编造预测值。接数后由真实预期填充。</div>';
+}
+
+// =====================================================================
+// 模块7：财报体检 BEAT/MISS（阶段2 — 实际增速 vs 样本中位，真实代理）
+// =====================================================================
+function r2EarningsCheck(s) {
+  var six = s.sixgate;
+  var stats = r2Sample();
+  if (!six || (six.revenue_growth == null && six.profit_growth == null)) {
+    return '<div class="note">该个股暂无六关财务（港股或未拉取年报），无法做财报体检。</div>';
+  }
+  var medRg = stats ? r2MedianOf(stats.rg.sorted) : null;
+
+  function judgeCard(label, val, median) {
+    if (val == null) return '<div class="r2-ec-card"><div class="r2-ec-k">' + label + '</div><div class="r2-ec-v">—</div><div class="r2-ec-sub">无数据</div></div>';
+    var delta = (median != null) ? (val - median) : null;
+    var verdict, vcls;
+    if (delta == null) { verdict = '样本中位缺失'; vcls = 'r2-ec-mid'; }
+    else if (delta > 2) { verdict = '超预期'; vcls = 'r2-ec-beat'; }
+    else if (delta < -2) { verdict = '不及预期'; vcls = 'r2-ec-miss'; }
+    else { verdict = '基本持平'; vcls = 'r2-ec-mid'; }
+    return '<div class="r2-ec-card">' +
+      '<div class="r2-ec-k">' + label + '</div>' +
+      '<div class="r2-ec-v ' + (val >= 0 ? 'up' : 'down') + '">' + r2pct(val) + '</div>' +
+      '<div class="r2-ec-sub">样本中位 ' + (median != null ? r2pct(median) : '—') + '</div>' +
+      '<div class="r2-ec-verdict ' + vcls + '">' + verdict + '</div>' +
+      '</div>';
+  }
+
+  var card1 = judgeCard('营收增速', six.revenue_growth, medRg);
+  var card2 = judgeCard('净利增速', six.profit_growth, medRg);
+  // 毛利率 / 净利率 一并展示（真实）
+  var qualRows = [];
+  if (six.gross_margin != null) qualRows.push(['毛利率', r2f2(six.gross_margin) + '%']);
+  if (six.net_margin != null) qualRows.push(['净利率', r2f2(six.net_margin) + '%']);
+  if (six.roe != null) qualRows.push(['ROE', r2f2(six.roe) + '%']);
+  if (six.ocf_to_profit != null) qualRows.push(['经营现金流/净利', r2f2(six.ocf_to_profit)]);
+  var qualHtml = qualRows.length ? '<div class="r2-ec-qual">' + qualRows.map(function (q) {
+    return '<span class="r2-ec-q"><b>' + q[0] + '</b>' + q[1] + '</span>';
+  }).join('') + '</div>' : '';
+
+  return '<div class="r2-ec-cards">' + card1 + card2 + '</div>' + qualHtml +
+    '<div class="note">「超预期/不及预期」为<b>实际增速 vs allStocks 样本中位数</b>的程序化代理（阈值 ±2pct），<b>非 vs 分析师一致预期</b>（一致预期数据源待接入）。毛利率/净利率/ROE/现金流为年报真实指标。判定仅供横向比较，不构成买卖建议。</div>';
+}
+
+// =====================================================================
+// 模块8：资金面（阶段2 — 诚实待接入框架；若 s.fund_flow 已接入真实数据则渲染真实图）
+// ---------------------------------------------------------------------
+// 数据接入契约（供数据连接器填充，单位：净流入 亿元；正=净流入/红，负=净流出/绿）：
+//   s.fund_flow = {
+//     intraday: [ {t:'09:30', main_net:-1.2, ultra_net:-0.8}, ... ],  // 全天分时，单位 亿元
+//     daily:    [ {d:'07-18', main_net:3.5, ultra_net:2.1}, ... ],     // 近 N 日，单位 亿元
+//     breakdown:{ ultra:-0.8, big:1.0, mid:0.3, small:-0.5 }           // 当日分单净流入，亿元
+//   }
+function r2ffNum(v) { return (v == null || isNaN(v)) ? null : Number(v); }
+
+// 分时：主力/超大单净流入 折线 + 零轴填充面积（无数据时为待接入骨架）
+function r2ffIntradaySVG(rows) {
+  var W = 340, H = 150, pl = 36, pr = 8, pt = 12, pb = 22, x0 = pl, x1 = W - pr, y0 = pt, y1 = H - pb, ymid = (y0 + y1) / 2;
+  var f = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="r2-ff-svg" preserveAspectRatio="xMidYMid meet">';
+  f += '<line x1="' + x0 + '" y1="' + y0 + '" x2="' + x1 + '" y2="' + y0 + '" class="r2-ff-grid"/>';
+  f += '<line x1="' + x0 + '" y1="' + ymid + '" x2="' + x1 + '" y2="' + ymid + '" class="r2-ff-zero"/>';
+  f += '<line x1="' + x0 + '" y1="' + y1 + '" x2="' + x1 + '" y2="' + y1 + '" class="r2-ff-grid"/>';
+  f += '<text x="' + (x0 - 4) + '" y="' + (y0 + 4) + '" class="r2-ff-yl">+亿</text>';
+  f += '<text x="' + (x0 - 4) + '" y="' + (ymid + 4) + '" class="r2-ff-yl">0</text>';
+  f += '<text x="' + (x0 - 4) + '" y="' + (y1 + 4) + '" class="r2-ff-yl">-亿</text>';
+  if (rows && rows.length >= 2) {
+    var clean = rows.map(function (r) { return [r2ffNum(r.main_net), r2ffNum(r.ultra_net)]; })
+      .reduce(function (a, b) { return a.concat(b); }, [])
+      .map(function (v) { return v == null ? 0 : v; });
+    var span = Math.max(0.0001, Math.max.apply(null, clean.map(Math.abs)));
+    function Y(v) { return ymid - (v / span) * ((y1 - y0) / 2); }
+    function X(i) { return x0 + (x1 - x0) * (i / (rows.length - 1)); }
+    var pMain = rows.map(function (r, i) { return X(i) + ',' + Y(r2ffNum(r.main_net)); }).join(' ');
+    var pUltra = rows.map(function (r, i) { return X(i) + ',' + Y(r2ffNum(r.ultra_net)); }).join(' ');
+    f += '<polygon points="' + x0 + ',' + ymid + ' ' + pMain + ' ' + x1 + ',' + ymid + '" class="r2-ff-area"/>';
+    f += '<polyline points="' + pMain + '" class="r2-ff-line r2-ff-main"/>';
+    f += '<polyline points="' + pUltra + '" class="r2-ff-line r2-ff-ultra"/>';
+    [0, Math.floor(rows.length / 2), rows.length - 1].forEach(function (i) {
+      f += '<text x="' + X(i) + '" y="' + (y1 + 14) + '" class="r2-ff-xl">' + r2esc(rows[i].t || '') + '</text>';
+    });
+  } else {
+    f += '<text x="' + ((x0 + x1) / 2) + '" y="' + ymid + '" class="r2-ff-wm">📡 待接入真实主力/超大单净流入分时数据</text>';
+  }
+  return f + '</svg>';
+}
+
+// 日间：主力/超大单净流入 分组柱（涨红跌绿；无数据时为待接入骨架）
+function r2ffDailySVG(rows) {
+  var W = 340, H = 150, pl = 36, pr = 8, pt = 12, pb = 22, x0 = pl, x1 = W - pr, y0 = pt, y1 = H - pb, ymid = (y0 + y1) / 2;
+  var f = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="r2-ff-svg" preserveAspectRatio="xMidYMid meet">';
+  f += '<line x1="' + x0 + '" y1="' + y0 + '" x2="' + x1 + '" y2="' + y0 + '" class="r2-ff-grid"/>';
+  f += '<line x1="' + x0 + '" y1="' + ymid + '" x2="' + x1 + '" y2="' + ymid + '" class="r2-ff-zero"/>';
+  f += '<line x1="' + x0 + '" y1="' + y1 + '" x2="' + x1 + '" y2="' + y1 + '" class="r2-ff-grid"/>';
+  f += '<text x="' + (x0 - 4) + '" y="' + (y0 + 4) + '" class="r2-ff-yl">+亿</text>';
+  f += '<text x="' + (x0 - 4) + '" y="' + (ymid + 4) + '" class="r2-ff-yl">0</text>';
+  f += '<text x="' + (x0 - 4) + '" y="' + (y1 + 4) + '" class="r2-ff-yl">-亿</text>';
+  if (rows && rows.length >= 1) {
+    var clean = rows.map(function (r) { return [r2ffNum(r.main_net), r2ffNum(r.ultra_net)]; })
+      .reduce(function (a, b) { return a.concat(b); }, [])
+      .map(function (v) { return v == null ? 0 : v; });
+    var span = Math.max(0.0001, Math.max.apply(null, clean.map(Math.abs)));
+    function Y(v) { return v >= 0 ? ymid - (v / span) * ((y1 - y0) / 2) : ymid + (Math.abs(v) / span) * ((y1 - y0) / 2); }
+    var n = rows.length, gw = (x1 - x0) / n, bw = Math.min(9, gw * 0.30);
+    rows.forEach(function (r, i) {
+      var cx = x0 + gw * (i + 0.5);
+      [['main_net', 'r2-ff-bar-main'], ['ultra_net', 'r2-ff-bar-ultra']].forEach(function (pair, k) {
+        var v = r2ffNum(r[pair[0]]);
+        if (v == null) return;
+        var y = Y(v), h = Math.abs(y - ymid), bx = cx + (k === 0 ? -bw - 1 : 1);
+        f += '<rect x="' + bx + '" y="' + Math.min(y, ymid) + '" width="' + bw + '" height="' + h + '" class="' + pair[1] + (v >= 0 ? ' r2-ff-pos' : ' r2-ff-neg') + '"/>';
+      });
+      f += '<text x="' + cx + '" y="' + (y1 + 14) + '" class="r2-ff-xl">' + r2esc(r.d || '') + '</text>';
+    });
+  } else {
+    f += '<text x="' + ((x0 + x1) / 2) + '" y="' + ymid + '" class="r2-ff-wm">📡 待接入真实主力/超大单净流入日间数据</text>';
+  }
+  return f + '</svg>';
+}
+
+// 分单净流入拆解：超大单/大单/中单/小单 双向发散条（正红负绿；无数据时为待接入）
+function r2ffBreakdown(bd) {
+  if (!bd) return '<div class="r2-ff-bd-pending">📡 待接入真实分单净流入数据（超大单 / 大单 / 中单 / 小单）</div>';
+  var rows = [['超大单', 'ultra'], ['大单', 'big'], ['中单', 'mid'], ['小单', 'small']];
+  var vals = rows.map(function (r) { return r2ffNum(bd[r[1]]); });
+  var span = Math.max(0.0001, Math.max.apply(null, vals.map(function (v) { return v == null ? 0 : Math.abs(v); })));
+  return rows.map(function (r, i) {
+    var v = vals[i] == null ? 0 : vals[i];
+    var pct = Math.abs(v) / span * 100;
+    var side = v >= 0 ? 'r2-ff-pos' : 'r2-ff-neg';
+    return '<div class="r2-ff-bd-row">' +
+      '<span class="r2-ff-bd-label">' + r[0] + '</span>' +
+      '<div class="r2-ff-bd-track"><div class="r2-ff-bd-center"></div>' +
+      '<div class="r2-ff-bd-fill ' + side + '" style="width:' + pct.toFixed(1) + '%"></div></div>' +
+      '<span class="r2-ff-bd-val">' + r2f2(v) + ' 亿</span>' +
+      '</div>';
+  }).join('');
+}
+
+function r2FundFlow(s) {
+  var ff = s && s.fund_flow;
+  var intraday = ff && ff.intraday, daily = ff && ff.daily, bd = ff && ff.breakdown;
+  var hasData = !!(intraday && intraday.length) || !!(daily && daily.length) || !!bd;
+  var mainHtml =
+    '<div class="r2-ff-wrap">' +
+      '<div class="r2-ff-col">' +
+        '<div class="r2-ff-h">主力 / 超大单净流入 · 分时</div>' +
+        r2ffIntradaySVG(intraday) +
+        '<div class="r2-ff-legend"><span class="r2-ff-lg r2-ff-lg-main">主力净流入</span><span class="r2-ff-lg r2-ff-lg-ultra">超大单净流入</span></div>' +
+      '</div>' +
+      '<div class="r2-ff-col">' +
+        '<div class="r2-ff-h">主力 / 超大单净流入 · 日间（近 ' + (daily ? daily.length : 'N') + ' 日）</div>' +
+        r2ffDailySVG(daily) +
+        '<div class="r2-ff-legend"><span class="r2-ff-lg r2-ff-lg-main">主力净流入</span><span class="r2-ff-lg r2-ff-lg-ultra">超大单净流入</span></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="r2-ff-breakdown-box">' +
+      '<div class="r2-ff-h">分单净流入拆解（当日）</div>' +
+      '<div class="r2-ff-bd">' + r2ffBreakdown(bd) + '</div>' +
+    '</div>' +
+    '<div class="r2-ff-contract"><b>数据接入契约</b>（供数据连接器填充，单位：净流入 亿元；正=净流入/红，负=净流出/绿）：' +
+    '<code>s.fund_flow = {\n  intraday: [{t, main_net, ultra_net}],\n  daily:    [{d, main_net, ultra_net}],\n  breakdown:{ ultra, big, mid, small }\n}</code>' +
+    '接入真实数据后，上述三图将自动渲染真实曲线 / 柱 / 条，<b>无需改动渲染逻辑</b>。</div>';
+  var sideCards =
+    '<div class="r2-pending-grid" style="margin-top:10px">' +
+      '<div class="r2-pending-card"><div class="r2-pc-h">北向资金持仓</div><div class="r2-pc-body">📡 待接入（陆股通/港股通：持股数、持股占比、近 N 日增减）</div></div>' +
+      '<div class="r2-pending-card"><div class="r2-pc-h">机构持仓</div><div class="r2-pc-body">📡 待接入（基金/社保/QFII 持仓市值与季度变动）</div></div>' +
+    '</div>';
+  var note = '<div class="note">资金面为主力/超大单净流入等 <b>Level-2 资金流数据</b>，当前系统<b>无真实数据源</b>。' +
+    (hasData ? '已检测到 s.fund_flow 真实数据，已渲染真实图。' : '上方为结构化视觉框架与坐标骨架，<b>未展示任何编造数字</b>；接入真实数据契约后即自动点亮。') +
+    '绝不伪造占位数据。</div>';
+  return mainHtml + sideCards + note;
+}
+
+// =====================================================================
+// 模块9：卖方观点汇总（阶段2 — 无数据源，诚实待接入框架）
+// =====================================================================
+function r2Sellside(s) {
+  return '<div class="r2-sellside">' +
+    '<div class="r2-ss-rating"><span class="r2-ss-tag r2-ss-buy">买入</span><span class="r2-ss-tag r2-ss-add">增持</span><span class="r2-ss-tag r2-ss-hold">持有</span><span class="r2-ss-tag r2-ss-reduce">减持</span>' +
+    '<span class="r2-ss-pending">📡 评级分布待接入真实卖方研报数据</span></div>' +
+    '<div class="r2-ss-two">' +
+    '<div class="r2-ss-col"><div class="r2-ss-h r2-ss-h-bull">利好</div><div class="r2-ss-pending">待接入</div></div>' +
+    '<div class="r2-ss-col"><div class="r2-ss-h r2-ss-h-bear">风险</div><div class="r2-ss-pending">待接入</div></div>' +
+    '</div>' +
+    '<div class="r2-ss-tldr"><span class="r2-ss-tldr-h">TL;DR</span><span class="r2-ss-pending">待接入卖方共识结论</span></div>' +
+    '</div>' +
+    '<div class="note">卖方观点汇总（评级分布 / 利好风险 / 共识结论）为阶段2 规划模块，当前<b>无真实卖方数据源</b>，仅搭建视觉框架。接入前不展示任何数字。</div>';
+}
+
+// 模块子集分发：把研究融合模块按维度归位到各 Tab（去重，每模块仅一份）
+// 基本面：商业模式 / 财报体检 / 同业对比 / 一致预期 / 卖方观点
+var FUND_MODULES = {
+  bizModelBox: r2BizModel,
+  earningsCheckBox: r2EarningsCheck,
+  peerCompareBox: r2PeerCompare,
+  consensusBox: r2Consensus,
+  sellsideBox: r2Sellside
+};
+// 技术面：KPI快照 / 月线 / 行业景气 / 资金面
+var TECH_MODULES = {
+  kpiStripBox: r2KpiStrip,
+  monthlyMiniBox: r2MonthlyMini,
+  industryTrendBox: r2IndustryTrend,
+  fundFlowBox: r2FundFlow
+};
+function rsRenderSubset(s, map) {
+  if (!s || !map) return;
+  for (var id in map) {
+    if (!map.hasOwnProperty(id)) continue;
+    var el = document.getElementById(id);
+    if (el) {
+      try { el.innerHTML = r2section(SECTION_TITLES[id] || id, map[id](s)); }
+      catch (e) { el.innerHTML = '<div class="note">模块渲染失败：' + r2esc(e.message) + '</div>'; }
+    }
+  }
+}
+
+// 各容器标题（与 detail.js 中 section-box 对应）
+var SECTION_TITLES = {
+  kpiStripBox: 'KPI 快照',
+  monthlyMiniBox: '股价月线涨跌（近 30 月）',
+  peerCompareBox: '同业对比（样本分位）',
+  bizModelBox: '商业模式 & 护城河',
+  industryTrendBox: '行业赛道 & 景气',
+  consensusBox: '盈利一致预期',
+  earningsCheckBox: '财报体检（BEAT / MISS）',
+  fundFlowBox: '资金面',
+  sellsideBox: '卖方观点汇总'
+};

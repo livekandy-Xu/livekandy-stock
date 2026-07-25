@@ -50,7 +50,9 @@ const sandbox = {
   calcSixGate: function () { return { noData: true }; },
   calcIntrinsicValues: function () { return []; },
   getIVJudge: function () { return { text: '', cls: '' }; },
+  escapeHTML: function (s) { return String(s == null ? '' : s); },
   saveSettings: function () {},
+  localStorage: { _m: {}, getItem(k) { return (k in this._m) ? this._m[k] : null; }, setItem(k, v) { this._m[k] = v; } },
 };
 sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
@@ -68,6 +70,16 @@ const techStock = sandbox.allStocks.find(function (x) {
 });
 const anyStock = sandbox.allStocks[0];
 sandbox.currentStockId = (techStock || anyStock).id;
+// 技术面板集成（renderTechPanel）依赖：图③ 行业增长/通胀(macro_growth.js) +
+// 研究融合 tech 模块(rsRenderSubset, js/research2.js) + 锚点导航(initDetailNavSpy, js/detail.js)；
+// research2 模块运行时依赖 INDUSTRY_DATA/BUSINESS_SEGMENTS/FUNDAMENTAL_LIVE（与 qa_fundamental 一致）。
+loadCapture('industry_data.js', 'INDUSTRY_DATA');
+loadCapture('business_segments.js', 'BUSINESS_SEGMENTS');
+loadCapture('js/fundamental_live.js', 'FUNDAMENTAL_LIVE');
+loadCapture('macro_growth_data.js', 'MACRO_GROWTH');
+load('js/macro_growth.js', sandbox);
+load('js/detail.js', sandbox);
+load('js/research2.js', sandbox);
 load('js/panels.js', sandbox);
 
 const P = sandbox;

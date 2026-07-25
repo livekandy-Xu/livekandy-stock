@@ -1,4 +1,50 @@
 // ============= DETAIL PAGE =============
+
+// 个股详情页锚点导航：点击平滑滚动定位 + 滚动时高亮当前区块
+// 仅保留「买卖测算」Tab 内真实存在的区块（研究模块已迁至基本面/技术面 Tab，导航同步收敛）
+const detailNavItems = [
+  ['overallGaugeBox', '综合研判'],
+  ['priceGrid', '买卖设定'],
+  ['deviationBox', '偏离度'],
+  ['evaluationBox', '买卖评估'],
+  ['arrivalRatioBox', '触底概率'],
+  ['intrinsicValueBox', '内在价值'],
+  ['masterValueBox', '四大师'],
+  ['sotpBox', 'SOTP'],
+  ['valuationRangeBox', '估值色带'],
+  ['dividendBox', '分红'],
+  ['provenanceBox', '数据可信度']
+];
+
+function scrollToSection(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+var _navObservers = {};
+function initDetailNavSpy(navId, items) {
+  const nav = document.getElementById(navId);
+  if (!nav || !('IntersectionObserver' in window)) return;
+  if (_navObservers[navId]) { try { _navObservers[navId].disconnect(); } catch (e) {} }
+  const scroller = document.getElementById('mainContent');
+  const cs = scroller ? getComputedStyle(scroller) : null;
+  const root = (cs && (cs.overflowY === 'auto' || cs.overflowY === 'scroll')) ? scroller : null;
+  const links = Array.from(nav.querySelectorAll('a[data-target]'));
+  const map = {};
+  links.forEach(a => { map[a.getAttribute('data-target')] = a; });
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      const a = map[en.target.id];
+      if (!a) return;
+      links.forEach(l => l.classList.remove('active'));
+      a.classList.add('active');
+    });
+  }, { root: root, rootMargin: root ? '0px' : '-15% 0px -75% 0px', threshold: 0 });
+  items.forEach(([id]) => { const t = document.getElementById(id); if (t) obs.observe(t); });
+  _navObservers[navId] = obs;
+}
+
 function showDetail(id) {
   currentStockId = id;
   sgViewMode = 'single';  // 从列表/总览点进任意股都回到单股六关视图
@@ -29,12 +75,18 @@ function renderDetail() {
   const sellDevPct2 = curr > 0 ? (s.sell_price - curr) / curr * 100 : 0;
   const buyCls2 = buyDevPct2 > 0 ? 'up' : 'down';
   const sellCls2 = sellDevPct2 > 0 ? 'up' : 'down';
-  
+
+  const detailNavHtml = '<nav class="detail-nav" id="detailNav">' + detailNavItems.map(([id,label]) =>
+    '<a href="javascript:void(0)" data-target="' + id + '" onclick="scrollToSection(\'' + id + '\')">' + label + '</a>'
+  ).join('') + '</nav>';
+
   el.innerHTML = `
-    <button class="back-btn" onclick="currentStockId=null;renderSidebar();renderStockList();">← 返回列表</button>
+    ${detailNavHtml}
+    <button class="back-btn" style="margin-top:50px" onclick="currentStockId=null;renderSidebar();renderStockList();">← 返回列表</button>
     <button class="refresh-btn" id="refreshBtnDetail" onclick="refreshAllStockData()">🔄 刷新行情</button>
-    ${s.is_custom ? `<button class="refresh-btn" id="fetchFullBtn" style="background:#27ae60;margin-left:4px" onclick="fetchFullData('${s.id}','${s.code}','${s.market}','${s.name}')">${s.has_full_data ? '🔄 更新完整数据' : '📊 获取完整历史数据'}</button>` : ''}
-    
+    <button class="refresh-btn" id="fetchFullBtn" style="background:#27ae60;margin-left:4px" onclick="fetchFullData('${s.id}','${s.code}','${s.market}','${s.name}')">${s.has_full_data ? '🔄 更新完整数据' : '📊 获取完整数据'}</button>
+    <button class="refresh-btn" style="background:#2f7ed8;margin-left:4px" onclick="showNotes('${s.symbol}')">📝 笔记(${getNoteCountForStock(s.symbol)})</button>
+
     <!-- Header -->
     <div class="detail-header">
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
@@ -59,10 +111,14 @@ function renderDetail() {
         <div class="metric-tag"><span class="label">总市值</span><span class="val">${formatMarketCap(s.total_market_cap_yi)}</span></div>
       </div>
     </div>
-    
+
     <!-- Data Status -->
     <div id="dataStatusBox" class="section-box" style="margin-bottom:12px"></div>
+
+    <!-- 综合研判评分环 (Phase 1 融合模块) -->
+    <div id="overallGaugeBox" class="section-box" style="margin-bottom:12px"></div>
     
+
     <!-- Buy/Sell Price Setting -->
     <div class="price-grid" id="priceGrid">
       ${renderPriceCard(s, 'buy')}
@@ -86,12 +142,21 @@ function renderDetail() {
 
     <!-- SOTP Valuation -->
     <div class="section-box" id="sotpBox"></div>
-    
+
+    <!-- 估值区间色带 (Phase 1 融合模块) -->
+    <div id="valuationRangeBox" class="section-box" style="margin-bottom:12px"></div>
+
     <!-- Dividend History -->
     <div class="section-box" id="dividendBox"></div>
+
+    <!-- 数据可信度面板 (Phase 1 融合模块) -->
+    <div id="provenanceBox" class="section-box" style="margin-bottom:12px"></div>
+
   `;
-  
+
   updateCalculations(s);
+  rsRenderModules(s);
+  initDetailNavSpy('detailNav', detailNavItems);
 }
 
 function renderPriceCard(s, side) {

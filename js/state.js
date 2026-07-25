@@ -82,6 +82,27 @@ function saveCustomStockData(s) {
   } catch(e) {}
 }
 
+// ============= FULL DATA MERGE =============
+// 把持久化的完整数据（stockinsight_full_data）合并回内存个股，
+// 使「获取/更新完整数据」的结果在重启后仍然有效（内置股与自定义股均适用）。
+function mergeFullData() {
+  const map = (typeof loadFullDataMap === 'function') ? loadFullDataMap() : {};
+  if (!map || !Object.keys(map).length) return;
+  allStocks.forEach(s => {
+    const d = map[s.symbol];
+    if (!d) return;
+    if (d.price_history) s.price_history = d.price_history;
+    if (d.dividends && d.dividends.length) s.dividends = d.dividends;
+    if (d.annual_dividends) s.annual_dividends = d.annual_dividends;
+    if (d.annual_financials) s.annual_financials = d.annual_financials;
+    if (d.sixgate) s.sixgate = d.sixgate;
+    if (d.dps_ttm != null) s.dps_ttm = d.dps_ttm;
+    if (d.dividend_yield != null) s.dividend_yield = d.dividend_yield;
+    if (d.has_full_data) s.has_full_data = true;
+    if (d.lastFullDataFetched) s.lastFullDataFetched = d.lastFullDataFetched;
+  });
+}
+
 // ============= INIT =============
 function init() {
   if (typeof REAL_STOCK_DATA === 'undefined') {
@@ -165,6 +186,9 @@ function init() {
     }
   });
 
+  // 合并已持久化的完整数据（K线/分红/财报/六关），使刷新结果跨会话存活
+  mergeFullData();
+
   // 统一推导股息率（dividend_yield = dps_ttm / 现价），保证与分红、现价一致，
   // 杜绝刷新/持久化快照复活被污染的历史股息率值。
   allStocks.forEach(s => syncDividendYield(s));
@@ -180,11 +204,11 @@ function init() {
   // 此时刷新数据无法自动跨会话保存——明确告知用户并给出可行方案。
   if (typeof isStorageOK === 'function' && !isStorageOK()) {
     const mc = document.getElementById('mainContent');
-    if (mc) {
+    if (mc && !mc.querySelector('.storage-warn')) {
       const warn = document.createElement('div');
       warn.className = 'storage-warn';
       warn.innerHTML = '⚠️ <b>本地存储不可用</b>：当前浏览器环境（常见于直接双击打开 HTML 文件、隐私/无痕模式，或浏览器设置了退出时清除站点数据）无法保存刷新后的行情，关闭后再打开会回到默认数据。' +
-        '推荐方案：① 用本地服务器打开——在项目目录运行 <code>python -m http.server 8000</code>，再访问 <code>http://localhost:8000/prototype.html</code>；' +
+        '推荐方案：① 启动本地数据服务——在项目目录运行 <code>python data_server.py 8090</code>，再访问 <code>http://localhost:8090/prototype.html</code>；行情/买卖价/笔记等会自动存到本地文件 <code>user_data.json</code>，跨重启、跨 file:// 与 localhost 都保留；' +
         '② 或用上方「<b>导出数据</b>」按钮手动备份，重启后用「<b>导入数据</b>」恢复。';
       mc.insertBefore(warn, mc.firstChild);
     }

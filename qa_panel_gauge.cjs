@@ -64,7 +64,9 @@ const sandbox = {
     if (d <= -5) return { text: '高估', cls: 'judge-bear' };
     return { text: '合理', cls: 'judge-mid' };
   },
+  escapeHTML: function (s) { return String(s == null ? '' : s); },
   saveSettings: function () {},
+  localStorage: { _m: {}, getItem(k) { return (k in this._m) ? this._m[k] : null; }, setItem(k, v) { this._m[k] = v; } },
 };
 sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
@@ -77,6 +79,15 @@ const techStock = sandbox.allStocks.find(function (x) {
 const anyStock = sandbox.allStocks[0];
 sandbox.currentStockId = (techStock || anyStock).id;
 try { loadCapture('opinion_data.js', 'OPINION_DATA'); } catch (e) {}
+// 补齐面板渲染所需的模块与数据层（与 qa_fundamental 一致）：
+// 避免 initDetailNavSpy(js/detail.js) / rsRenderSubset(js/research2.js) / renderIndustryGrowthCard(js/macro_growth.js) 等未定义
+loadCapture('industry_data.js', 'INDUSTRY_DATA');
+loadCapture('business_segments.js', 'BUSINESS_SEGMENTS');
+loadCapture('js/fundamental_live.js', 'FUNDAMENTAL_LIVE');
+loadCapture('macro_growth_data.js', 'MACRO_GROWTH');
+load('js/macro_growth.js', sandbox);
+load('js/detail.js', sandbox);
+load('js/research2.js', sandbox);
 load('js/panels.js', sandbox);
 
 const P = sandbox;

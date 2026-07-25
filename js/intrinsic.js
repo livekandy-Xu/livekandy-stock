@@ -181,7 +181,42 @@ function calcIntrinsicValues(s) {
     params: 'ROE≈' + pbRoeROE.toFixed(1) + '%, PB=' + pb.toFixed(2),
     reasoning: s.name + 'ROE≈' + pbRoeROE.toFixed(1) + '%（PB/PE推算），BVPS=' + s.currency + bvps.toFixed(2) + '。PB-ROE: V=BVPS×(ROE/r)²，适合金融和稳定ROE公司。内在价值' + s.currency + (pbRoeIV > 0 ? pbRoeIV.toFixed(2) : 'N/A') + '。'
   });
-  
+
+  // 7. PSR 市销率（稳态 P/S 估值，对低利润/高营收公司尤为有用）
+  //    合理 P/S（g≈0 稳态）= 净利率 / 要求回报；IV = 合理PS × 营收每股。
+  //    营收每股(元) = 年报营收(亿) / 总股本(亿股)，与现价同币种（A股¥ / 港股HK$），单位自然约去。
+  const fin = s.annual_financials || {};
+  const _psYears = Object.keys(fin).map(Number).sort();
+  const _psLast = _psYears.length ? fin[_psYears[_psYears.length - 1]] : null;
+  const _psRev = (_psLast && _psLast.revenue > 0) ? _psLast.revenue : null;
+  const _psProfit = _psLast ? (_psLast.profit || 0) : 0;
+  if (!_psRev || !(s.total_shares_yi > 0)) {
+    results.push({
+      name: '市销率PSR',
+      iv: 0, devPct: 0,
+      verdict: { text: '不适用', cls: 'judge-invalid' },
+      params: '缺年报营收或总股本',
+      reasoning: s.name + '缺少可用的年报营收或总股本数据，PSR（市销率）估值无法计算，已跳过。'
+    });
+  } else {
+    const _revPerShare = _psRev / s.total_shares_yi;            // 元/股
+    const _curPS = curr > 0 ? curr / _revPerShare : 0;
+    const _netMargin = _psProfit > 0 ? _psProfit / _psRev : 0;  // 净利率（小数）
+    const _rPSR = 0.10;                                         // 要求回报 10%
+    const _fairPS = _netMargin > 0 ? Math.min(_netMargin / _rPSR, 15) : 0;
+    const _psrIV = _fairPS * _revPerShare;
+    const _psrDevPct = _psrIV > 0 && curr > 0 ? (_psrIV - curr) / curr * 100 : 0;
+    const _psrVerdict = _psrIV > 0 ? getIVJudge(_psrDevPct) : { text: '不适用', cls: 'judge-invalid' };
+    results.push({
+      name: '市销率PSR',
+      iv: _psrIV, devPct: _psrDevPct, verdict: _psrVerdict,
+      params: '当前PS=' + _curPS.toFixed(2) + '倍, 净利率=' + (_netMargin * 100).toFixed(1) + '%, 合理PS=' + _fairPS.toFixed(2) + '倍',
+      reasoning: s.name + '最新年报营收' + s.currency + _psRev.toFixed(0) + '亿，总股本' + s.total_shares_yi.toFixed(2) + '亿股，营收/股=' + s.currency + _revPerShare.toFixed(2) +
+        '。当前市销率 PS=' + _curPS.toFixed(2) + '倍。按稳态模型（净利率/要求回报10%，封顶15倍）合理 PS=' + _fairPS.toFixed(2) + '倍，' +
+        '对应内在价值' + s.currency + (_psrIV > 0 ? _psrIV.toFixed(2) : '不适用(净利率≤0)') + '。PSR 对早期成长/互联网等低利润高营收公司尤其有参考意义；净利率为负时 PSR 估值无意义，已跳过。'
+    });
+  }
+
   // Composite: median of valid valuations
   const validIVs = results.filter(r => r.iv > 0).map(r => r.iv);
   if (validIVs.length >= 2) {

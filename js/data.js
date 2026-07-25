@@ -86,7 +86,8 @@ function buildExportPayload() {
     quotes: loadPersistedQuotes(),
     settings: JSON.parse(localStorage.getItem('stockinsight_settings') || '{}'),
     customStocks: JSON.parse(localStorage.getItem('stockinsight_custom_stocks') || '{}'),
-    watchlist: JSON.parse(localStorage.getItem('stockinsight_watchlist') || '[]')
+    watchlist: JSON.parse(localStorage.getItem('stockinsight_watchlist') || '[]'),
+    notes: JSON.parse(localStorage.getItem('stockinsight_notes') || '[]')
   };
 }
 
@@ -111,7 +112,113 @@ function applyImportPayload(data) {
   if (data.settings) localStorage.setItem('stockinsight_settings', JSON.stringify(data.settings));
   if (data.customStocks) localStorage.setItem('stockinsight_custom_stocks', JSON.stringify(data.customStocks));
   if (data.watchlist) localStorage.setItem('stockinsight_watchlist', JSON.stringify(data.watchlist));
+  if (data.notes) localStorage.setItem('stockinsight_notes', JSON.stringify(data.notes));
   return true;
+}
+
+// ============= 服务端磁盘持久化（彻底解决 file:// 重启丢数据） =============
+// 思路：浏览器 localStorage 在 file:// 双击打开时，重启后会被清空（行情/买卖价/笔记全丢）。
+// 这里把"本项目相关的所有持久化键"实时同步到 data_server 的磁盘文件 user_data.json。
+// 只要后端在运行，数据就活在服务器本地文件里，跨浏览器重启、跨 file:// 与 localhost 都保留。
+// 拦截 localStorage.setItem：任何一次持久化写入都会防抖推送到后端（彻底，无需逐个函数改）。
+var _serverSyncTimer = null;
+var _serverSyncWrapped = false;
+
+// 仅收集本项目键，避免把其它 file:// 页面的 localStorage 也备份进来。
+function _isAppKey(k) {
+  return typeof k === 'string' && (k.indexOf('stockinsight_') === 0 || k.indexOf('macro_') === 0);
+}
+
+function collectAllState() {
+  var state = {};
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k == null) continue;
+      if (_isAppKey(k)) {
+        try { state[k] = localStorage.getItem(k); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+  return state;
+}
+
+function applyAllState(state) {
+  if (!state || typeof state !== 'object') return false;
+  try {
+    for (var k in state) {
+      if (!Object.prototype.hasOwnProperty.call(state, k)) continue;
+      if (_isAppKey(k)) {
+        try { localStorage.setItem(k, state[k]); } catch (e) {}
+      }
+    }
+    return true;
+  } catch (e) { return false; }
+}
+
+function pushUserStateToServer() {
+  if (typeof fetch !== 'function') return;
+  var payload = { state: collectAllState(), savedAt: Date.now() };
+  try {
+    fetch('/api/save_user_data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).catch(function(){});
+  } catch (e) {}
+}
+
+// 卸载前兜底：优先用 sendBeacon（浏览器保证发出），失败回退普通 fetch。
+function flushUserStateToServer() {
+  if (typeof fetch !== 'function') return;
+  var payload = JSON.stringify({ state: collectAllState(), savedAt: Date.now() });
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      try {
+        var blob = new Blob([payload], { type: 'application/json' });
+        if (navigator.sendBeacon('/api/save_user_data', blob)) return;
+      } catch (e) {}
+    }
+  } catch (e) {}
+  pushUserStateToServer();
+}
+
+function pullUserStateFromServer(cb) {
+  var done = function() { if (typeof cb === 'function') cb(); };
+  if (typeof fetch !== 'function') { done(); return; }
+  fetch('/api/load_user_data', { method: 'GET', headers: { 'Content-Type': 'application/json' } })
+    .then(function(r) { return r && r.ok ? r.json() : null; })
+    .then(function(j) {
+      if (j && j.ok && j.data && j.data.state) applyAllState(j.data.state);
+    })
+    .catch(function(){})
+    .then(done, done);
+}
+
+function scheduleServerPush() {
+  if (typeof fetch !== 'function') return;
+  if (_serverSyncTimer) return;
+  _serverSyncTimer = setTimeout(function() {
+    _serverSyncTimer = null;
+    pushUserStateToServer();
+  }, 400);
+}
+
+// 拦截 setItem：任何持久化写入都防抖推送到后端；并在页面卸载前 flush 一次。
+function setupServerSync() {
+  if (typeof fetch !== 'function' || _serverSyncWrapped) return;
+  if (!localStorage || typeof localStorage.setItem !== 'function') return;
+  _serverSyncWrapped = true;
+  var orig = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(k, v) {
+    orig(k, v);
+    scheduleServerPush();
+  };
+  var onHide = function() { flushUserStateToServer(); };
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', onHide);
+    window.addEventListener('beforeunload', onHide);
+  }
 }
 
 // 页面隐藏/卸载时兜底急存，最大化"关闭前那一刻的最新行情"被保留的概率。
@@ -318,13 +425,16 @@ function fetchFullData(stockId, code, market, name) {
       if (data.annual_financials) s.annual_financials = data.annual_financials;
       if (data.sixgate) s.sixgate = data.sixgate;
       s.has_full_data = true;
-      
+      s.lastFullDataFetched = Date.now();
+
       // Default buy/sell prices if not set
       if (!s.buy_price || s.buy_price === 0) { s.buy_price = parseFloat((data.current_price * 0.85).toFixed(2)); s.buy_source = 'auto'; }
       if (!s.sell_price || s.sell_price === 0) { s.sell_price = parseFloat((data.current_price * 1.3).toFixed(2)); s.sell_source = 'auto'; }
-      
-      // Save to localStorage
-      saveCustomStockData(s);
+
+      // 持久化：内置股与自定义股的完整数据统一写入 stockinsight_full_data，
+      // 使刷新结果跨会话存活；custom 股额外写入 custom map（保持原行为）。
+      if (s.is_custom) saveCustomStockData(s);
+      saveFullData(s);
       saveSettings();
       saveWatchlist();
     }
@@ -352,6 +462,111 @@ function fetchFullData(stockId, code, market, name) {
     }
     console.error('Fetch full data failed:', err);
   });
+}
+
+// ============= FULL DATA PERSISTENCE =============
+// 完整数据（K线/分红/财报/六关）持久化：内置股与自定义股统一落盘到
+// stockinsight_full_data 键，使「获取/更新完整数据」结果跨会话存活
+// （此前仅 custom 股通过 saveCustomStockData 持久化，内置股刷新后重启即丢失）。
+function saveFullData(s) {
+  if (!s || !s.symbol) return;
+  try {
+    const raw = localStorage.getItem('stockinsight_full_data') || '{}';
+    const map = JSON.parse(raw);
+    map[s.symbol] = {
+      price_history: s.price_history || null,
+      dividends: s.dividends || [],
+      annual_dividends: s.annual_dividends || {},
+      annual_financials: s.annual_financials || null,
+      sixgate: s.sixgate || null,
+      dps_ttm: s.dps_ttm || 0,
+      dividend_yield: s.dividend_yield || 0,
+      has_full_data: s.has_full_data || false,
+      lastFullDataFetched: s.lastFullDataFetched || Date.now()
+    };
+    localStorage.setItem('stockinsight_full_data', JSON.stringify(map));
+  } catch(e) {}
+}
+
+function loadFullDataMap() {
+  try { return JSON.parse(localStorage.getItem('stockinsight_full_data') || '{}'); }
+  catch(e) { return {}; }
+}
+
+// 首页「更新全量数据」：批量刷新所有个股的完整数据（K线/分红/财报/六关），
+// 完成后提示宏观经济/名人言论为静态快照。需要 data_server.py 后端运行。
+function refreshAllFullData() {
+  let overlay = document.getElementById('refreshOverlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'refreshOverlay';
+    overlay.className = 'refresh-overlay';
+    overlay.innerHTML = '<div class="refresh-overlay-box"><div class="spinner"></div>' +
+      '<div id="fetchProgressText" style="margin:12px 0;font-size:14px;color:#333">正在更新全量数据...</div>' +
+      '<div style="font-size:12px;color:#888">包含：所有个股 K线 / 分红 / 财报</div></div>';
+    document.body.appendChild(overlay);
+  }
+  const progEl = document.getElementById('fetchProgressText');
+  const stocks = allStocks.slice();
+  const total = stocks.length;
+  let cursor = 0, active = 0, okCount = 0;
+  const CONCURRENCY = 4;
+  function setProg(i){ if (progEl) progEl.textContent = '正在更新完整数据 ' + i + ' / ' + total; }
+  function maybeFinish(){ if (cursor >= total && active === 0) finish(); }
+  function finish(){
+    const ov = document.getElementById('refreshOverlay'); if (ov) ov.remove();
+    recomputeAutoPrices(); saveSettings();
+    if (typeof persistAllQuotes === 'function') persistAllQuotes();
+    renderSidebar();
+    if (currentStockId) renderDetail(); else renderStockList();
+    refreshStaticSources(function(staticNote){
+      alert('已更新 ' + okCount + ' / ' + total + ' 只个股完整数据（K线 / 分红 / 财报）。' + (staticNote || ''));
+    });
+  }
+  function runOne(s, cb){
+    setProg(cursor + 1);
+    fetch('/api/fetch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: s.code, market: s.market, name: s.name })
+    })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+    .then(data => {
+      const st = allStocks.find(x => x.id === s.id);
+      if (st) {
+        st.current_price = data.current_price; st.prev_close = data.prev_close;
+        st.pe_ttm = data.pe_ttm; st.pb = data.pb; st.eps_ttm = data.eps_ttm;
+        st.total_market_cap_yi = data.total_market_cap_yi; st.total_shares_yi = data.total_shares_yi;
+        st.dps_ttm = data.dps_ttm; st.dividend_yield = data.dividend_yield;
+        st.dividends = data.dividends || []; st.annual_dividends = data.annual_dividends || {};
+        st.price_history = data.price_history || null;
+        if (data.annual_financials) st.annual_financials = data.annual_financials;
+        if (data.sixgate) st.sixgate = data.sixgate;
+        st.has_full_data = true; st.lastFullDataFetched = Date.now();
+        if (st.is_custom) saveCustomStockData(st);
+        saveFullData(st);
+        okCount++;
+      }
+    })
+    .catch(err => { console.warn('全量刷新失败', s.symbol, err); })
+    .then(() => cb());
+  }
+  function pump(){
+    while (active < CONCURRENCY && cursor < total) {
+      active++;
+      const s = stocks[cursor++];
+      runOne(s, function(){ active--; maybeFinish(); pump(); });
+    }
+  }
+  pump();
+}
+
+// 宏观经济 / 财经名人言论为静态快照（无实时源），后端返回 static 标志时给出诚实提示。
+function refreshStaticSources(cb) {
+  let pending = 2, note = '';
+  function dec(n){ if (n) note = n; if (--pending === 0) cb(note); }
+  fetch('/api/fetch_macro').then(r => r.json()).then(d => dec(d && d.static ? ' 宏观经济 / 名人言论为静态快照，需重新生成数据文件后刷新页面即可更新。' : '')).catch(() => dec(''));
+  fetch('/api/fetch_celebrity').then(r => r.json()).then(d => dec('')).catch(() => dec(''));
 }
 
 function autoFetchStockData(stock, name, symbol) {
@@ -386,8 +601,8 @@ function autoFetchStockData(stock, name, symbol) {
     s.annual_dividends = data.annual_dividends || {};
     s.price_history = data.price_history || null;
     s.has_full_data = true;
-    
     saveCustomStockData(s);
+    saveFullData(s);
     saveSettings();
     saveWatchlist();
     
@@ -406,8 +621,8 @@ function autoFetchStockData(stock, name, symbol) {
 function addStockByCode() {
   const codeInput = document.getElementById('addStockCode');
   let code = codeInput.value.trim();
-  if (!code || code.length < 5) {
-    alert('请输入股票代码，如 600519、002594、09988、1810');
+  if (!code || code.length < 4) {
+    alert('请输入股票代码：A股6位(如 600519/002594)，港股4-5位(如 1810/00700)');
     return;
   }
   
@@ -426,7 +641,7 @@ function addStockByCode() {
     // 6-digit starting with 6 → SH market
     market = 'sh'; prefix = 'sh'; symbol = code + '.SH';
   } else {
-    alert('无法识别股票代码格式。A股6位(如600519/002594)，港股5位(如09988)');
+    alert('无法识别股票代码格式。A股6位(如600519/002594)，港股4-5位(如1810/00700)');
     return;
   }
   
