@@ -97,9 +97,14 @@ function allIds(html) {
 console.log('=== 1) PSR 进入 calcIntrinsicValues（买卖测算 内在价值）===');
 const iv = ctx.calcIntrinsicValues(sample);
 const psr = iv.find(r => r.name === '市销率PSR');
+const dr = iv.find(r => r.name === '折现率估值');
 check('calcIntrinsicValues 含 市销率PSR', !!psr);
-check('PSR 方法数量=8（原7+PSR）', iv.length === 8, '实际=' + iv.length);
+check('calcIntrinsicValues 含 折现率估值', !!dr);
+const _hasDDM = iv.some(r => r.name === 'DDM股息折现' && r.iv > 0);
+const _expected = _hasDDM ? 9 : 8;
+check('方法总数正确(' + _expected + '=格雷厄姆/林奇/DDM/DCF/巴菲特/PB-ROE/PSR/折现率+综合)', iv.length === _expected, '实际=' + iv.length);
 check('PSR 对样本给出数值或诚实标不适用', !!psr && (psr.iv > 0 || psr.verdict.text === '不适用'));
+check('折现率估值 对样本给出数值或诚实标不适用', !!dr && (dr.iv > 0 || dr.verdict.text === '不适用'));
 
 console.log('=== 2) 深入商业分析 叙事卡（基本面 ⑧ 商业模式&护城河）===');
 const biz = ctx.r2BizModel(sample);

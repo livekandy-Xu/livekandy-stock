@@ -217,6 +217,32 @@ function calcIntrinsicValues(s) {
     });
   }
 
+  // 8. 折现率估值（永续年金，g=0）：V = 每股自由现金流 / 折现率
+  //    与 DCF折现(g=epsGrowth, 终值g=2%) / 巴菲特OE(g=epsGrowth*0.8) 的区别：本模型零增长，是"折现率法"最朴素保守的形态。
+  const _drFCF = eps * (1 - capexRatio);   // 每股自由现金流（与巴菲特OE同口径：扣除资本支出）
+  const _drR = 0.10;                       // 折现率 = 要求回报 10%
+  if (_drFCF <= 0) {
+    results.push({
+      name: '折现率估值',
+      iv: 0, devPct: 0,
+      verdict: { text: '不适用', cls: 'judge-invalid' },
+      params: 'EPS≤0 或自由现金流≤0',
+      reasoning: s.name + 'EPS=' + s.currency + eps.toFixed(2) + '，扣除资本支出后每股自由现金流≤0，折现率(永续年金)估值无意义，已跳过。'
+    });
+  } else {
+    const _drIV = _drFCF / _drR;
+    const _drDevPct = curr > 0 ? (_drIV - curr) / curr * 100 : 0;
+    const _drVerdict = getIVJudge(_drDevPct);
+    results.push({
+      name: '折现率估值',
+      iv: _drIV, devPct: _drDevPct, verdict: _drVerdict,
+      params: '每股FCF=' + _drFCF.toFixed(2) + ', 折现率=' + (_drR*100).toFixed(0) + '%(g=0)',
+      reasoning: s.name + '每股自由现金流(扣' + (capexRatio*100).toFixed(0) + '%资本支出)=' + s.currency + _drFCF.toFixed(2) +
+        '。折现率估值（永续年金·零增长）：内在价值=每股自由现金流÷要求回报(10%)=' + s.currency + _drIV.toFixed(2) +
+        '。与 DCF/巴菲特OE 的区别：本模型不假设增长（g=0），是折现率法最保守的形态，适合稳定现金流成熟企业。'
+    });
+  }
+
   // Composite: median of valid valuations
   const validIVs = results.filter(r => r.iv > 0).map(r => r.iv);
   if (validIVs.length >= 2) {
