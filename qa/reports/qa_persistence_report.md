@@ -42,7 +42,7 @@
   [PASS] D: null → cls=static  | got=static
   [PASS] D: Date.now() → cls=live  | got=live
   [PASS] D: -1h → cls=cached  | got=cached
-  [PASS] D: -1h text 含「缓存」  | got=缓存（更新于 19:22）
+  [PASS] D: -1h text 含「缓存」  | got=缓存（更新于 16:03）
 ------------------------------------------------------------------
 智能路由判定 : NoOne
 源码阅读结论 :

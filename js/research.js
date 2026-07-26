@@ -6,66 +6,42 @@
 // 加法原则：本文件只新增函数与渲染容器，不改动任何既有逻辑。
 
 // ---------- 1. 综合研判评分（0-10） ----------
-// 维度：基本面(0-4) + 估值(0-3) + 趋势动能(0-3)
+// 维度：基本面 + 技术面 + 情绪面 + 买卖测算（四块既有综合评分加权合成）
 function rsCalcOverall(s) {
-  const parts = { fundamentals: 0, valuation: 0, trend: 0 };
-  let bq = 0, sixPass = null, compDev = null, ivMedian = null, pos52 = null;
-
-  // 1) 基本面（0-4）：生意质量分(0-100) → 0-3，加上六关综合判定 → 0/0.5/1
-  try {
-    const q = getBusinessQuality(s);
-    bq = q.qualityPct; // 0-100
-  } catch (e) {}
-  parts.fundamentals += Math.max(0, Math.min(3, bq / 100 * 3));
-  try {
-    const d = calcSixGate(s);
-    if (!d.noData) {
-      sixPass = d.overall.cls; // 'sg-pass' | 'sg-warn' | 'sg-fail'
-      parts.fundamentals += d.overall.cls === 'sg-pass' ? 1 : d.overall.cls === 'sg-warn' ? 0.5 : 0;
-    }
-  } catch (e) {}
-  parts.fundamentals = Math.round(parts.fundamentals * 10) / 10;
-
-  // 2) 估值（0-3）：综合估值(中位数)偏离现价（正=低估→高分）
-  try {
-    const rs = calcIntrinsicValues(s);
-    const comp = rs.filter(function (r) { return r.name && r.name.indexOf('综合估值') >= 0; })[0];
-    if (comp && comp.iv > 0) { ivMedian = comp.iv; compDev = comp.devPct; }
-  } catch (e) {}
-  if (compDev != null) {
-    const d = compDev;
-    parts.valuation = d >= 20 ? 3 : d >= 5 ? 2.5 : d >= 0 ? 2 : d >= -5 ? 1.5 : d >= -20 ? 1 : 0.5;
-  } else {
-    const pe = s.pe_ttm || 0; // 无综合估值时的 PE 口径兜底
-    parts.valuation = pe > 0 ? (pe <= 12 ? 2.5 : pe <= 20 ? 1.8 : pe <= 30 ? 1.2 : 0.6) : 0;
-  }
-  parts.valuation = Math.round(parts.valuation * 10) / 10;
-
-  // 3) 趋势动能（0-3）：52 周价格位置代理
-  try {
-    const ph = s.price_history;
-    if (ph && ph.closes && ph.closes.length >= 2) {
-      const closes = ph.closes;
-      const w = Math.min(252, closes.length);
-      const slice = closes.slice(closes.length - w);
-      const hi = Math.max.apply(null, slice), lo = Math.min.apply(null, slice);
-      const cur = s.current_price || closes[closes.length - 1];
-      pos52 = hi > lo ? (cur - lo) / (hi - lo) * 100 : 50;
-    }
-  } catch (e) {}
-  parts.trend = pos52 != null ? Math.max(0, Math.min(3, pos52 / 100 * 3)) : 1.5; // 无 K 线 → 中性
-  parts.trend = Math.round(parts.trend * 10) / 10;
-
-  const score = Math.round((parts.fundamentals + parts.valuation + parts.trend) * 10) / 10; // 0-10
+  const fb = (typeof computeFundScore === 'function') ? safeScore(computeFundScore(s).score) : 50; // 基本面(0-100)
+  const tc = (typeof computeTechScore === 'function') ? safeScore(computeTechScore(s).score) : 50; // 技术面(0-100)
+  const se = (typeof computeSentScore === 'function') ? safeScore(computeSentScore(s).score) : 50; // 情绪面(0-100)
+  const tr = computeTradeScore(s); // 买卖测算/安全边际(0-100)，自带兜底
+  const w = { fb: 0.30, tr: 0.30, tc: 0.20, se: 0.20 };
+  const weighted = fb * w.fb + tr * w.tr + tc * w.tc + se * w.se;
+  const score = Math.round(weighted) / 10; // 0-10
   let band;
   if (score >= 7) band = { text: '优选', cls: 'rs-band-good' };
   else if (score >= 5) band = { text: '中等', cls: 'rs-band-ok' };
   else band = { text: '偏弱', cls: 'rs-band-bad' };
-
   return {
-    score: score, band: band, parts: parts,
-    bq: bq, sixPass: sixPass, compDev: compDev, ivMedian: ivMedian, pos52: pos52
+    score: score, band: band,
+    parts: { fb: fb, tc: tc, se: se, tr: tr },
+    weights: w
   };
+}
+function safeScore(v) { v = Number(v); if (!isFinite(v)) return 50; return Math.max(0, Math.min(100, v)); }
+
+// 买卖测算综合评分（0-100）：以「综合估值」相对现价的偏离（安全边际视角）衡量——低估→高分
+function computeTradeScore(s) {
+  try {
+    if (typeof calcIntrinsicValues === 'function') {
+      const rs = calcIntrinsicValues(s);
+      const comp = rs.filter(function (r) { return r.name && r.name.indexOf('综合估值') >= 0; })[0];
+      if (comp && comp.iv > 0 && typeof comp.devPct === 'number') {
+        const d = comp.devPct; // 正=低估
+        return Math.max(0, Math.min(100, Math.round(55 + d / 30 * 45)));
+      }
+    }
+  } catch (e) {}
+  const pe = s.pe_ttm || 0;
+  if (pe > 0) return Math.max(0, Math.min(100, pe <= 12 ? 80 : pe <= 20 ? 65 : pe <= 30 ? 50 : pe <= 50 ? 35 : 20));
+  return 50;
 }
 
 function rsGaugeSVG(score) {
@@ -85,22 +61,18 @@ function rsGaugeSVG(score) {
 function rsGaugeHTML(s) {
   const o = rsCalcOverall(s);
   const ring = rsGaugeSVG(o.score);
+  const w = o.weights;
   const partRows = [
-    ['基本面', o.parts.fundamentals, 4, o.sixPass
-      ? ('六关：' + (o.sixPass === 'sg-pass' ? '通过' : o.sixPass === 'sg-warn' ? '灰色地带' : '未通过') + (o.bq ? ' · 质量分' + o.bq : ''))
-      : '六关数据缺失', '#2f6fed'],
-    ['估值', o.parts.valuation, 3, o.compDev != null
-      ? ('综合估值偏离 ' + (o.compDev >= 0 ? '+' : '') + o.compDev.toFixed(0) + '%')
-      : 'PE 口径（无综合估值）', '#b07d1e'],
-    ['趋势动能', o.parts.trend, 3, o.pos52 != null
-      ? ('52 周位置 ' + o.pos52.toFixed(0) + '%')
-      : '无 K 线数据', '#1E8E5A']
+    ['基本面', o.parts.fb, w.fb, '#8A6113'],
+    ['技术面', o.parts.tc, w.tc, '#B07D1E'],
+    ['情绪面', o.parts.se, w.se, '#C99A4E'],
+    ['买卖测算', o.parts.tr, w.tr, '#9A6B1E']
   ];
   const partBars = partRows.map(function (pr) {
-    return '<div class="rs-part"><span class="rs-part-name">' + pr[0] + '</span>' +
-      '<span class="rs-part-bar"><span class="rs-part-fill" style="width:' + (pr[1] / pr[2] * 100).toFixed(0) + '%;background:' + pr[3] + '"></span></span>' +
-      '<span class="rs-part-val">' + pr[1].toFixed(1) + '/' + pr[2] + '</span></div>' +
-      '<div class="rs-part-note">' + pr[4] + '</div>';
+    return '<div class="rs-part"><span class="rs-part-name">' + pr[0] +
+      ' <span class="rs-part-w">权重' + Math.round(pr[2] * 100) + '%</span></span>' +
+      '<span class="rs-part-bar"><span class="rs-part-fill" style="width:' + pr[1].toFixed(0) + '%;background:' + pr[3] + '"></span></span>' +
+      '<span class="rs-part-val">' + pr[1].toFixed(0) + '/100</span></div>';
   }).join('');
   return '<div class="section-title">综合研判评分</div>' +
     '<div class="rs-gauge-wrap">' + ring +
@@ -108,7 +80,7 @@ function rsGaugeHTML(s) {
     '<div class="rs-band ' + o.band.cls + '">' + o.band.text + '</div>' +
     '<div class="rs-part-list">' + partBars + '</div>' +
     '</div></div>' +
-    '<div class="note">评分 = 基本面(0-4) + 估值(0-3) + 趋势动能(0-3)，仅用于跨标的快速比较，不构成买卖建议。基本面含生意质量分与六关综合；估值为综合估值中位数偏离现价；趋势动能为 52 周价格位置代理。</div>';
+    '<div class="note">综合研判 = 基本面(' + Math.round(w.fb * 100) + '%) + 买卖测算(' + Math.round(w.tr * 100) + '%) + 技术面(' + Math.round(w.tc * 100) + '%) + 情绪面(' + Math.round(w.se * 100) + '%) 四块综合评分（各 0-100）加权合成，加权总分 ÷10 得 0-10。仅用于跨标的快速比较，不构成买卖建议。</div>';
 }
 
 // ---------- 2. 估值区间色带（保守/中性/乐观 + 综合估值锚） ----------
@@ -164,7 +136,7 @@ function rsValuationHTML(s) {
     body = '<div class="note">六关情景价格与综合估值均不可用（港股或未拉取年报）。点「获取完整数据」补充年报后可显示估值区间。</div>';
   } else {
     const markers = v.pts.map(function (p) {
-      return '<div class="rs-val-marker ' + (p.cur ? 'cur' : '') + ' ' + (p.diamond ? 'diamond' : '') + '" style="left:' + p.pos.toFixed(1) + '%" title="' + p.k + ' ' + s.currency + p.v.toFixed(2) + '">' +
+      return '<div class="rs-val-marker ' + (p.cur ? 'cur' : '') + ' ' + (p.diamond ? 'diamond' : '') + '" style="left:' + p.pos.toFixed(1) + '%" data-tip="' + tipAttr(p.k + ' ' + s.currency + p.v.toFixed(2)) + '">' +
         '<span class="rs-val-dot"></span>' +
         '<span class="rs-val-mlabel">' + p.k + '</span>' +
         '<span class="rs-val-mval">' + s.currency + p.v.toFixed(2) + '</span>' +
@@ -213,7 +185,7 @@ function rsSentimentHTML(s) {
   if (!sm.hasData) {
     body = '<div class="note">暂无 K 线数据，无法计算情绪温度。</div>';
   } else {
-    const donut = '<div class="rs-donut" style="--p:' + sm.temp + '%;--c:' + sm.color + '">' +
+    const donut = '<div class="rs-donut" style="--p:' + sm.temp + '%;--c:' + sm.color + '" data-tip="' + tipAttr('情绪温度 ' + sm.temp + '（' + sm.label + '）\n52 周位置 ' + sm.pos52 + '%\n近 20 日 ' + (sm.mom20 >= 0 ? '+' : '') + sm.mom20.toFixed(1) + '%') + '">' +
       '<div class="rs-donut-hole">' +
       '<span class="rs-donut-num" style="color:' + sm.color + '">' + sm.temp + '</span>' +
       '<span class="rs-donut-lab">' + sm.label + '</span>' +
@@ -242,7 +214,7 @@ function rsProvenanceHTML(s) {
   const rows = [
     { dim: '行情价格', status: hasPrice ? 'ok' : 'na', desc: hasPrice ? ('现价 ' + s.currency + s.current_price.toFixed(2) + ' · ' + fresh.text) : '无行情' },
     { dim: '财务年报', status: hasSix ? 'ok' : 'warn', desc: hasSix ? ('六关财务已载入' + (sixPeriod ? '（' + sixPeriod + '）' : '')) : '缺失（港股 / 未拉取年报）' },
-    { dim: 'K线 / 价历', status: hasKline ? 'ok' : 'na', desc: hasKline ? (klineN + ' 根' + (klineN < 500 ? ' · 演示合成' : ' · 真实')) : '无' },
+    { dim: 'K线 / 价历', status: hasKline ? 'ok' : 'na', desc: hasKline ? (klineN + ' 根' + (klineN < 500 ? ' · <span class="rs-demo-flag">演示合成</span>' : ' · 真实')) : '无' },
     { dim: '估值模型', status: 'calc', desc: '六模型中位数，基于可得财务程序化估算' },
     { dim: '情绪', status: 'todo', desc: '当前为价格动能代理，待接入实时新闻源' }
   ];

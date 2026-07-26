@@ -30,6 +30,18 @@ function celNorm(s) {
   return String(s || '').replace(/[\s\p{P}]/gu, '').toLowerCase();
 }
 
+// ---------- 方向（看多/看空/中性）样式映射 ----------
+// 区域惯例：涨/看多=红，跌/看空=绿，中性=灰
+function celStanceClass(s) {
+  if (s === '看多' || s === '中性偏多') return 'cel-st-bull';
+  if (s === '看空' || s === '中性偏空') return 'cel-st-bear';
+  return 'cel-st-mid';
+}
+function celStanceBadge(s) {
+  if (!s) return '';
+  return '<span class="cel-st ' + celStanceClass(s) + '">' + celEsc(s) + '</span>';
+}
+
 // ---------- 数据合并（默认值 + 用户覆盖） ----------
 function getCelPeople() {
   var base = (typeof CELEBRITY_DATA !== 'undefined' && CELEBRITY_DATA.people) ? CELEBRITY_DATA.people : [];
@@ -118,12 +130,29 @@ function renderCelBox() {
     '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showAddQuoteForm()">＋ 添加言论</button>' +
     '</div>';
 
+  // 方向总览：统计当前名人库的方向分布
+  var cnt = { bull: 0, bear: 0, mid: 0 };
+  people.forEach(function (p) {
+    var s = p.stance || '中性';
+    if (s === '看多' || s === '中性偏多') cnt.bull++;
+    else if (s === '看空' || s === '中性偏空') cnt.bear++;
+    else cnt.mid++;
+  });
+  var overview = '<div class="cel-stance-overview">' +
+    '<span class="cel-ov-label">方向总览</span>' +
+    '<span class="cel-st cel-st-bull">看多 ' + cnt.bull + '</span>' +
+    '<span class="cel-st cel-st-mid">中性 ' + cnt.mid + '</span>' +
+    '<span class="cel-st cel-st-bear">看空 ' + cnt.bear + '</span>' +
+    '</div>';
+
   var list = celFilterQuotes(quotes).map(celCard).join('') ||
     '<div class="placeholder-empty">没有匹配的言论（试试清除筛选或检索词）</div>';
 
   box.innerHTML =
     '<div class="section-title">财经名人言论 <span class="example-badge">示例数据·待接入</span></div>' +
+    '<div class="cel-desc">聚焦名人<b>近期对市场的方向性判断</b>（看多 / 看空 / 中性），而非单条经典语录。每人标注当前立场与近期观点，言论按时间倒序。</div>' +
     top +
+    overview +
     '<div class="cel-layout">' +
       '<div class="cel-side">' + personOpts + themeOpts + platOpts + '</div>' +
       '<div class="cel-main">' + list + '</div>' +
@@ -181,6 +210,7 @@ function celCard(q) {
   return '<div class="cel-card" onclick="celDetail(\'' + q.id + '\')">' +
     '<div class="cel-card-head"><span class="cel-avatar">' + celEsc(p.avatar) + '</span>' +
       '<span class="cel-name">' + celHighlight(p.name, CEL_UI.q) + '</span>' +
+      celStanceBadge(p.stance) +
       '<span class="cel-date">' + celEsc(q.date) + '</span>' +
       (q.favorited ? '<span class="cel-fav">★</span>' : '') + '</div>' +
     '<div class="cel-quote">' + celHighlight(q.content, CEL_UI.q) + '</div>' +
@@ -223,6 +253,8 @@ function celDetail(id) {
       '<div class="cel-modal-head"><b>' + celEsc(p.avatar) + ' ' + celEsc(p.name) + '</b>' +
         '<span class="cel-modal-close" onclick="celCloseModal()">✕</span></div>' +
       '<div class="cel-modal-bio">' + celEsc(p.bio) + '</div>' +
+      '<div class="cel-st ' + celStanceClass(p.stance) + ' cel-st-lg">' + celEsc(p.stance || '中性') + '</div>' +
+      (p.stanceNote ? '<div class="cel-stance-note">最新观点方向：' + celEsc(p.stanceNote) + '</div>' : '') +
       '<div class="cel-quote lg">' + celEsc(q.content) + '</div>' +
       '<div class="cel-modal-row"><span class="cel-k">来源</span>' + celEsc(q.platform) + ' · ' + celEsc(q.date) + '</div>' +
       '<div class="cel-modal-row"><span class="cel-k">主题</span>' + themeChips + extraChips +
@@ -364,7 +396,7 @@ function getCelebrityQuotesForStock(symbol) {
     return (q.stockSymbols || []).indexOf(symbol) >= 0;
   }).map(function (q) {
     var p = getCelPerson(q.personId);
-    return { name: p.name, title: p.bio || p.name, quote: q.content, date: q.date, sentiment: q.sentiment || '中性' };
+    return { name: p.name, title: p.bio || p.name, quote: q.content, date: q.date, sentiment: q.sentiment || '中性', stance: p.stance || '中性' };
   });
   arr.sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
   return arr;

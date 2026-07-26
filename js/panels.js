@@ -143,7 +143,7 @@ function renderPercentBar(label, val, color) {
   const pct = (typeof val === 'number' && val >= 0) ? Math.min(100, Math.max(0, val)) : null;
   const fill = pct === null
     ? '<div class="flow-fill skel-fill"></div>'
-    : '<div class="flow-fill" style="width:' + pct + '%;background:' + (color || '#4e9af1') + '"></div>';
+    : '<div class="flow-fill" style="width:' + pct + '%;background:' + (color || 'var(--gold)') + '"></div>';
   return '<div class="flow-row">' +
     '<span class="flow-label">' + label + '</span>' +
     '<div class="flow-track">' + fill + '</div>' +
@@ -970,19 +970,26 @@ function renderLineChartSVG(opts) {
     xLabels += '<text x="' + x(i).toFixed(1) + '" y="' + (PAD_T + PH + 18) + '" text-anchor="middle" font-size="10" fill="#999">' + label + '</text>';
   });
 
+  // 折线每个数据点：透明命中圆，悬浮显示 日期 + 收盘价
+  let hits = '';
+  for (let i = 0; i < N; i++) {
+    const dt = (dates[i] && dates[i].length >= 10) ? dates[i].slice(0, 10) : (dates[i] || ('#' + i));
+    hits += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(closes[i]).toFixed(1) + '" r="9" fill="transparent" data-tip="' + tipAttr(dt + '\n收盘价 ' + fmt(closes[i])) + '"/>';
+  }
+
   // MA 折线（跳过 null，分段绘制）
   let maSvg = '';
-  const maDefs = opts.ma ? [['ma5', opts.ma.ma5, '#e74c3c'], ['ma10', opts.ma.ma10, '#27ae60'], ['ma20', opts.ma.ma20, '#4e9af1']] : [];
+  const maDefs = opts.ma ? [['ma5', opts.ma.ma5, '#e74c3c'], ['ma10', opts.ma.ma10, '#27ae60'], ['ma20', opts.ma.ma20, '#B07D1E', 'ma-ma20']] : [];
   maDefs.forEach(def => {
     const arr = def[1];
     if (!Array.isArray(arr)) return;
     let seg = [];
     for (let i = 0; i < arr.length; i++) {
       const v = arr[i];
-      if (v == null || isNaN(v)) { if (seg.length) { maSvg += maPoly(seg, def[2]); seg = []; } }
+      if (v == null || isNaN(v)) { if (seg.length) { maSvg += maPoly(seg, def[2], def[0]); seg = []; } }
       else seg.push(x(i).toFixed(1) + ',' + y(v).toFixed(1));
     }
-    if (seg.length) maSvg += maPoly(seg, def[2]);
+    if (seg.length) maSvg += maPoly(seg, def[2], def[0], def[3]);
   });
 
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" preserveAspectRatio="xMidYMid meet" class="tech-kline-svg">' +
@@ -1003,12 +1010,15 @@ function renderLineChartSVG(opts) {
     // 最低点
     '<circle cx="' + x(minI).toFixed(1) + '" cy="' + y(closes[minI]).toFixed(1) + '" r="3" fill="#27ae60"/>' +
     '<text x="' + x(minI).toFixed(1) + '" y="' + (y(closes[minI]) + 12).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#27ae60">最低 ' + fmt(closes[minI]) + '</text>' +
+    hits +
     xLabels +
     '</svg>';
 }
 
-function maPoly(seg, color) {
-  return '<polyline points="' + seg.join(' ') + '" fill="none" stroke="' + color + '" stroke-width="1.2" opacity="0.9"/>';
+function maPoly(seg, color, name, cls) {
+  const tip = name ? ' data-tip="' + tipAttr('MA' + String(name).slice(2).toUpperCase() + ' 均线') + '"' : '';
+  const strokeAttr = cls ? 'class="' + cls + '"' : 'stroke="' + color + '"';
+  return '<polyline points="' + seg.join(' ') + '" fill="none" ' + strokeAttr + ' stroke-width="1.2" opacity="0.9"' + tip + '/>';
 }
 
 // 迷你趋势图（无坐标轴 sparkline）。values:number[]；返回 <svg viewBox="0 0 120 40"> 单 polyline 字符串
@@ -1111,6 +1121,21 @@ function tpfFmtNum(v) {
   return v.toFixed(1);
 }
 
+// ---------- 全局图表 tooltip 助手（被各 SVG 图表用于生成 data-tip 属性） ----------
+// 浏览器端浮层逻辑在 js/tooltips.js（事件委托读取 data-tip）；本段仅负责生成属性字符串，
+// 故在 node（gen/qa 抽取片段）中亦可安全调用，不会因缺 DOM 而崩溃。
+function tipAttr(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+// pts: [{x, y, tip}] → 透明可悬浮命中圆，承载 data-tip（用于折线/曲线上每个数据点）
+function svgHits(pts) {
+  if (!pts || !pts.length) return '';
+  return pts.map(function (p) {
+    return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="9" fill="transparent" data-tip="' + tipAttr(p.tip) + '"/>';
+  }).join('');
+}
+
 // 图② 价格 vs 营收 / 净利润（真实年报 + 真实价格年均值，双轴组合图，>=5 年）
 function renderTechPriceFundChart(s) {
   var af = s.annual_financials;
@@ -1149,18 +1174,22 @@ function renderTechPriceFundChart(s) {
   var pMax = maxP + pRange * 0.15;
   var yL = function (v) { return y1 - (v / leftMax) * (y1 - y0); };
   var yR = function (v) { return y1 - ((v - pMin) / (pMax - pMin || 1)) * (y1 - y0); };
-  var bars = '', profPts = '', pricePts = '', valLabels = '', xl = '';
+  var bars = '', profPts = '', pricePts = '', valLabels = '', xl = '', lineHits = '';
   years.forEach(function (y, i) {
     var cx = x0 + gap * (i + 0.5);
     var bw = Math.min(34, gap * 0.46);
     var rv = rev[i];
     var yTop = yL(rv);
-    bars += '<rect x="' + (cx - bw / 2) + '" y="' + yTop + '" width="' + bw + '" height="' + (y1 - yTop) + '" class="tpf-bar"/>';
+    bars += '<rect x="' + (cx - bw / 2) + '" y="' + yTop + '" width="' + bw + '" height="' + (y1 - yTop) + '" class="tpf-bar" data-tip="' + tipAttr(y + ' 营收 ' + tpfFmtNum(rv) + (isHK ? ' (港元)' : ' (亿元)')) + '"/>';
     valLabels += '<text x="' + cx + '" y="' + (yTop - 4) + '" class="tpf-vl" text-anchor="middle">' + tpfFmtNum(rv) + '</text>';
-    if (prof[i] != null) profPts += cx + ',' + yL(prof[i]) + ' ';
+    if (prof[i] != null) {
+      profPts += cx + ',' + yL(prof[i]) + ' ';
+      lineHits += '<circle cx="' + cx + '" cy="' + yL(prof[i]).toFixed(1) + '" r="8" fill="transparent" data-tip="' + tipAttr(y + ' 净利润 ' + tpfFmtNum(prof[i]) + (isHK ? ' (港元)' : ' (亿元)')) + '"/>';
+    }
     if (price[i] != null) {
       pricePts += cx + ',' + yR(price[i]) + ' ';
       valLabels += '<text x="' + (cx + 11) + '" y="' + (yR(price[i]) - 3) + '" class="tpf-vl tpf-vl-price" text-anchor="start">' + price[i].toFixed(0) + '</text>';
+      lineHits += '<circle cx="' + cx + '" cy="' + yR(price[i]).toFixed(1) + '" r="8" fill="transparent" data-tip="' + tipAttr(y + ' 股价年均 ' + price[i].toFixed(2) + (isHK ? ' HK$' : ' 元')) + '"/>';
     }
     xl += '<text x="' + cx + '" y="' + (y1 + 15) + '" class="tpf-xl">' + y + '</text>';
   });
@@ -1182,6 +1211,7 @@ function renderTechPriceFundChart(s) {
     (profPts ? '<polyline points="' + profPts + '" class="tpf-line tpf-line-prof"/>' : '') +
     (pricePts ? '<polyline points="' + pricePts + '" class="tpf-line tpf-line-price"/>' : '') +
     bars +
+    lineHits +
     valLabels +
     xl + rAxis +
     '<text x="' + (x0 - 6) + '" y="' + (y0 - 9) + '" class="tpf-yl" text-anchor="end">营收/净利(亿)</text>' +
@@ -1252,15 +1282,22 @@ function renderTechPriceIndustryChart(s) {
   var pctRange = (maxPct - minPct) || 1;
   var yR = function (v) { return y1 - ((v - pMin) / (pMax - pMin || 1)) * (y1 - y0); };
   var yPct = function (v) { return y1 - ((v - minPct) / pctRange) * (y1 - y0); };
-  var pricePts = '', gPts = '', cpiPts = '', labels = '', xl = '';
+  var pricePts = '', gPts = '', cpiPts = '', labels = '', xl = '', lineHits = '';
   years.forEach(function (y, i) {
     var cx = x0 + gap * (i + 0.5);
-    if (price[i] != null) pricePts += cx + ',' + yR(price[i]) + ' ';
+    if (price[i] != null) {
+      pricePts += cx + ',' + yR(price[i]) + ' ';
+      lineHits += '<circle cx="' + cx + '" cy="' + yR(price[i]).toFixed(1) + '" r="8" fill="transparent" data-tip="' + tipAttr(y + ' 股价年均 ' + price[i].toFixed(2) + (s.currency || '¥')) + '"/>';
+    }
     if (gv[i] != null) {
       gPts += cx + ',' + yPct(gv[i]) + ' ';
       labels += '<text x="' + cx + '" y="' + (yPct(gv[i]) - 4) + '" class="tpf-vl tpf-vl-grow" text-anchor="middle">' + (gv[i] > 0 ? '+' : '') + gv[i] + '%</text>';
+      lineHits += '<circle cx="' + cx + '" cy="' + yPct(gv[i]).toFixed(1) + '" r="8" fill="transparent" data-tip="' + tipAttr(y + ' 行业营收增速 ' + (gv[i] > 0 ? '+' : '') + gv[i] + '%') + '"/>';
     }
-    if (cpi[i] != null) cpiPts += cx + ',' + yPct(cpi[i]) + ' ';
+    if (cpi[i] != null) {
+      cpiPts += cx + ',' + yPct(cpi[i]) + ' ';
+      lineHits += '<circle cx="' + cx + '" cy="' + yPct(cpi[i]).toFixed(1) + '" r="8" fill="transparent" data-tip="' + tipAttr(y + ' CPI 通胀 ' + cpi[i].toFixed(1) + '%') + '"/>';
+    }
     xl += '<text x="' + cx + '" y="' + (y1 + 15) + '" class="tpf-xl">' + y + '</text>';
   });
   var grid = '';
@@ -1278,9 +1315,10 @@ function renderTechPriceIndustryChart(s) {
   });
   var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="tpf-svg" preserveAspectRatio="xMidYMid meet">' +
     grid +
-    (gPts ? '<polyline points="' + gPts + '" class="tpf-line tpf-line-grow"/>' : '') +
-    (cpiPts ? '<polyline points="' + cpiPts + '" class="tpf-line tpf-line-cpi"/>' : '') +
-    (pricePts ? '<polyline points="' + pricePts + '" class="tpf-line tpf-line-price"/>' : '') +
+    (gPts ? '<polyline points="' + gPts + '" class="tpf-line tpf-line-grow" data-tip="' + tipAttr('行业营收增速 (线 · 右轴)') + '"/>' : '') +
+    (cpiPts ? '<polyline points="' + cpiPts + '" class="tpf-line tpf-line-cpi" data-tip="' + tipAttr('CPI 通胀 (线 · 右轴)') + '"/>' : '') +
+    (pricePts ? '<polyline points="' + pricePts + '" class="tpf-line tpf-line-price" data-tip="' + tipAttr('股价年均 (线 · 左轴)') + '"/>' : '') +
+    lineHits +
     labels + xl + lAxis +
     '<text x="' + (x0 - 6) + '" y="' + (y0 - 9) + '" class="tpf-yl" text-anchor="end">股价(元)</text>' +
     '<text x="' + (x1 + 6) + '" y="' + (y0 - 9) + '" class="tpf-yr" text-anchor="start">增速(%)</text>' +
@@ -1526,7 +1564,7 @@ function renderCapitalCard(s) {
         renderPercentBar('上涨放量', vs.upBig, '#e74c3c') +
         renderPercentBar('下跌放量', vs.downBig, '#27ae60') +
         renderPercentBar('上涨缩量', vs.upSmall, '#f0932b') +
-        renderPercentBar('下跌缩量', vs.downSmall, '#4e9af1') + '</div>' +
+        renderPercentBar('下跌缩量', vs.downSmall, '#5BBF8A') + '</div>' +
       '<div class="cap-row"><span class="cap-label">北向资金（陆股通）</span>' +
         '<span class="cap-val">' + (isHK ? '—' : '未接入（离线原型）') + '</span></div>' +
       '<div class="cap-sub-label">真实北向/主力资金为离线原型未接入的实时数据</div>',
@@ -1564,7 +1602,7 @@ function renderCapitalCard(s) {
     '<div class="cap-sub"><div class="cap-sub-label">资金流向占比（超大 / 大 / 中 / 小单）</div>' +
       renderPercentBar('超大单', pct[0], '#e74c3c') +
       renderPercentBar('大单', pct[1], '#f0932b') +
-      renderPercentBar('中单', pct[2], '#4e9af1') +
+      renderPercentBar('中单', pct[2], 'var(--gold)') +
       renderPercentBar('小单', pct[3], '#27ae60') + '</div>' +
     '<div class="cap-row"><span class="cap-label">量价关系</span>' +
       '<span class="cap-val"><span class="price-vol-tag">数据已接入</span></span></div>',
@@ -1595,9 +1633,11 @@ function renderVolumeBars(vol) {
     const x = v.vol || 0;
     const h = Math.max(1, Math.round(x / maxV * (H - PAD_B)));
     const y = H - h;
-    const fill = (idx === n - 1) ? '#4e9af1' : '#9bbce0';
+    const fill = (idx === n - 1) ? 'vol-bar-last' : 'vol-bar-muted';
+    const volTxt = (x >= 1e4) ? (x / 1e4).toFixed(1) + '万手' : Math.round(x) + '手';
     bars += '<rect x="' + (idx * bw + bw * 0.1).toFixed(1) + '" y="' + y.toFixed(1) +
-      '" width="' + (bw * 0.8).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + fill + '"/>';
+      '" width="' + (bw * 0.8).toFixed(1) + '" height="' + h.toFixed(1) + '" class="' + fill +
+      '" data-tip="' + tipAttr((v.date || '') + ' 成交量 ' + volTxt) + '"/>';
   });
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" preserveAspectRatio="none" class="tech-vol-svg">' + bars + '</svg>';
 }
@@ -1737,15 +1777,15 @@ function renderQuarterlyCard(s) {
   const maxProf = Math.max.apply(null, prof.filter(function (v) { return v != null; })) || 1;
   const W = 360, H = 212, x0 = 46, x1 = 348, y0 = 16, y1 = 182;
   const n = labels.length, gap = (x1 - x0) / n, bw = Math.min(38, gap * 0.5);
-  let bars = '';
+  let bars = '', qHits = '';
   labels.forEach(function (lb, i) {
     const cx = x0 + gap * (i + 0.5);
     const rv = rev[i];
     const rh = rv != null ? Math.max(2, Math.round(rv / maxRev * (y1 - y0))) : 0;
-    bars += '<rect x="' + (cx - bw / 2) + '" y="' + (y1 - rh) + '" width="' + bw + '" height="' + rh + '" class="fq-bar"/>';
+    bars += '<rect x="' + (cx - bw / 2) + '" y="' + (y1 - rh) + '" width="' + bw + '" height="' + rh + '" class="fq-bar" data-tip="' + tipAttr(lb + ' 营收 ' + fmtNum(rv) + ' 亿') + '"/>';
     if (prof[i] != null) {
       const py = y1 - prof[i] / maxProf * (y1 - y0);
-      bars += '<circle cx="' + cx + '" cy="' + py + '" r="3.2" class="fq-dot"/>';
+      bars += '<circle cx="' + cx + '" cy="' + py + '" r="3.6" class="fq-dot" data-tip="' + tipAttr(lb + ' 净利润 ' + fmtNum(prof[i]) + ' 亿') + '"/>';
     }
   });
   let pPts = '', gPts = '';
@@ -1757,7 +1797,9 @@ function renderQuarterlyCard(s) {
   (gm || []).forEach(function (gv, i) {
     if (gv == null) return;
     const cx = x0 + gap * (i + 0.5);
-    gPts += cx + ',' + (y1 - (gv - 20) / 10 * (y1 - y0)) + ' ';
+    const gy = y1 - (gv - 20) / 10 * (y1 - y0);
+    gPts += cx + ',' + gy + ' ';
+    qHits += '<circle cx="' + cx + '" cy="' + gy.toFixed(1) + '" r="8" fill="transparent" data-tip="' + tipAttr(labels[i] + ' 毛利率 ' + (gv > 0 ? '+' : '') + gv + '%') + '"/>';
   });
   let xlabels = '';
   labels.forEach(function (lb, i) {
@@ -1767,8 +1809,9 @@ function renderQuarterlyCard(s) {
     '<line x1="' + x0 + '" y1="' + y0 + '" x2="' + x0 + '" y2="' + y1 + '" class="fq-axis"/>' +
     '<line x1="' + x0 + '" y1="' + y1 + '" x2="' + x1 + '" y2="' + y1 + '" class="fq-axis"/>' +
     bars +
-    (pPts ? '<polyline points="' + pPts + '" class="fq-line fq-line-prof"/>' : '') +
-    (gPts ? '<polyline points="' + gPts + '" class="fq-line fq-line-gm"/>' : '') +
+    (pPts ? '<polyline points="' + pPts + '" class="fq-line fq-line-prof" data-tip="' + tipAttr('净利润 (线 · 右轴)') + '"/>' : '') +
+    (gPts ? '<polyline points="' + gPts + '" class="fq-line fq-line-gm" data-tip="' + tipAttr('毛利率 (线 · 20–30%)') + '"/>' : '') +
+    qHits +
     xlabels +
     '<text x="' + (x0 - 6) + '" y="' + (y0 + 4) + '" class="fq-yl" text-anchor="end">营收(亿)</text>' +
     '<text x="' + (x1 + 6) + '" y="' + (y0 + 4) + '" class="fq-yl" text-anchor="start">净利(亿)</text>' +
@@ -2131,8 +2174,8 @@ function renderFinancialTrendCard(s, cur, isHK) {
     const ph = prof[i] != null ? Math.max(2, Math.round(prof[i] / maxProf * 100)) : 0;
     bars += '<div class="ft-col">' +
       '<div class="ft-bars">' +
-        '<div class="ft-bar ft-rev" style="height:' + rh + '%" title="营收 ' + fmtNum(rev[i]) + ' 亿"></div>' +
-        '<div class="ft-bar ft-prof" style="height:' + ph + '%" title="净利润 ' + fmtNum(prof[i]) + ' 亿"></div>' +
+        '<div class="ft-bar ft-rev" style="height:' + rh + '%" data-tip="' + tipAttr(y + ' 营收 ' + fmtNum(rev[i]) + ' 亿') + '"></div>' +
+        '<div class="ft-bar ft-prof" style="height:' + ph + '%" data-tip="' + tipAttr(y + ' 净利润 ' + fmtNum(prof[i]) + ' 亿') + '"></div>' +
       '</div>' +
       '<div class="ft-yr">' + y + '</div>' +
     '</div>';
@@ -2519,6 +2562,8 @@ function computeSentimentDimensions(s, sd) {
   // 5. 情绪趋势（当前情绪水平）
   if (sd.sentiment && sd.sentiment.score != null) dims.push({ key: 'trend', label: '情绪趋势', score: sd.sentiment.score, type: 'sent' });
   else if (sd.sentiment && sd.sentiment.trend && sd.sentiment.trend.length) dims.push({ key: 'trend', label: '情绪趋势', score: sd.sentiment.trend[sd.sentiment.trend.length - 1], type: 'sent' });
+  // 5b. 我的手动情绪研判（手动录入，纳入综合评分，权重同趋势 0.20）
+  if (s.opinion && s.opinion.manualScore != null) dims.push({ key: 'manual', label: '我的研判', score: s.opinion.manualScore, type: 'sent' });
   // 6/7. 热度维度（关注度，非方向性）
   if (sd.heat && sd.heat.turnoverTrend) dims.push({ key: 'activity', label: '成交活跃度', score: heatLevel(sd.heat.turnoverTrend), type: 'heat' });
   if (sd.heat && sd.heat.searchTrend) dims.push({ key: 'search', label: '搜索热度', score: heatLevel(sd.heat.searchTrend), type: 'heat' });
@@ -2548,9 +2593,9 @@ function renderSentimentRadar(dims) {
   }
   var dp = [];
   for (var j = 0; j < n; j++) { var r = (dims[j].score == null ? 50 : dims[j].score) / 100 * R; var q = pt(j, r); dp.push(q[0].toFixed(1) + ',' + q[1].toFixed(1)); }
-  var poly = '<polygon points="' + dp.join(' ') + '" fill="rgba(176,125,30,0.20)" stroke="#B07D1E" stroke-width="2"/>';
+  var poly = '<polygon points="' + dp.join(' ') + '" class="sent-radar-fill" stroke-width="2"/>';
   var dots = '';
-  for (var k = 0; k < n; k++) { var r2 = (dims[k].score == null ? 50 : dims[k].score) / 100 * R; var q2 = pt(k, r2); dots += '<circle cx="' + q2[0].toFixed(1) + '" cy="' + q2[1].toFixed(1) + '" r="2.6" fill="#B07D1E"/>'; }
+  for (var k = 0; k < n; k++) { var r2 = (dims[k].score == null ? 50 : dims[k].score) / 100 * R; var q2 = pt(k, r2); dots += '<circle cx="' + q2[0].toFixed(1) + '" cy="' + q2[1].toFixed(1) + '" r="5" class="sent-radar-dot" data-tip="' + tipAttr(dims[k].label + ' ' + (dims[k].score == null ? '—' : dims[k].score) + ' / 100') + '"/>'; }
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" class="sent-radar-svg">' + rings + axes + poly + dots + labels + '</svg>';
 }
 
@@ -2618,6 +2663,27 @@ function renderSentimentPanel(s) {
       '<div class="cap-sub-label">我的个人判断</div>' +
       '<div class="op-judge ' + judge.cls + '">' + opEsc(judge.text) + '</div>' +
       (judge.has ? opThermoBar(judge.score, judge.score >= 60 ? '乐观' : judge.score <= 40 ? '悲观' : '中性') : '') +
+    '</div>';
+
+  // 1b. 我的情绪 / 舆论记录（手动录入：整体研判 + 自由备注，纳入综合情绪评分）
+  var ov = s.opinion || {};
+  var mSent = ov.manualSentiment || null;
+  var mNote = ov.manualNote || '';
+  var mAt = ov.manualAt || null;
+  var mScore = (mSent === '利好') ? 80 : (mSent === '利空') ? 20 : (mSent === '中性') ? 50 : null;
+  var manualMarks = ['利好', '利空', '中性'].map(function (m) {
+    var active = mSent === m ? ' active' : '';
+    var c = m === '利好' ? 'op-mk-bull' : m === '利空' ? 'op-mk-bear' : 'op-mk-mid';
+    return '<span class="op-mark-btn ' + c + active + '" onclick="setManualSentiment(\'' + s.symbol + '\',\'' + m + '\')">' + m + '</span>';
+  }).join('');
+  var manualHTML =
+    '<div class="panel-card" id="sentManual"><div class="panel-card-title">我的情绪 / 舆论记录 <span class="src-tag">手动录入</span></div>' +
+      '<div class="cap-sub-label">手动研判（纳入综合情绪评分）</div>' +
+      '<div class="op-news-marks">' + manualMarks + '</div>' +
+      (mScore != null ? '<div class="cap-sub-label">手动情绪分：' + mScore + ' / 100' + (mAt ? ' · 记录于 ' + opEsc(mAt) : '') + '</div>' : '') +
+      '<div class="cap-sub-label">舆论备注（自由文本，仅本地保存）</div>' +
+      '<textarea id="manualNote_' + s.symbol + '" class="op-note-area" placeholder="例如：雪球大V看多业绩修复；机构调研反馈订单饱满；港股通减持明显…" onblur="setManualNote(\'' + s.symbol + '\', this.value)">' + opEsc(mNote) + '</textarea>' +
+      '<div class="op-note-hint">备注仅保存在本地（localStorage / user_data.json），不会上传；刷新或重启后保留。</div>' +
     '</div>';
 
   // 2. 情绪/热度雷达 + 多维分解
@@ -2747,9 +2813,12 @@ function renderSentimentPanel(s) {
       '</div>';
   }
   var celebItems = celebMerged.map(function (c) {
+    var stCls = (c.stance === '看多' || c.stance === '中性偏多') ? 'op-sent-bull'
+      : (c.stance === '看空' || c.stance === '中性偏空') ? 'op-sent-bear' : 'op-sent-mid';
+    var stTag = c.stance ? ' · <span class="' + stCls + '">方向:' + opEsc(c.stance) + '</span>' : '';
     return '<div class="op-celeb-item"><div class="op-celeb-quote">“' + opEsc(c.quote) + '”</div>' +
       '<div class="op-celeb-meta"><b>' + opEsc(c.name) + '</b> · ' + opEsc(c.title) + ' · ' + opEsc(c.date) + ' · ' +
-      '<span class="' + opNewsSentClass(c.sentiment) + '">' + opEsc(c.sentiment) + '</span></div></div>';
+      '<span class="' + opNewsSentClass(c.sentiment) + '">' + opEsc(c.sentiment) + '</span>' + stTag + '</div></div>';
   }).join('');
   var celebHTML = '<div class="panel-card" id="sentCeleb"><div class="panel-card-title">关联名人言论<span class="example-badge">来自名人模块</span></div>' +
     aggHTML + (celebItems || '<div class="placeholder-empty sm">暂无关联到该股票的名人观点</div>') + '</div>';
@@ -2759,7 +2828,7 @@ function renderSentimentPanel(s) {
 
   el.innerHTML = renderSectionNav('sentNav', SENT_NAV_ITEMS) +
     '<div class="section-title">情绪面</div>' +
-    overviewHTML + radarHTML + heatHTML + newsHTML + reportHTML + eventHTML + celebHTML + mgmtHTML;
+    overviewHTML + manualHTML + radarHTML + heatHTML + newsHTML + reportHTML + eventHTML + celebHTML + mgmtHTML;
   initDetailNavSpy('sentNav', SENT_NAV_ITEMS);
 }
 
@@ -2952,9 +3021,12 @@ function renderOpinionTrendSVG(values) {
   area += 'L' + x(values.length - 1).toFixed(1) + ',' + (H - P) + ' Z';
   var up = values[values.length - 1] >= values[0];
   var stroke = up ? '#e74c3c' : '#27ae60';
+  var hits = '';
+  for (var i = 0; i < values.length; i++) { hits += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(values[i]).toFixed(1) + '" r="7" fill="transparent" data-tip="' + tipAttr('舆情情绪值 ' + values[i].toFixed(0) + ' / 100') + '"/>'; }
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" preserveAspectRatio="none" class="op-trend-svg">' +
     '<path d="' + area + '" fill="' + stroke + '" opacity="0.08"/>' +
     '<polyline points="' + pts.trim() + '" fill="none" stroke="' + stroke + '" stroke-width="1.6"/>' +
+    hits +
   '</svg>';
 }
 
@@ -2997,8 +3069,39 @@ function markNewsSentiment(symbol, idx, mark) {
   if (!s.opinion.userMarks) s.opinion.userMarks = {};
   if (s.opinion.userMarks[idx] === mark) delete s.opinion.userMarks[idx];
   else s.opinion.userMarks[idx] = mark;
-  if (typeof saveSettings === 'function') saveSettings();
+  // 逐条标注属用户情绪/舆论数据，须与 news 一起持久化（此前仅 saveSettings 会丢失）
+  if (typeof saveFullData === 'function') saveFullData(s);
   renderSentimentPanel(s);
+}
+
+// 手动录入整体情绪研判（利好/利空/中性），纳入综合情绪评分
+function setManualSentiment(symbol, val) {
+  var s = null;
+  if (typeof allStocks !== 'undefined') s = allStocks.find(function (x) { return x.symbol === symbol; });
+  if (!s) return;
+  if (!s.opinion) s.opinion = {};
+  if (s.opinion.manualSentiment === val) {
+    delete s.opinion.manualSentiment;
+    delete s.opinion.manualScore;
+  } else {
+    s.opinion.manualSentiment = val;
+    s.opinion.manualScore = val === '利好' ? 80 : val === '利空' ? 20 : 50;
+    s.opinion.manualAt = new Date().toISOString().slice(0, 10);
+  }
+  if (typeof saveFullData === 'function') saveFullData(s);
+  renderSentimentPanel(s);
+}
+
+// 手动录入舆论备注（自由文本），失焦即持久化
+function setManualNote(symbol, val) {
+  var s = null;
+  if (typeof allStocks !== 'undefined') s = allStocks.find(function (x) { return x.symbol === symbol; });
+  if (!s) return;
+  if (!s.opinion) s.opinion = {};
+  s.opinion.manualNote = val;
+  if (!s.opinion.manualAt) s.opinion.manualAt = new Date().toISOString().slice(0, 10);
+  if (typeof saveFullData === 'function') saveFullData(s);
+  // 不重渲染：textarea 已失焦，避免跳动；备注已写入状态，下次渲染自动体现
 }
 
 // （原 renderOpinionPanel 已合并至 renderSentimentPanel —— 2026-07-19 情绪面/舆论面合并）

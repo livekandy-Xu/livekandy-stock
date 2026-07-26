@@ -76,6 +76,8 @@ function saveCustomStockData(s) {
       price_history: s.price_history || null,
       dividends: s.dividends || null,
       annual_dividends: s.annual_dividends || null,
+      news: s.news || null,
+      opinion: s.opinion || null,
       has_full_data: s.has_full_data || false
     };
     localStorage.setItem('stockinsight_custom_stocks', JSON.stringify(data));
@@ -98,6 +100,8 @@ function mergeFullData() {
     if (d.sixgate) s.sixgate = d.sixgate;
     if (d.dps_ttm != null) s.dps_ttm = d.dps_ttm;
     if (d.dividend_yield != null) s.dividend_yield = d.dividend_yield;
+    if (d.news && d.news.length) s.news = d.news;
+    if (d.opinion) s.opinion = d.opinion;
     if (d.has_full_data) s.has_full_data = true;
     if (d.lastFullDataFetched) s.lastFullDataFetched = d.lastFullDataFetched;
   });

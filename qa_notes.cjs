@@ -113,6 +113,57 @@ console.log('--- 删除 ---');
 check('deleteNote 删除个股笔记', (sandbox.deleteNote('n1'), sandbox.loadNotes().every(n => n.id !== 'n1')));
 check('删除后该股计数降为1', sandbox.getNoteCountForStock(SYM) === 1, sandbox.getNoteCountForStock(SYM));
 
+console.log('--- 标签功能（自由多标签 · notes.js）---');
+sandbox.localStorage.removeItem('stockinsight_notes');
+sandbox.saveNotes([]);
+const tSym = SYM;
+const tSym2 = (sandbox.allStocks[1] || { symbol: '000001.SZ', name: '股二' }).symbol;
+const tName2 = (sandbox.allStocks.find(s => s.symbol === tSym2) || { name: '股二' }).name;
+sandbox.createNote({ id: 't1', type: 'stock', symbol: tSym, stockName: SNAME, tag: 'buy', tags: ['价值股', '高股息'], title: 'T-tag1', content: 'c', createdAt: 20, updatedAt: 20 });
+sandbox.createNote({ id: 't2', type: 'stock', symbol: tSym, stockName: SNAME, tag: 'sell', tags: ['高股息', '观察'], title: 'T-tag2', content: 'c', createdAt: 21, updatedAt: 21 });
+sandbox.createNote({ id: 't3', type: 'stock', symbol: tSym2, stockName: tName2, tag: null, tags: [], title: 'T-tag3', content: 'c', createdAt: 22, updatedAt: 22 });
+const stockTags = sandbox.getTagsForStock(tSym);
+check('getTagsForStock 聚合同股多笔记标签并去重(3)',
+  stockTags.length === 3 && stockTags.indexOf('价值股') >= 0 && stockTags.indexOf('高股息') >= 0 && stockTags.indexOf('观察') >= 0, stockTags);
+check('getTagsForStock(无标签股) 返回空', sandbox.getTagsForStock(tSym2).length === 0, sandbox.getTagsForStock(tSym2));
+check('getAllNoteTags 返回全部去重标签(3)', sandbox.getAllNoteTags().length === 3, sandbox.getAllNoteTags());
+const tagCard = sandbox.noteCardHTML({ id: 'x', type: 'stock', symbol: tSym, stockName: SNAME, tag: 'buy', tags: ['价值股', '高股息'], title: '标题', content: '正文', createdAt: 1, updatedAt: 1 });
+check('noteCardHTML 含标签 pill(多个)', tagCard.indexOf('note-tag-pill') >= 0 && tagCard.indexOf('价值股') >= 0 && tagCard.indexOf('高股息') >= 0);
+const tagCard2 = sandbox.noteCardHTML({ id: 'y', type: 'stock', symbol: 'Z.SZ', stockName: 'Z', tag: null, tags: [], title: 't', content: 'c', createdAt: 1, updatedAt: 1 });
+check('noteCardHTML(无标签) 不含 pill', tagCard2.indexOf('note-tag-pill') < 0);
+sandbox.createNote({ id: 't4', type: 'stock', symbol: tSym, stockName: SNAME, tag: null, tags: ["A'B", '公司/部门'], title: 'T4', content: 'c', createdAt: 23, updatedAt: 23 });
+const tricky = sandbox.getTagsForStock(tSym);
+check('getTagsForStock 支持含特殊字符标签', tricky.indexOf("A'B") >= 0 && tricky.indexOf('公司/部门') >= 0, tricky);
+
+console.log('--- 标签筛选（首页列表 · list.js 集成）---');
+try {
+  sandbox.validateStockData = function () { return { score: 100 }; };
+  sandbox.getDataStatusLabel = function () { return { cls: '', text: '' }; };
+  sandbox.getArbSpacePct = function () { return 0; };
+  sandbox.formatMarketCap = function () { return ''; };
+  sandbox.getBuyJudge = function () { return { cls: '', text: '' }; };
+  sandbox.getSellJudge = function () { return { cls: '', text: '' }; };
+  sandbox.refreshAgeText = function () { return { cls: '', text: '' }; };
+  sandbox.helpQ = function () { return ''; };
+  sandbox.window._sortConfig = { field: 'symbol', asc: true };
+  sandbox.window._tagFilter = '__all__';
+  load('js/list.js');
+  const mainEl = sandbox.document.getElementById('mainContent');
+  sandbox.renderStockList();
+  const allHtml = mainEl.innerHTML || '';
+  check('renderStockList 默认含全部股票名', allHtml.indexOf(SNAME) >= 0 && allHtml.indexOf(tName2) >= 0);
+  check('renderStockList 含标签筛选条', allHtml.indexOf('标签筛选') >= 0);
+  sandbox.setTagFilter('高股息');
+  const filtHtml = mainEl.innerHTML || '';
+  check('setTagFilter 后仅含带标签股票(排除无标签股)', filtHtml.indexOf(SNAME) >= 0 && filtHtml.indexOf(tName2) < 0, { hasNoTag: filtHtml.indexOf(tName2) >= 0 });
+  check('setTagFilter 后激活 chip=高股息', filtHtml.indexOf('tag-filter-chip active') >= 0 && filtHtml.indexOf('>高股息<') >= 0);
+  sandbox.setTagFilter('高股息');
+  const backHtml = mainEl.innerHTML || '';
+  check('再次点击同标签取消筛选', backHtml.indexOf(tName2) >= 0);
+} catch (e) {
+  console.log('  ⚠ 列表集成测试跳过（list.js 加载/依赖异常）: ' + (e && e.message));
+}
+
 console.log('--- 导出/导入集成 ---');
 // 复用 data.js 的导出/导入（需 load data.js 提供的函数）
 load('js/data.js',

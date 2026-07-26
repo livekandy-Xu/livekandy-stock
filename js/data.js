@@ -429,6 +429,8 @@ function fetchFullData(stockId, code, market, name) {
       s.dividends = data.dividends || [];
       s.annual_dividends = data.annual_dividends || {};
       s.price_history = data.price_history || null;
+      // 情绪面新闻：后端实时抓取（东方财富），前端面板据此渲染新闻情绪维度
+      s.news = data.news || [];
       // 财报（年度营收/净利）与六关指标：后端若抓到则写入，前端面板即可展示基本面
       if (data.annual_financials) s.annual_financials = data.annual_financials;
       if (data.sixgate) s.sixgate = data.sixgate;
@@ -489,6 +491,9 @@ function saveFullData(s) {
       sixgate: s.sixgate || null,
       dps_ttm: s.dps_ttm || 0,
       dividend_yield: s.dividend_yield || 0,
+      // 情绪面：后端抓取的实时新闻 + 用户手动录入的情绪/舆论（含逐条标注与整体研判）
+      news: s.news || [],
+      opinion: s.opinion || null,
       has_full_data: s.has_full_data || false,
       lastFullDataFetched: s.lastFullDataFetched || Date.now()
     };
@@ -548,6 +553,7 @@ function refreshAllFullData() {
         st.dps_ttm = data.dps_ttm; st.dividend_yield = data.dividend_yield;
         st.dividends = data.dividends || []; st.annual_dividends = data.annual_dividends || {};
         st.price_history = data.price_history || null;
+        st.news = data.news || [];
         if (data.annual_financials) st.annual_financials = data.annual_financials;
         if (data.sixgate) st.sixgate = data.sixgate;
         st.has_full_data = true; st.lastFullDataFetched = Date.now();
@@ -608,6 +614,7 @@ function autoFetchStockData(stock, name, symbol) {
     s.dividends = data.dividends || [];
     s.annual_dividends = data.annual_dividends || {};
     s.price_history = data.price_history || null;
+    s.news = data.news || [];
     s.has_full_data = true;
     saveCustomStockData(s);
     saveFullData(s);

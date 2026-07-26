@@ -18,6 +18,7 @@ import threading
 import urllib.parse
 import urllib.request
 import time
+import math
 from datetime import datetime, timedelta
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8090
@@ -168,15 +169,19 @@ def calc_ttm_dividends(dividends):
     return round(ttm_dps, 4)
 
 
-def fetch_financials(market, code):
+def fetch_financials(market, code, hk_ind=None, max_div_year=None):
     """抓取年度财报（营收/净利）与六关指标，返回 {annual_financials, sixgate} 或 None。
-    依赖 akshare（项目 venv 已装）。失败时返回 None，不影响 K线/分红刷新。"""
+    依赖 akshare（项目 venv 已装）。失败时返回 None，不影响 K线/分红刷新。
+    hk_ind: 复用 fetch_stock_full_data 已抓取过的港股指标，避免重复请求触发限流。
+    max_div_year: 分红列表里的最大财年，用作年报年份（避免依赖易限流的报表接口）。"""
+    if market == "hk":
+        return fetch_financials_hk(code, hk_ind, max_div_year)
     try:
         import akshare as ak
     except Exception as e:
         print(f"  akshare 不可用，跳过财报: {e}")
         return None
-    sym_ak = ("sh" if market == "sh" else "sz" if market == "sz" else "hk") + code
+    sym_ak = ("sh" if market == "sh" else "sz") + code
     try:
         df = ak.stock_financial_abstract(symbol=sym_ak)
     except Exception as e:
@@ -230,6 +235,111 @@ def fetch_financials(market, code):
         return None
 
 
+def fetch_financials_hk(code, ind=None, max_div_year=None):
+    """港股年报（营收/净利）+ 六关指标，来自 akshare。失败返回 None。
+    注：港股本（stock_financial_hk_report_em）仅含资产负债表科目，营收/净利取自营指表
+    （stock_hk_financial_indicator_em 的 营业总收入/净利润，为 TTM 值，对应最新财年）。
+    ind: 已抓取过的港股指标（可选），避免重复请求触发限流。
+    max_div_year: 分红列表最大财年，优先用作年报年份。"""
+    try:
+        import akshare as ak
+        if ind is None:
+            ind = fetch_hk_indicators(code) or {}
+
+        # 最新财年：优先用分红列表最大财年；缺失时退回当前年-1（港股多为12月年终）
+        af = {}
+        latest_year = max_div_year
+        if not latest_year:
+            try:
+                rep = ak.stock_financial_hk_report_em(stock=code)
+                if rep is not None and len(rep):
+                    yrs = [str(x)[:4] for x in rep["REPORT_DATE"] if x]
+                    yrs = [y for y in yrs if y.isdigit()]
+                    if yrs:
+                        latest_year = max(yrs)
+            except Exception as e:
+                print(f"  HK report year error: {e}")
+        if not latest_year:
+            latest_year = str(datetime.now().year - 1)
+        if ind.get("revenue") and ind.get("profit"):
+            af[latest_year] = {
+                "revenue": round(ind["revenue"] / 1e8, 2),
+                "profit": round(ind["profit"] / 1e8, 2),
+            }
+
+        def g2(name):
+            v = ind.get(name)
+            return round(v, 2) if isinstance(v, (int, float)) else None
+
+        ocf_to_profit = None
+        if ind.get("ocf_per_share") and ind.get("eps"):
+            try:
+                ocf_to_profit = round(ind["ocf_per_share"] / ind["eps"], 2)
+            except Exception:
+                pass
+        six = {
+            "gross_margin": None,  # 港股指标表不含毛利率，留空由前端灰显
+            "net_margin": g2("net_margin"),
+            "revenue_growth": g2("revenue_growth"),
+            "profit_growth": g2("profit_growth"),
+            "debt_ratio": None,  # 同上
+            "roe": g2("roe"),
+            "ocf_to_profit": ocf_to_profit,
+            "fetched_period": sorted(af.keys())[-1] if af else None,
+        }
+        if not af and six.get("roe") is None:
+            return None
+        return {"annual_financials": af or None, "sixgate": six}
+    except Exception as e:
+        print(f"  港股财报解析失败: {e}")
+        return None
+
+
+# 情绪面新闻抓取：基于标题/正文关键词的轻量极性分类（诚实标注为粗分类，非模型判定）
+_SENT_BULL = ["增持", "买入", "利好", "增长", "超预期", "派息", "分红", "回购", "中标", "签约", "盈利", "扭亏", "上调", "突破", "创新高", "扩张"]
+_SENT_BEAR = ["减持", "卖出", "利空", "下滑", "亏损", "下调", "退市", "处罚", "诉讼", "警示", "风险", "违约", "减值", "暴跌", "下修", "承压"]
+
+
+def classify_sentiment(text):
+    t = text or ""
+    bull = sum(1 for w in _SENT_BULL if w in t)
+    bear = sum(1 for w in _SENT_BEAR if w in t)
+    if bull > bear:
+        return "利好"
+    if bear > bull:
+        return "利空"
+    return "中性"
+
+
+def fetch_news(market, code):
+    """抓取个股相关新闻（东方财富），返回 [{title, summary, time, source, url, sentiment}]。
+    港股(code 为数字)与 A 股均可用。失败返回 []。"""
+    try:
+        import akshare as ak
+        df = ak.stock_news_em(symbol=code)
+        news = []
+        for _, row in df.iterrows():
+            title = str(row.get("新闻标题", "") or "")
+            if not title:
+                continue
+            content = str(row.get("新闻内容", "") or "")
+            t = str(row.get("发布时间", "") or "")
+            src = str(row.get("文章来源", "") or "")
+            url = str(row.get("新闻链接", "") or "")
+            news.append({
+                "title": title,
+                "summary": content[:200],
+                "time": t,
+                "source": src,
+                "url": url,
+                "sentiment": classify_sentiment(title + " " + content),
+            })
+        return news[:20]
+    except Exception as e:
+        print(f"  news error: {e}")
+        return []
+
+
 def fetch_stock_full_data(code, market):
     """Fetch complete data for a single stock"""
     print(f"\n[FETCH] Full data: {market}{code}...")
@@ -261,6 +371,14 @@ def fetch_stock_full_data(code, market):
     ttm_dps = calc_ttm_dividends(dividends)
     dividend_yield = round(ttm_dps / q["current_price"] * 100, 2) if q["current_price"] > 0 else 0
 
+    # 港股：用 akshare 指标表（仅抓一次，供分红与财报复用，避免限流）
+    hk_ind = None
+    if market == "hk":
+        hk_ind = fetch_hk_indicators(code)
+        if hk_ind and hk_ind.get("dps_ttm_hkd"):
+            ttm_dps = round(hk_ind["dps_ttm_hkd"], 4)
+            dividend_yield = round(hk_ind["dividend_yield"], 2) if hk_ind.get("dividend_yield") else dividend_yield
+
     # Annual summary
     annual = {}
     for d in dividends:
@@ -276,11 +394,17 @@ def fetch_stock_full_data(code, market):
 
     # 4. Financials (annual report + six-gate metrics)
     print("  [4/4] Fetching financials...")
-    fin = fetch_financials(market, code)
+    max_div_year = max([d.get("year") for d in dividends if d.get("year")], default=None)
+    fin = fetch_financials(market, code, hk_ind, max_div_year)
     if fin:
         print(f"    Financial years: {list(fin['annual_financials'].keys())}, ROE: {fin['sixgate'].get('roe')}")
     else:
         print("    Financials skipped (akshare unavailable or fetch failed)")
+
+    # 5. News / sentiment
+    print("  [5/5] Fetching news...")
+    news = fetch_news(market, code)
+    print(f"    Found {len(news)} news items")
 
     # Build result
     recent_divs = [dv for dv in dividends if dv["year"] >= 2021]
@@ -301,6 +425,7 @@ def fetch_stock_full_data(code, market):
         "dividend_yield": dividend_yield,
         "dividends": recent_divs,
         "annual_dividends": annual_dividends,
+        "news": news,
         "price_history": {
             "dates": [p["date"] for p in prices],
             "closes": [p["close"] for p in prices],
@@ -311,52 +436,98 @@ def fetch_stock_full_data(code, market):
         "sixgate": fin["sixgate"] if fin else None,
     }
 
-    print(f"  [OK] Complete! {len(prices)} days, {len(dividends)} dividends, financials={'yes' if fin else 'no'}")
+    print(f"  [OK] Complete! {len(prices)} days, {len(dividends)} dividends, {len(news)} news, financials={'yes' if fin else 'no'}")
     return result
 
 
 def fetch_dividends_hk(code):
-    """Fetch HK stock dividends from Tencent"""
-    url = f"https://web.ifzq.gtimg.cn/appstock/app/HkFinance/Dividend/get?code={code}"
+    """Fetch HK stock dividends via akshare (Tencent endpoint deprecated).
+    Returns list of {date, dps, year}; dps in HKD per share."""
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        resp = urllib.request.urlopen(req, timeout=15)
-        raw_bytes = resp.read()
-        try:
-            data = json.loads(raw_bytes.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            data = json.loads(raw_bytes.decode("gbk", errors="replace"))
-        inner = data.get("data")
-        if isinstance(inner, str):
-            try:
-                inner = json.loads(inner)
-            except Exception:
-                pass
-        items = inner if isinstance(inner, list) else inner.get("list", []) if isinstance(inner, dict) else []
+        import akshare as ak
+    except Exception as e:
+        print(f"  akshare 不可用，跳过港股分红: {e}")
+        return []
+    try:
+        df = ak.stock_hk_dividend_payout_em(symbol=code)
         dividends = []
-        for item in items:
-            if not isinstance(item, dict):
+        for _, row in df.iterrows():
+            try:
+                plan = str(row.get("分红方案", "") or "")
+                # 优先取港币金额，其次人民币金额（保利物业等以人民币宣派、折港币发放）
+                m = re.search(r"港币([\d.]+)元", plan)
+                if not m:
+                    m = re.search(r"人民币([\d.]+)元", plan)
+                if not m:
+                    continue
+                dps = float(m.group(1))
+                exdate = str(row.get("除净日", "") or "")
+                dmatch = re.search(r"(\d{4}-\d{2}-\d{2})", exdate)
+                date_str = dmatch.group(1) if dmatch else ""
+                year = int(row.get("财政年度", 0) or 0)
+                if dps > 0 and date_str:
+                    dividends.append({"date": date_str, "dps": round(dps, 4), "year": year})
+            except Exception:
                 continue
-            date_val = item.get("ndate") or item.get("date") or item.get("exdate") or ""
-            amount_val = item.get("bonus") or item.get("cash") or item.get("amt") or 0
-            if date_val and amount_val:
-                try:
-                    amount = float(amount_val)
-                    if amount > 0:
-                        date_str = str(date_val)[:10]
-                        dps = amount / 10 if amount > 1 else amount
-                        dividends.append({
-                            "date": date_str,
-                            "dps": round(dps, 4),
-                            "year": int(date_str[:4]) if len(date_str) >= 4 else 0,
-                        })
-                except (ValueError, TypeError):
-                    pass
         dividends.sort(key=lambda x: x["date"], reverse=True)
         return dividends
     except Exception as e:
         print(f"  HK dividend error: {e}")
         return []
+
+
+_HK_IND_CACHE = {}
+
+
+def fetch_hk_indicators(code):
+    """HK 关键指标（股息TTM/股息率/ROE/净利率等），来自 akshare。失败返回 None。
+    东方财富源偶发限流返回空，故加：模块级缓存（当次抓取分红/财报步骤复用同一结果）
+    + 重试退避，避免重复请求触发限流。"""
+    if code in _HK_IND_CACHE:
+        return _HK_IND_CACHE[code]
+    last_err = None
+    for attempt in range(3):
+        try:
+            import akshare as ak
+            df = ak.stock_hk_financial_indicator_em(symbol=code)
+            if df is None or len(df) == 0:
+                raise RuntimeError("empty indicator frame")
+            r = df.iloc[0].to_dict()
+
+            def g(name):
+                v = r.get(name)
+                if v is None:
+                    return None
+                try:
+                    f = float(v)
+                    if math.isnan(f):
+                        return None
+                    return f
+                except Exception:
+                    return None
+
+            res = {
+                "dps_ttm_hkd": g("每股股息TTM(港元)"),
+                "dividend_yield": g("股息率TTM(%)"),
+                "roe": g("股东权益回报率(%)"),
+                "net_margin": g("销售净利率(%)"),
+                "revenue_growth": g("营业总收入滚动环比增长(%)"),
+                "profit_growth": g("净利润滚动环比增长(%)"),
+                "eps": g("基本每股收益(元)"),
+                "bvps": g("每股净资产(元)"),
+                "pe": g("市盈率"),
+                "pb": g("市净率"),
+                "ocf_per_share": g("每股经营现金流(元)"),
+                "revenue": g("营业总收入"),
+                "profit": g("净利润"),
+            }
+            _HK_IND_CACHE[code] = res
+            return res
+        except Exception as e:
+            last_err = e
+            print(f"  HK indicators error (attempt {attempt+1}): {e}")
+            time.sleep(1.5)
+    return None
 
 
 # ============== LLM Proxy ==============
@@ -422,6 +593,119 @@ def call_llm(messages, temperature=0.6, max_tokens=1200, timeout=60):
     return data["choices"][0]["message"]["content"]
 
 
+# ============== 宏观经济指标 实时拉取（akshare / 东方财富 / 美联储等） ==============
+# 仅覆盖有干净序列的指标；其余（北向资金/成交额/美元指数/美债/原油/黄金/财新PMI 等）
+# 暂无稳定免费 API，前端自动回退 sample 数据。任意单指标失败不影响其它指标。
+
+_MACRO_CACHE = None
+_MACRO_CACHE_AT = 0
+_MACRO_CACHE_TTL = 30 * 60  # 30 分钟
+
+def _fnum(v):
+    """把 akshare 的 numpy / None / nan 安全地转成 float，失败返回 None。"""
+    try:
+        if v is None:
+            return None
+        f = float(v)
+        if math.isnan(f):
+            return None
+        return f
+    except Exception:
+        return None
+
+def _last_nonspark(df, col, n=12, order='desc'):
+    """取某列最新 n 个非 null 值。
+    order='desc'：akshare 最新在前（clean[0]=最新）；order='asc'：最新在后（clean[-1]=最新）。
+    返回 (current, prev, spark)；spark 统一翻转为「由旧到新」时序，与 sample 约定一致。"""
+    if df is None or col not in df.columns:
+        return None, None, []
+    vals = df[col].tolist()
+    clean = [v for v in vals if _fnum(v) is not None]
+    if not clean:
+        return None, None, []
+    if order == 'asc':                       # 最旧在前，最新在末
+        cur = _fnum(clean[-1])
+        prev = _fnum(clean[-2]) if len(clean) >= 2 else None
+        spark = [_fnum(x) for x in clean[-n:]]   # 已是由旧到新
+    else:                                    # 最新在前
+        cur = _fnum(clean[0])
+        prev = _fnum(clean[1]) if len(clean) >= 2 else None
+        spark = list(reversed(clean[:n]))       # 翻转为由旧到新
+    return cur, prev, spark
+
+def _fmt_yoy(cur, prev, kind):
+    """构造同比展示串（带 +/- 前缀，前端据此配色）。kind: pct|point|wan"""
+    if cur is None or prev is None:
+        return None
+    d = cur - prev
+    if kind == 'point':
+        return ('+' if d >= 0 else '') + ('%.1f' % d) + ' 点'
+    if kind == 'wan':
+        return ('+' if d >= 0 else '') + ('%.1f' % d) + ' 万'
+    return ('+' if d >= 0 else '') + ('%.2f' % d) + 'pct'
+
+# 指标 key -> (akshare 函数名, 取值列, yoy 单位, 展示单位后缀, 时序方向)
+# order: 'desc'=最新在前(cpi/ppi/pmi/m2/gdp), 'asc'=最新在后(lpr/shibor/us_*)
+_MACRO_MAP = {
+    'gdp':    ('macro_china_gdp', '国内生产总值-同比增长', 'pct', '%', 'desc'),
+    'cpi':    ('macro_china_cpi', '全国-同比增长', 'pct', '%', 'desc'),
+    'ppi':    ('macro_china_ppi', '当月同比增长', 'pct', '%', 'desc'),
+    'pmioff': ('macro_china_pmi', '制造业-指数', 'point', '', 'desc'),
+    'm2':     ('macro_china_money_supply', '货币和准货币(M2)-同比增长', 'pct', '%', 'desc'),
+    'lpr1y':  ('macro_china_lpr', 'LPR1Y', 'pct', '%', 'asc'),
+    'shibor': ('macro_china_shibor_all', '3M-定价', 'pct', '%', 'asc'),
+    'uscp':   ('macro_usa_cpi_yoy', '现值', 'pct', '%', 'asc'),
+    'usnfp':  ('macro_usa_non_farm', '今值', 'wan', '万人', 'asc'),
+    'uspmi':  ('macro_usa_ism_pmi', '今值', 'point', '', 'asc'),
+}
+
+def fetch_macro_indicators(force=False):
+    """返回 {key: {current, prev, yoy, spark, source, live}}。失败/不可用返回 {}。"""
+    global _MACRO_CACHE, _MACRO_CACHE_AT
+    now = time.time()
+    if not force and _MACRO_CACHE is not None and (now - _MACRO_CACHE_AT) < _MACRO_CACHE_TTL:
+        return _MACRO_CACHE
+    try:
+        import akshare as ak
+    except Exception as e:
+        print(f"  akshare 不可用，跳过宏观实时拉取: {e}")
+        return {}
+    result = {}
+    for key, (fn, col, kind, unit, order) in _MACRO_MAP.items():
+        try:
+            f = getattr(ak, fn, None)
+            if f is None:
+                continue
+            df = f()
+            cur, prev, spark = _last_nonspark(df, col, 12, order)
+            if cur is None:
+                continue
+            yoy = _fmt_yoy(cur, prev, kind)
+            # 展示串：保留合适小数
+            if kind == 'point':
+                cur_s = ('%.1f' % cur)
+            elif kind == 'wan':
+                cur_s = ('%.1f' % cur)
+            else:
+                cur_s = ('%.2f' % cur) + (unit or '')
+            prev_s = ('%.1f' % prev) if kind != 'pct' else ('%.2f' % prev) + (unit or '')
+            result[key] = {
+                'current': cur_s,
+                'prev': prev_s,
+                'yoy': yoy,
+                'spark': spark,
+                'source': 'akshare 实时',
+                'live': True,
+            }
+            print(f"  macro {key}: {cur_s} (yoy {yoy})")
+        except Exception as e:
+            print(f"  macro {key} 拉取失败: {type(e).__name__}: {str(e)[:80]}")
+        time.sleep(0.35)  # 礼貌节流，避免东方财富限流
+    _MACRO_CACHE = result
+    _MACRO_CACHE_AT = now
+    return result
+
+
 # ============== HTTP Server ==============
 
 class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
@@ -434,8 +718,10 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
         elif parsed.path == "/api/llm":
             self._handle_llm()
         elif parsed.path == "/api/fetch_macro":
+            self._read_body()  # 消费请求体，避免长连接串扰
             self._handle_static_source("macro")
         elif parsed.path == "/api/fetch_celebrity":
+            self._read_body()
             self._handle_static_source("celebrity")
         elif parsed.path == "/api/save_user_data":
             self._handle_save_user_data()
@@ -539,9 +825,26 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
             self._send_json(200, {"ok": False, "error": str(e)})
 
     def _handle_static_source(self, kind):
-        # 宏观经济 / 财经名人言论 为静态快照（无实时源），此处仅回填诚实状态。
-        # 未来接入实时源时，在此实现抓取并返回真实数据即可，前端刷新逻辑无需改动。
-        label = "宏观经济" if kind == "macro" else "财经名人言论"
+        # 宏观经济：实时拉取 akshare 指标；无覆盖的指标前端自动回退 sample。
+        if kind == "macro":
+            try:
+                indicators = fetch_macro_indicators()
+                self._send_json(200, {
+                    "static": False,
+                    "kind": "macro",
+                    "indicators": indicators,
+                    "fetchedAt": int(time.time() * 1000),
+                    "source": "akshare",
+                    "coverage": f"{len(indicators)}/{len(_MACRO_MAP)}",
+                })
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                self._send_json(200, {"static": False, "kind": "macro",
+                                      "indicators": {}, "error": str(e)})
+            return
+        # 财经名人言论仍为静态快照
+        label = "财经名人言论"
         self._send_json(200, {
             "static": True,
             "kind": kind,
@@ -577,6 +880,15 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"ok": False, "error": str(e)})
                 return
         self._send_json(200, {"ok": False, "data": None})
+
+    def _read_body(self):
+        """读取并丢弃请求体（某些路由不需要 body，但客户端已发送 Content-Length）。"""
+        try:
+            length = int(self.headers.get("Content-Length", 0) or 0)
+            if length > 0:
+                self.rfile.read(length)
+        except Exception:
+            pass
 
     def _send_json(self, status, data):
         self.send_response(status)

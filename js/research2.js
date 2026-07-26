@@ -438,8 +438,8 @@ function r2ffIntradaySVG(rows) {
     var pMain = rows.map(function (r, i) { return X(i) + ',' + Y(r2ffNum(r.main_net)); }).join(' ');
     var pUltra = rows.map(function (r, i) { return X(i) + ',' + Y(r2ffNum(r.ultra_net)); }).join(' ');
     f += '<polygon points="' + x0 + ',' + ymid + ' ' + pMain + ' ' + x1 + ',' + ymid + '" class="r2-ff-area"/>';
-    f += '<polyline points="' + pMain + '" class="r2-ff-line r2-ff-main"/>';
-    f += '<polyline points="' + pUltra + '" class="r2-ff-line r2-ff-ultra"/>';
+    f += '<polyline points="' + pMain + '" class="r2-ff-line r2-ff-main" data-tip="' + tipAttr('主力净流入 (分时)') + '"/>';
+    f += '<polyline points="' + pUltra + '" class="r2-ff-line r2-ff-ultra" data-tip="' + tipAttr('超大单净流入 (分时)') + '"/>';
     [0, Math.floor(rows.length / 2), rows.length - 1].forEach(function (i) {
       f += '<text x="' + X(i) + '" y="' + (y1 + 14) + '" class="r2-ff-xl">' + r2esc(rows[i].t || '') + '</text>';
     });
@@ -472,7 +472,8 @@ function r2ffDailySVG(rows) {
         var v = r2ffNum(r[pair[0]]);
         if (v == null) return;
         var y = Y(v), h = Math.abs(y - ymid), bx = cx + (k === 0 ? -bw - 1 : 1);
-        f += '<rect x="' + bx + '" y="' + Math.min(y, ymid) + '" width="' + bw + '" height="' + h + '" class="' + pair[1] + (v >= 0 ? ' r2-ff-pos' : ' r2-ff-neg') + '"/>';
+        var lbl = pair[0] === 'main_net' ? '主力净流入' : '超大单净流入';
+        f += '<rect x="' + bx + '" y="' + Math.min(y, ymid) + '" width="' + bw + '" height="' + h + '" class="' + pair[1] + (v >= 0 ? ' r2-ff-pos' : ' r2-ff-neg') + '" data-tip="' + tipAttr((r.d || '') + ' ' + lbl + ' ' + r2f2(v) + ' 亿') + '"/>';
       });
       f += '<text x="' + cx + '" y="' + (y1 + 14) + '" class="r2-ff-xl">' + r2esc(r.d || '') + '</text>';
     });

@@ -85,6 +85,30 @@ window.MACRO_DATA = {
       spark: [2250,2280,2300,2320,2350,2360,2340,2370,2380,2360,2390,2380], source: 'COMEX(示例)' }
   ],
 
+  // ============= 行业论坛 / 会议（策划示例清单，区分近半年已开 + 未来待开） =============
+  // kind 固定 'industry'；region ∈ cn/us/global 用于着色；status 由前端按今天计算（已发生/即将）。
+  industryEvents: [
+    // —— 近半年已发生（2026-01 ~ 2026-07）——
+    { id: 'ind-2026-ces',   date: '2026-01-07', name: 'CES 2026（拉斯维加斯）',            category: '科技/消费电子', region: 'global', type: '展会', summary: '全球消费电子与 AI 终端风向标，芯片/PC/智能硬件集中发布。', tags: ['AI','芯片','消费电子'] },
+    { id: 'ind-2026-davos', date: '2026-01-20', name: '世界经济论坛 2026（达沃斯）',        category: '宏观/全球',     region: 'global', type: '论坛', summary: '全球政经与贸易议程，关注去全球化/供应链/利率走向定调。', tags: ['宏观','全球'] },
+    { id: 'ind-2026-mwc',   date: '2026-03-03', name: '世界移动通信大会 MWC 2026（巴塞罗那）', category: '科技/通信',   region: 'global', type: '展会', summary: '5G-A/6G、端侧 AI、运营商资本开支主题。', tags: ['通信','AI','5G'] },
+    { id: 'ind-2026-cdf',   date: '2026-03-23', name: '中国发展高层论坛 2026（北京）',       category: '宏观/政策',     region: 'cn',     type: '论坛', summary: '两会后高层与经济界对话，释放年度政策与开放信号。', tags: ['宏观','政策'] },
+    { id: 'ind-2026-auto',  date: '2026-04-15', name: '上海国际汽车工业展览会 2026（上海车展）', category: '汽车',     region: 'cn',     type: '展会', summary: '新能源车与智能化密集亮相，价格战/智驾进展观察窗口。', tags: ['汽车','新能源','智能化'] },
+    { id: 'ind-2026-brk',   date: '2026-05-02', name: '伯克希尔·哈撒韦股东大会（奥马哈）',     category: '金融/投资',     region: 'us',     type: '会议', summary: '巴菲特股东信与问答，价值投资与美股展望风向标。', tags: ['价值投资','美股'] },
+    { id: 'ind-2026-lujz',  date: '2026-06-18', name: '陆家嘴论坛 2026（上海）',             category: '金融/政策',     region: 'cn',     type: '论坛', summary: '央行/监管高层出席，金融开放与资本市场改革定调。', tags: ['金融','政策','资本市场'] },
+    { id: 'ind-2026-waic',  date: '2026-07-25', name: '世界人工智能大会 WAIC 2026（上海）',   category: '科技/AI',      region: 'cn',     type: '展会', summary: '大模型/具身智能/AI 基建主线，产业政策与算力需求风向。', tags: ['AI','算力','机器人'] },
+    // —— 未来待开（2026-08 起）——
+    { id: 'ind-2026-digital', date: '2026-08-20', name: '数字中国建设峰会 2026（福州）',      category: '科技/数字政府', region: 'cn',     type: '论坛', summary: '数据要素/政务数字化/信创主线。', tags: ['数据要素','信创','数字政府'] },
+    { id: 'ind-2026-apple',   date: '2026-09-09', name: '苹果秋季发布会（预计）',            category: '科技/消费电子', region: 'us',     type: '发布会', summary: '新机与端侧 AI 功能，果链与消费电子景气观测。', tags: ['消费电子','果链','AI'] },
+    { id: 'ind-2026-cift',    date: '2026-09-03', name: '中国国际服务贸易交易会 服贸会 2026（北京）', category: '贸易/消费', region: 'cn', type: '展会', summary: '服务贸易开放与跨境消费主题。', tags: ['贸易','消费'] },
+    { id: 'ind-2026-nev',     date: '2026-10-15', name: '全国新能源汽车大会（预计）',         category: '汽车/新能源',  region: 'cn',     type: '会议', summary: '新能源车渗透率与出海节奏研判。', tags: ['新能源','汽车'] },
+    { id: 'ind-2026-cie',     date: '2026-11-05', name: '中国国际进口博览会 进博会 2026（上海）', category: '贸易/消费', region: 'cn', type: '展会', summary: '进口与消费提振，外需与开放信号。', tags: ['贸易','消费'] },
+    { id: 'ind-2026-wic',     date: '2026-11-19', name: '世界互联网大会 2026（乌镇）',        category: '科技/互联网',  region: 'cn',     type: '论坛', summary: '数字经济与 AI 治理议程。', tags: ['互联网','数字经济','AI治理'] },
+    { id: 'ind-2026-airshow', date: '2026-11-10', name: '中国航展 珠海航展 2026',            category: '军工/航天',     region: 'cn',     type: '展会', summary: '航空装备与商业航天进展。', tags: ['军工','航天','商业航天'] },
+    { id: 'ind-2026-cewc',    date: '2026-12-10', name: '中央经济工作会议（预计，12月）',      category: '宏观/政策',     region: 'cn',     type: '会议', summary: '定调来年经济工作总基调与政策空间。', tags: ['宏观','政策'] },
+    { id: 'ind-2027-ces',     date: '2027-01-06', name: 'CES 2027（拉斯维加斯）',            category: '科技/消费电子', region: 'global', type: '展会', summary: '次年消费电子与 AI 终端趋势前瞻。', tags: ['AI','消费电子'] }
+  ],
+
   // ============= 经济日历（未来 7-30 天即将发布的重要数据/事件） =============
   // 基准日：2026-07-16。type ∈ 中国 / 美国 / 全球；region 用于卡片着色。
   economicCalendar: [

@@ -12,6 +12,11 @@ var macroRange = '1y';         // '3m' | '6m' | '1y' | '3y' | 'custom'
 var macroManualEvents = [];    // 用户手动录入的政策事件
 var macroCalSubs = {};         // 经济日历订阅 { id: true }
 var macroLastFetched = Date.now(); // 模拟"打开即拉取"的时间戳
+// —— 近期关注筛选 + 实时指标覆盖（刷新后填充）——
+var macroFocusFilter = 'all';  // 'all' | 'policy' | 'industry' | 'calendar'
+var macroLiveIndicators = {};  // key -> {current,prev,yoy,spark,source,live}
+var macroLiveAt = null;        // 真实拉取时间戳(ms)
+var macroLiveSource = null;
 
 var MACRO_MANUAL_KEY = 'macro_manual_events';
 var MACRO_SUB_KEY = 'macro_cal_subs';
@@ -58,7 +63,7 @@ function renderMacroShell() {
     '</div>' +
     // 顶部操作条：刷新数据 + 时间范围
     '<div class="macro-toolbar">' +
-      '<button class="refresh-btn" style="background:#2f7ed8" onclick="refreshMacroData()">🔄 刷新数据</button>' +
+      '<button id="macroRefreshBtn" class="refresh-btn" style="background:#2f7ed8" onclick="refreshMacroData()">🔄 刷新数据</button>' +
       '<span class="macro-range-label">时间范围：</span>' +
       '<span class="macro-range-group">' +
         (d.rangeOptions || []).map(function (r) {
@@ -66,7 +71,8 @@ function renderMacroShell() {
             '" onclick="setMacroRange(\'' + r.key + '\')">' + escapeHTML(r.label) + '</span>';
         }).join('') +
       '</span>' +
-      '<span class="macro-fetched">更新于 ' + fmtTime(macroLastFetched) + '</span>' +
+      '<span id="macroLiveBadge"></span>' +
+      '<span class="macro-fetched" id="macroFetchedLabel">' + fetchedLabelHTML() + '</span>' +
     '</div>' +
     // 三分类 Tab
     '<div class="macro-tabs">' +
@@ -112,10 +118,79 @@ function setMacroRange(range) {
   renderMacroCategory(); // 重渲染指标卡 sparkline
 }
 
-// 刷新数据（模拟按需拉取 + 重戳时间戳）
+// 刷新数据：重排 + 触发真实拉取（有后端则覆盖实时指标）
 function refreshMacroData() {
   macroLastFetched = Date.now();
-  showMacro(macroCat);
+  var btn = document.getElementById('macroRefreshBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '🔄 刷新中…'; }
+  renderMacroCategory(); // 立即重排（不等待网络）
+  fetchMacroLive();
+}
+
+// 时间戳展示：有实时数据则标"实时更新于"，否则"更新于"
+function fetchedLabelHTML() {
+  if (macroLiveAt) return '实时更新于 ' + fmtTime(macroLiveAt);
+  return '更新于 ' + fmtTime(macroLastFetched);
+}
+
+function updateMacroFetchedLabel() {
+  var el = document.getElementById('macroFetchedLabel');
+  if (el) el.innerHTML = fetchedLabelHTML();
+  var badge = document.getElementById('macroLiveBadge');
+  if (badge) badge.innerHTML = macroLiveAt ? '<span class="macro-live-badge">● 实时</span>' : '';
+}
+
+// 轻量 toast（无外部依赖）
+function macroToast(msg) {
+  var t = document.getElementById('macroToast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'macroToast';
+    t.className = 'macro-toast';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(macroToast._t);
+  macroToast._t = setTimeout(function () { t.classList.remove('show'); }, 2600);
+}
+
+// 调用后端 /api/fetch_macro 拉取实时指标；失败/离线则保持示例数据
+function fetchMacroLive() {
+  function restoreBtn() {
+    var btn = document.getElementById('macroRefreshBtn');
+    if (btn) { btn.disabled = false; btn.textContent = '🔄 刷新数据'; }
+  }
+  try {
+    fetch('/api/fetch_macro', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        restoreBtn();
+        if (d && d.indicators && Object.keys(d.indicators).length) {
+          macroLiveIndicators = d.indicators;
+          macroLiveAt = d.fetchedAt || Date.now();
+          macroLiveSource = d.source || 'akshare';
+          updateMacroFetchedLabel();
+          if (macroCat === 'china' || macroCat === 'global') renderMacroCategory();
+          macroToast('已更新实时宏观指标（' + (d.coverage || Object.keys(d.indicators).length) + '）');
+        } else {
+          updateMacroFetchedLabel();
+          macroToast('暂无可用的实时宏观数据，使用示例数据');
+        }
+      })
+      .catch(function () {
+        restoreBtn();
+        updateMacroFetchedLabel();
+        // file:// 或无后端：静默保持示例数据
+      });
+  } catch (e) {
+    restoreBtn();
+    updateMacroFetchedLabel();
+  }
 }
 
 // ============= 分类内容渲染 =============
@@ -131,11 +206,14 @@ function renderMacroCategory() {
 function renderChinaMacro() {
   const d = getMacroData();
   let html = renderIndicatorSection(d.chinaIndicators || [], '中国宏观指标', 'cn');
+  // 巴菲特指数（总市值 / GDP）· 带图
+  html += panelCard('📈 巴菲特指数（总市值 / GDP · 2011–2025）', renderBuffettIndicatorCard());
   // 复用原「国家政策」7 张卡（仅内部渲染，无独立 header/返回）
   const np = getNationalPolicyData();
   html +=
     panelCard('政策事件时间轴', renderPolicyTimeline(np.timeline)) +
     panelCard('五年规划对比（' + escapeHTML(np.fiveYearPlans.compare || '') + '）', renderFiveYearPlanCompare(np.fiveYearPlans)) +
+    panelCard('📜 重点规划逐字对比（十二五→十三五→十四五 · 15年）', renderPlanLiteralDiff()) +
     panelCard('中央经济工作会议基调', renderCewc(np.cewc)) +
     panelCard('💰 货币政策 · 利率与汇率变化', renderMonetaryPolicy(np.monetaryPolicy)) +
     panelCard('两会落实', renderLiangHui(np.lianghui)) +
@@ -204,22 +282,26 @@ function renderIndicatorSection(indicators, title, region) {
 
 function renderIndicatorCard(it, region) {
   region = region || 'china';
-  // 更新标记：拉取时间在 24h 内 → 蓝色圆点
-  const fresh = (Date.now() - macroLastFetched) < 24 * 3600 * 1000;
-  const dot = fresh ? '<span class="macro-update-dot" title="最近已更新"></span>' : '';
+  // 实时覆盖：刷新后若后端返回该指标，则使用实时值
+  var live = (typeof macroLiveIndicators !== 'undefined' && macroLiveIndicators[it.key]) || null;
+  var current = live ? live.current : it.current;
+  var prev = live ? live.prev : it.prev;
+  var yoy = live ? live.yoy : it.yoy;
+  var spark = (live && live.spark && live.spark.length) ? live.spark : it.spark;
+  var dot = live ? '<span class="macro-live-dot" title="实时数据 (akshare)"></span>' : '';
   // 同比配色
-  const yoyCls = /[↑+]|利好|走强|宽松|放量|净流入|回落|降温|走弱/.test(it.yoy) ? 'macro-yoy-up' :
-                 (/[↓-]/.test(it.yoy) ? 'macro-yoy-down' : 'macro-yoy-flat');
-  const sliced = sliceTrend(it.spark || [], macroRange);
-  const spark = renderSparkline(sliced);
-  const note = it.source ? '<div class="macro-ind-src">' + escapeHTML(it.source) + '</div>' : '';
-  return '<div class="macro-ind-card macro-ind-clickable" onclick="showMacroIndicatorDetail(\'' + region + '\',\'' + it.key + '\')" title="点击查看 12 个月趋势与时间点细节">' +
+  var yoyCls = /[↑+]|利好|走强|宽松|放量|净流入|回落|降温|走弱/.test(yoy) ? 'macro-yoy-up' :
+                 (/[↓-]/.test(yoy) ? 'macro-yoy-down' : 'macro-yoy-flat');
+  var sliced = sliceTrend(spark || [], macroRange);
+  var sparkSvg = renderSparkline(sliced);
+  var note = (live ? 'akshare 实时' : it.source) ? '<div class="macro-ind-src">' + escapeHTML(live ? 'akshare 实时' : it.source) + '</div>' : '';
+  return '<div class="macro-ind-card macro-ind-clickable' + (live ? ' macro-ind-live' : '') + '" onclick="showMacroIndicatorDetail(\'' + region + '\',\'' + it.key + '\')" title="点击查看 12 个月趋势与时间点细节">' +
     dot +
     '<div class="macro-ind-name">' + escapeHTML(it.name) + '</div>' +
-    '<div class="macro-ind-current">' + escapeHTML(it.current) + '</div>' +
-    '<div class="macro-ind-row"><span class="macro-ind-k">前值</span><span>' + escapeHTML(it.prev) + '</span></div>' +
-    '<div class="macro-ind-row"><span class="macro-ind-k">同比</span><span class="' + yoyCls + '">' + escapeHTML(it.yoy) + '</span></div>' +
-    '<div class="macro-ind-spark">' + spark + '</div>' +
+    '<div class="macro-ind-current">' + escapeHTML(current) + '</div>' +
+    '<div class="macro-ind-row"><span class="macro-ind-k">前值</span><span>' + escapeHTML(prev) + '</span></div>' +
+    '<div class="macro-ind-row"><span class="macro-ind-k">同比</span><span class="' + yoyCls + '">' + escapeHTML(yoy) + '</span></div>' +
+    '<div class="macro-ind-spark">' + sparkSvg + '</div>' +
     note +
     '<div class="macro-ind-more">查看 12 月趋势详情 ›</div>' +
   '</div>';
@@ -244,6 +326,15 @@ function closeMacroModal() {
 
 function renderMacroIndicatorDetailHTML(it) {
   const d = getMacroData();
+  // 实时覆盖
+  const live = (typeof macroLiveIndicators !== 'undefined' && macroLiveIndicators[it.key]) || null;
+  if (live) {
+    it = Object.assign({}, it, {
+      current: live.current, prev: live.prev, yoy: live.yoy,
+      spark: (live.spark && live.spark.length) ? live.spark : it.spark,
+      source: 'akshare 实时'
+    });
+  }
   const labels = d.monthLabels || [];
   const history = (it.spark || []).map(function (v, i) {
     return { date: labels[i] || ('M' + (i + 1)), value: v };
@@ -367,18 +458,18 @@ function renderPolicyEvents() {
   const d = getMacroData();
   let html = '';
 
-  // 1) 最近更新区块（24h 内更新的指标）
-  html += '<div class="panel-card"><div class="panel-card-title">🔵 最近更新（过去 24 小时内）</div>';
-  html += renderRecentUpdated();
+  // 1) 近期关注（优先：未来即将发生 + 近半年已发生，按时间排序）
+  html += '<div class="panel-card"><div class="panel-card-title">📌 近期关注（未来即将发生 + 近半年已发生，按时间排序）</div>';
+  html += renderNearTermFocus();
   html += '</div>';
 
-  // 2) 政策事件列表（合并中国 + 美国时间轴）
-  html += '<div class="panel-card"><div class="panel-card-title">政策事件（中国 + 美国 · 倒序）</div>';
+  // 2) 全部事件时间线（政策 + 行业论坛 + 手动，倒序）
+  html += '<div class="panel-card"><div class="panel-card-title">全部事件时间线（中国政策 + 美国政策 + 行业论坛 + 手动）</div>';
   html += renderCombinedEvents();
   html += '</div>';
 
   // 3) 用户手动录入
-  html += '<div class="panel-card"><div class="panel-card-title">➕ 手动录入政策事件</div>';
+  html += '<div class="panel-card"><div class="panel-card-title">➕ 手动录入政策 / 行业事件</div>';
   html += renderManualEntryForm();
   html += '</div>';
 
@@ -390,40 +481,131 @@ function renderPolicyEvents() {
   return html;
 }
 
-// 最近更新列表
-function renderRecentUpdated() {
-  const d = getMacroData();
-  const fresh = (Date.now() - macroLastFetched) < 24 * 3600 * 1000;
-  if (!fresh) return '<div class="placeholder-empty">无新更新</div>';
-  const all = (d.chinaIndicators || []).concat(d.globalIndicators || []);
-  const items = all.map(function (it) {
-    return '<span class="macro-recent-item"><span class="macro-update-dot"></span>' +
-      escapeHTML(it.name) + ' <b>' + escapeHTML(it.current) + '</b></span>';
-  }).join('');
-  return '<div class="macro-recent-row">' + items + '</div>';
+// 日期解析：'YYYY-MM' / 'YYYY-MM-DD' → 时间戳；范围(如 2026-2030)或非日期 → null
+function parseYM(s) {
+  if (!s || typeof s !== 'string') return null;
+  s = s.trim();
+  if (s === '待定' || s === '') return null;
+  const m = s.match(/^(\d{4})[-/](\d{1,2})(?:[-/](\d{1,2}))?/);
+  if (!m) return null;
+  const y = +m[1], mo = (+m[2]) - 1, dd = m[3] ? +m[3] : 1;
+  if (mo < 0 || mo > 11 || dd < 1 || dd > 31) return null;
+  const t = new Date(y, mo, dd).getTime();
+  return isNaN(t) ? null : t;
 }
 
-// 合并中国 + 美国政策时间轴为统一事件列表
+// 计算事项状态：即将 / 近半年已发生 / 已发生(更早)
+function macroItemStatus(dateStr) {
+  const t = parseYM(dateStr);
+  if (!t) return { isFuture: false, status: 'past', ts: 0 };
+  const now = Date.now();
+  const half = 182 * 24 * 3600 * 1000;
+  if (t > now) return { isFuture: true, status: 'soon', ts: t };
+  if (now - t <= half) return { isFuture: false, status: 'recent', ts: t };
+  return { isFuture: false, status: 'past', ts: t };
+}
+
+// 近期关注：合并 政策 + 行业论坛 + 经济日历，仅保留「即将 + 近半年已发生」，按时间排序
+function renderNearTermFocus() {
+  const d = getMacroData();
+  const np = getNationalPolicyData();
+  const up = getUSPolicyData();
+  let items = [];
+  (np.timeline || []).forEach(function (e) {
+    items.push({ kind: 'policy', region: 'cn', date: e.date, type: e.type, name: e.name, summary: e.summary });
+  });
+  (up.timeline || []).forEach(function (e) {
+    items.push({ kind: 'policy', region: 'us', date: e.date, type: e.type, name: e.name, summary: e.summary });
+  });
+  (d.industryEvents || []).forEach(function (e) {
+    items.push({ kind: 'industry', region: e.region || 'cn', date: e.date, type: e.type || '论坛', name: e.name, summary: e.summary, tags: e.tags });
+  });
+  (d.economicCalendar || []).forEach(function (c) {
+    items.push({ kind: 'calendar', region: c.region || 'cn', date: c.date, type: c.type, name: c.event, summary: c.note });
+  });
+
+  // 过滤：仅 即将 + 近半年已发生；并按 kind 过滤
+  items = items.filter(function (it) {
+    const st = macroItemStatus(it.date);
+    if (st.status === 'past') return false;
+    if (macroFocusFilter !== 'all' && it.kind !== macroFocusFilter) return false;
+    return true;
+  });
+
+  // 排序：即将(升序) → 近半年已发生(降序)
+  items.sort(function (a, b) {
+    const sa = macroItemStatus(a.date), sb = macroItemStatus(b.date);
+    const fa = sa.isFuture ? 0 : 1, fb = sb.isFuture ? 0 : 1;
+    if (fa !== fb) return fa - fb;
+    if (fa === 0) return sa.ts - sb.ts;   // 即将：越早越靠前
+    return sb.ts - sa.ts;                  // 已发生：越新越靠前
+  });
+
+  const chips = [['all', '全部'], ['policy', '政策'], ['industry', '行业论坛'], ['calendar', '经济日历']];
+  const chipHtml = '<div class="macro-focus-chips">' + chips.map(function (c) {
+    return '<span class="macro-focus-chip' + (c[0] === macroFocusFilter ? ' active' : '') +
+      '" onclick="setMacroFocusFilter(\'' + c[0] + '\')">' + escapeHTML(c[1]) + '</span>';
+  }).join('') + '</div>';
+
+  if (!items.length) return chipHtml + '<div class="placeholder-empty">当前筛选下暂无近期关注事项</div>';
+
+  const list = items.map(function (it) {
+    const st = macroItemStatus(it.date);
+    const badgeCls = st.isFuture ? 'mf-soon' : 'mf-recent';
+    const badgeTxt = st.isFuture ? '即将' : '近半年已发生';
+    const rc = it.region === 'cn' ? 'me-cn' : it.region === 'us' ? 'me-us' : it.region === 'global' ? 'me-global' : 'me-manual';
+    const kindTxt = it.kind === 'policy' ? '政策' : it.kind === 'industry' ? '行业' : '日历';
+    const tags = (it.tags || []).map(function (t) {
+      return '<span class="macro-ev-tag">' + escapeHTML(t) + '</span>';
+    }).join('');
+    return '<div class="macro-focus-item">' +
+      '<span class="mf-badge ' + badgeCls + '">' + badgeTxt + '</span>' +
+      '<div class="macro-focus-body">' +
+        '<div class="macro-focus-head">' +
+          '<span class="mf-kind mf-kind-' + it.kind + '">' + kindTxt + '</span>' +
+          '<span class="macro-ev-name">' + escapeHTML(it.name) + '</span>' +
+          '<span class="macro-ev-date">' + escapeHTML(it.date) + '</span>' +
+        '</div>' +
+        (it.summary ? '<div class="macro-ev-summary">' + escapeHTML(it.summary) + '</div>' : '') +
+        (tags ? '<div class="macro-ev-tags">' + tags + '</div>' : '') +
+      '</div>' +
+    '</div>';
+  }).join('');
+  return chipHtml + '<div class="macro-focus-list">' + list + '</div>';
+}
+
+function setMacroFocusFilter(f) {
+  macroFocusFilter = f;
+  const root = document.getElementById('macro-category-root');
+  if (root) renderMacroCategory();
+}
+
+// 合并中国 + 美国政策时间轴 + 行业论坛 + 手动 为统一事件列表
 function renderCombinedEvents() {
   const np = getNationalPolicyData();
   const up = getUSPolicyData();
+  const d = getMacroData();
   let events = [];
   (np.timeline || []).forEach(function (e) {
-    events.push({ region: 'cn', regionLabel: '中国', date: e.date, type: e.type, name: e.name, summary: e.summary });
+    events.push({ kind: 'policy', region: 'cn', regionLabel: '中国', date: e.date, type: e.type, name: e.name, summary: e.summary });
   });
   (up.timeline || []).forEach(function (e) {
-    events.push({ region: 'us', regionLabel: '美国', date: e.date, type: e.type, name: e.name, summary: e.summary });
+    events.push({ kind: 'policy', region: 'us', regionLabel: '美国', date: e.date, type: e.type, name: e.name, summary: e.summary });
   });
-  // 手动事件（最新在上）
+  (d.industryEvents || []).forEach(function (e) {
+    events.push({ kind: 'industry', region: e.region || 'cn', regionLabel: ({ cn: '中国', us: '美国', global: '全球' })[e.region] || '全球', date: e.date, type: e.type || '论坛', name: e.name, summary: e.summary, tags: e.tags });
+  });
+  // 手动事件
   macroManualEvents.forEach(function (e) {
-    events.push({ region: 'manual', regionLabel: '手动', date: e.date || '—', type: e.impact || '中性', name: e.title, summary: e.summary, tags: e.tags, manual: true });
+    events.push({ kind: 'manual', region: 'manual', regionLabel: '手动', date: e.date || '—', type: e.impact || '中性', name: e.title, summary: e.summary, tags: e.tags });
   });
-  // 按日期倒序（字符串比较近似，YYYY-MM 在前）
+  // 按日期倒序
   events.sort(function (a, b) { return String(b.date) > String(a.date) ? 1 : -1; });
 
   if (!events.length) return '<div class="placeholder-empty">暂无数据</div>';
   const items = events.map(function (ev) {
-    const rc = ev.region === 'cn' ? 'me-cn' : ev.region === 'us' ? 'me-us' : 'me-manual';
+    const rc = ev.region === 'cn' ? 'me-cn' : ev.region === 'us' ? 'me-us' : ev.region === 'global' ? 'me-global' : 'me-manual';
+    const kindTxt = ev.kind === 'policy' ? '政策' : ev.kind === 'industry' ? '行业' : '手动';
     const tags = (ev.tags || []).map(function (t) {
       return '<span class="macro-ev-tag">' + escapeHTML(t) + '</span>';
     }).join('');
@@ -431,6 +613,7 @@ function renderCombinedEvents() {
       '<span class="macro-ev-dot ' + rc + '"></span>' +
       '<div class="macro-ev-body">' +
         '<div class="macro-ev-head">' +
+          '<span class="mf-kind mf-kind-' + ev.kind + '">' + kindTxt + '</span>' +
           '<span class="macro-ev-region ' + rc + '">' + escapeHTML(ev.regionLabel) + '</span>' +
           '<span class="macro-ev-type">' + escapeHTML(ev.type) + '</span>' +
           '<span class="macro-ev-name">' + escapeHTML(ev.name) + '</span>' +

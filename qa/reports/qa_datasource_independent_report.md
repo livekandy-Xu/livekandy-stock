@@ -9,13 +9,13 @@
   [PASS] A1: node --check js/merge_cache.js
   [PASS] A1: node --check js/panels.js
   [PASS] A1: python ast.parse fetch_data.py  | via python
-  [FAIL] A2: 14 文件拼接 vm 加载无抛错  | stockinsight-bundle.js:111558
+  [FAIL] A2: 14 文件拼接 vm 加载无抛错  | stockinsight-bundle.js:112550
     renderIndustryPlaceholder: renderIndustryPlaceholder,
                                ^
 
 ReferenceError: renderIndustryPlaceholder is not defined
-    at stockinsight-bundle.js:111558:32
-    at stockinsight-bundle.js:111570:3
+    at stockinsight-bundle.js:112550:32
+    at stockinsight-bundle.js:112562:3
     at Script.runInContext (node:vm:149:12)
     at Object.runInContext (node:vm:301:6)
     at Object.<anonymous> (D:\WorkBuddy\StockInsight\qa_datasource_independent.cjs:181:6)

@@ -625,6 +625,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .op-mark-btn.op-mk-bear.active { background:#fdecea; }
 .op-mark-btn.op-mk-mid.active { background:#eef1f2; }
 
+/* 手动录入舆论备注文本框 */
+.op-note-area { width:100%; min-height:64px; margin:6px 0 4px; padding:8px 10px; border:1px solid #e3ddcf; border-radius:8px; background:#fffdf7; color:#3a342b; font-size:13px; font-family:inherit; resize:vertical; line-height:1.5; box-sizing:border-box; }
+.op-note-area:focus { outline:none; border-color:#caa45a; box-shadow:0 0 0 2px rgba(202,164,90,.18); }
+.op-note-hint { font-size:11px; color:#9a9384; margin-top:2px; }
+
 .op-report-head { display:flex; align-items:center; gap:8px; }
 .op-rating { font-size:12px; font-weight:700; padding:1px 8px; border-radius:4px; }
 .op-rating-bull { color:#c0392b; background:#fdecea; }
@@ -711,6 +716,37 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .macro-ev-summary { font-size:12px; color:#666; line-height:1.6; margin-top:2px; }
 .macro-ev-tags { margin-top:4px; display:flex; gap:5px; flex-wrap:wrap; }
 .macro-ev-tag { font-size:11px; background:#eef3f8; color:#2f7ed8; padding:1px 8px; border-radius:10px; }
+
+/* 近期关注（优先区块） */
+.macro-focus-chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+.macro-focus-chip { font-size:12px; padding:3px 12px; border-radius:14px; border:1px solid #d8dee6; color:#666; cursor:pointer; background:#fff; transition:all .15s; }
+.macro-focus-chip:hover { border-color:#2f7ed8; color:#2f7ed8; }
+.macro-focus-chip.active { background:#2f7ed8; border-color:#2f7ed8; color:#fff; }
+.macro-focus-list { display:flex; flex-direction:column; gap:8px; }
+.macro-focus-item { display:flex; gap:10px; align-items:flex-start; border:1px solid #eef1f5; border-radius:8px; padding:9px 11px; background:#fcfdfe; }
+.macro-focus-item:hover { border-color:#cfd8e3; }
+.mf-badge { font-size:11px; font-weight:600; padding:2px 9px; border-radius:10px; flex:none; margin-top:1px; white-space:nowrap; }
+.mf-badge.mf-soon { background:#fff4e0; color:#c8841a; border:1px solid #f3d9a8; }
+.mf-badge.mf-recent { background:#e8f1fb; color:#2f6fb8; border:1px solid #c4dcf3; }
+.macro-focus-body { flex:1; min-width:0; }
+.macro-focus-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.mf-kind { font-size:10px; font-weight:700; padding:1px 7px; border-radius:8px; flex:none; }
+.mf-kind-policy { background:#e8f1fb; color:#2f6fb8; }
+.mf-kind-industry { background:#efeafb; color:#7a52c7; }
+.mf-kind-manual { background:#fdf0dc; color:#c8841a; }
+.mf-kind-calendar { background:#e6f6ec; color:#2e9e5b; }
+
+/* 实时指标标记 */
+.macro-live-dot { position:absolute; top:8px; right:8px; width:8px; height:8px; border-radius:50%; background:#27ae60; box-shadow:0 0 0 3px rgba(39,174,96,0.18); animation:pulseDot 1.6s infinite; }
+@keyframes pulseDot { 0%{box-shadow:0 0 0 2px rgba(39,174,96,0.30);} 70%{box-shadow:0 0 0 6px rgba(39,174,96,0);} 100%{box-shadow:0 0 0 2px rgba(39,174,96,0);} }
+.macro-live-badge { font-size:11px; font-weight:600; color:#27ae60; margin-right:8px; }
+.macro-ind-live { border-color:#bfe6cc !important; }
+.me-global { background:#7a52c7; }
+.macro-ev-region.me-global { background:#7a52c7; }
+
+/* 轻量 toast */
+.macro-toast { position:fixed; left:50%; bottom:32px; transform:translateX(-50%) translateY(12px); background:rgba(30,41,59,.94); color:#fff; font-size:13px; padding:9px 18px; border-radius:20px; opacity:0; pointer-events:none; transition:all .25s; z-index:9999; }
+.macro-toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
 
 /* 手动录入表单 */
 .macro-form { display:flex; flex-direction:column; gap:8px; max-width:640px; }
@@ -828,6 +864,17 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .cel-tag.on { background:#2f7ed8; color:#fff; }
 .cel-link { background:#fdeede; color:#a35a00; padding:2px 8px; border-radius:6px; }
 .cel-links { color:#a35a00; }
+/* 方向性判断（看多=红 / 看空=绿 / 中性=灰） */
+.cel-desc { font-size:13px; color:#667; line-height:1.7; margin:8px 0 4px; background:#f7f9fc; border-left:3px solid #2f7ed8; padding:8px 12px; border-radius:6px; }
+.cel-desc b { color:#2f7ed8; }
+.cel-stance-overview { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:10px 0 6px; }
+.cel-ov-label { font-size:13px; font-weight:600; color:#445; }
+.cel-st { display:inline-block; font-size:12px; font-weight:600; padding:2px 10px; border-radius:12px; border:1px solid transparent; }
+.cel-st-lg { font-size:14px; padding:4px 14px; margin:8px 0 4px; }
+.cel-st-bull { background:rgba(231,76,60,.12); color:#e74c3c; border-color:rgba(231,76,60,.4); }
+.cel-st-bear { background:rgba(39,174,96,.12); color:#27ae60; border-color:rgba(39,174,96,.4); }
+.cel-st-mid  { background:#f0f0f3; color:#777; border-color:#ddd; }
+.cel-stance-note { font-size:13px; color:#445; line-height:1.7; background:#fbfcfe; border:1px solid #eef; border-radius:8px; padding:8px 12px; margin:6px 0 10px; }
 mark { background:#fff3a8; padding:0 2px; border-radius:3px; }
 
 /* 弹层 */

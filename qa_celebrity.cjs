@@ -46,23 +46,27 @@ function check(name, cond, extra) {
 function count(h, sub) { return h.split(sub).length - 1; }
 
 console.log('=== 用例1：数据模型 ===');
-check('CELEBRITY_DATA 加载，7 位预置名人', ctx.CELEBRITY_DATA.people.length === 7, ctx.CELEBRITY_DATA.people.length);
-check('12 条代表言论', ctx.CELEBRITY_DATA.quotes.length === 12, ctx.CELEBRITY_DATA.quotes.length);
+check('CELEBRITY_DATA 加载，9 位预置名人', ctx.CELEBRITY_DATA.people.length === 9, ctx.CELEBRITY_DATA.people.length);
+check('18 条代表言论', ctx.CELEBRITY_DATA.quotes.length === 18, ctx.CELEBRITY_DATA.quotes.length);
 check('主题词表含 估值/周期/风控/行业/心态/宏观', ctx.CELEBRITY_DATA.themeVocab.join(',') === '估值,周期,风控,行业,心态,宏观');
+check('含 李大霄/任泽平 且均带 stance', (function(){var ps=ctx.CELEBRITY_DATA.people;var li=ps.filter(function(p){return p.id==='lidaxiao';})[0];var re=ps.filter(function(p){return p.id==='renzeping';})[0];return li&&re&&li.stance&&re.stance&&li.stanceNote&&re.stanceNote;})());
+check('新增 6 条近期方向性言论(cq13~cq18)', ctx.CELEBRITY_DATA.quotes.filter(function(q){return ['cq13','cq14','cq15','cq16','cq17','cq18'].indexOf(q.id)>=0;}).length===6);
 
 console.log('=== 用例2：列表页渲染 ===');
 ctx.showCelebrity();
 const boxHtml = getEl('celBox')._h;
 check('渲染标题「财经名人言论」', boxHtml.indexOf('财经名人言论') >= 0);
-check('默认展示全部 12 张卡片', count(boxHtml, "class=\"cel-card\"") === 12, count(boxHtml, "class=\"cel-card\""));
+check('默认展示全部 18 张卡片', count(boxHtml, "class=\"cel-card\"") === 18, count(boxHtml, "class=\"cel-card\""));
 check('含搜索框与收藏夹按钮', boxHtml.indexOf('cel-search') >= 0 && boxHtml.indexOf('收藏夹') >= 0);
+check('含方向总览与描述(聚焦方向性判断)', boxHtml.indexOf('方向总览') >= 0 && boxHtml.indexOf('方向性判断') >= 0);
+check('卡片含立场徽标(看多/中性)', /cel-st-(bull|mid|bear)/.test(boxHtml));
 
 console.log('=== 用例3：按名人筛选 ===');
 ctx.celSetFilter('person', 'buffett');
 let h = getEl('celBox')._h;
 check('巴菲特过滤 → 2 条', count(h, "class=\"cel-card\"") === 2, count(h, "class=\"cel-card\""));
 ctx.celSetFilter('person', null);
-check('清空筛选 → 回到 12 条', count(getEl('celBox')._h, 'class="cel-card"') === 12);
+check('清空筛选 → 回到 18 条', count(getEl('celBox')._h, 'class="cel-card"') === 18);
 
 console.log('=== 用例4：按主题筛选 ===');
 ctx.celSetFilter('theme', '估值');
@@ -81,13 +85,13 @@ ctx.celToggleFavs();
 h = getEl('celBox')._h;
 check('收藏夹（无收藏）→ 占位提示', h.indexOf('没有匹配') >= 0);
 ctx.celToggleFavs();
-check('退出收藏夹 → 恢复 12 条', count(getEl('celBox')._h, 'class="cel-card"') === 12);
+check('退出收藏夹 → 恢复 18 条', count(getEl('celBox')._h, 'class="cel-card"') === 18);
 
 console.log('=== 用例7：添加名人（持久化） ===');
 getEl('cpName').value = '邱国鹭'; getEl('cpAvatar').value = '🦉';
 getEl('cpBio').value = '高毅资产董事长'; getEl('cpTags').value = '价值投资,低估值';
 ctx.celSubmitPerson();
-check('名人增至 8 位', ctx.getCelPeople().length === 8, ctx.getCelPeople().length);
+check('名人增至 10 位', ctx.getCelPeople().length === 10, ctx.getCelPeople().length);
 check('CELE_UI.person 切到新名人', ctx.CEL_UI.person && ctx.CEL_UI.person.indexOf('u_') === 0);
 check('新名人已持久化(localStorage)', JSON.parse(store.get('stockinsight_cel_people') || '[]').length === 1);
 
@@ -96,7 +100,7 @@ getEl('cqPerson').value = 'buffett';
 getEl('cqContent').value = '这是一条唯一测试言论xyz123';
 getEl('cqDate').value = '2026-07-15'; getEl('cqPlatform').value = '测试来源';
 ctx.celSubmitQuote();
-check('言论增至 13 条', ctx.getCelQuotes().length === 13, ctx.getCelQuotes().length);
+check('言论增至 19 条', ctx.getCelQuotes().length === 19, ctx.getCelQuotes().length);
 const dup = ctx.celDedupCheck('价格是你付出的，价值是你得到的。要在别人贪婪时恐惧');
 check('去重检测：相似内容识别为非空', dup != null);
 const noDup = ctx.celDedupCheck('完全不相关的一句话abcde');

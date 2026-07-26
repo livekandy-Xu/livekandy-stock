@@ -25,7 +25,7 @@
   [PASS] R-A: renderForwardPECard(用例A)  | len=1217
   [PASS] R-B: renderForwardPECard(用例B)  | len=1152
   [PASS] R-C: renderForwardPECard(用例C)  | len=54
-  [PASS] P: tab-fund innerHTML 含「预期市盈率」  | len=12298
+  [PASS] P: tab-fund innerHTML 含「预期市盈率」  | len=12367
   [PASS] P: tab-fund innerHTML 含 8.26（新卡已接入面板）  | 命中8.26=true
   [PASS] P: tab-fund innerHTML 含「核心估值」（既有估值卡未被破坏）
   [PASS] P: tab-fund innerHTML 含「分红回报」（既有分红卡未被破坏）
