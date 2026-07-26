@@ -12,7 +12,7 @@ const NOTE_TAG_SELL = 'sell';
 const NOTE_STORE_KEY = 'stockinsight_notes';
 
 // 编辑器/筛选运行时状态（单脚本闭包内持久）
-let noteEditor = { id: null, type: NOTE_TYPE_STOCK, symbol: null, tag: null, _title: '', _content: '' };
+let noteEditor = { id: null, type: NOTE_TYPE_STOCK, symbol: null, tag: null, tags: [], _content: '' };
 let currentNotesFilter = '__all__'; // __all__ | market | thought | <symbol>
 let notesReturnTo = null;           // 从个股详情进入时，返回目标股 id
 
@@ -147,7 +147,7 @@ function noteCardHTML(n) {
       tagHTML +
       (dateStr ? '<span class="note-date">' + dateStr + '</span>' : '') +
     '</div>' +
-    (n.title ? '<div class="note-title">' + noteEscape(n.title) + '</div>' : '') +
+    ((n.tags && n.tags.length) ? '<div class="note-tags">' + n.tags.map(function (t) { return '<span class="note-tag-pill">' + noteEscape(t) + '</span>'; }).join('') + '</div>' : '') +
     '<div class="note-body">' + noteEscape(n.content || '').replace(/\n/g, '<br>') + '</div>' +
     '<div class="note-actions">' +
       '<span class="note-link" onclick="noteShowEditor(\'' + n.id + '\', null)">编辑</span>' +
@@ -165,7 +165,7 @@ function noteShowEditor(editId, presetSymbol) {
     type: editing ? editing.type : NOTE_TYPE_STOCK,
     symbol: editing ? editing.symbol : (presetSymbol || ((typeof allStocks !== 'undefined' && allStocks[0]) ? allStocks[0].symbol : null)),
     tag: editing ? editing.tag : null,
-    _title: editing ? (editing.title || '') : '',
+    tags: editing ? (editing.tags || []) : [],
     _content: editing ? (editing.content || '') : ''
   };
 
@@ -181,7 +181,6 @@ function noteEditorHTML(editing) {
       noteEscape(s.name) + '（' + s.symbol + '）</option>'
   ).join('');
 
-  const titleVal = editing ? noteEscape(editing.title || '') : noteEscape(noteEditor._title || '');
   const contentVal = editing ? noteEscape(editing.content || '') : noteEscape(noteEditor._content || '');
 
   return '<div class="note-editor">' +
@@ -199,10 +198,7 @@ function noteEditorHTML(editing) {
         '<span class="note-tag-btn ' + (noteEditor.tag === NOTE_TAG_SELL ? 'active sell' : '') + '" onclick="noteSetTag(\'' + NOTE_TAG_SELL + '\')">卖</span>' +
         '<span class="note-tag-btn ' + (!noteEditor.tag ? 'active' : '') + '" onclick="noteSetTag(null)">无</span>' +
       '</div>' +
-    '</div>' +
-    '<div class="note-field">' +
-      '<label>标题（可选）</label>' +
-      '<input type="text" id="noteTitleInput" placeholder="一句话概括，如：跌破买入价加仓" value="' + titleVal + '">' +
+      noteTagsAreaHTML() +
     '</div>' +
     '<div class="note-field">' +
       '<label>内容</label>' +
@@ -216,15 +212,14 @@ function noteEditorHTML(editing) {
 }
 
 function noteCaptureInputs() {
-  const t = document.getElementById('noteTitleInput');
   const c = document.getElementById('noteContentInput');
-  if (t) noteEditor._title = t.value;
   if (c) noteEditor._content = c.value;
 }
 
 function noteSetType(type) {
   noteCaptureInputs();
   noteEditor.type = type;
+  if (type !== NOTE_TYPE_STOCK) noteEditor.tags = [];
   noteShowEditor(noteEditor.id, null);
 }
 
@@ -234,12 +229,93 @@ function noteSetTag(tag) {
   noteShowEditor(noteEditor.id, null);
 }
 
+// ---------- 自由多标签（标签功能） ----------
+// 标签是任意文本，可在写笔记时从已有标签里选择，或输入新建；一个股票可带多个标签。
+function getAllNoteTags() {
+  const notes = loadNotes();
+  const seen = {};
+  notes.forEach(n => (n.tags || []).forEach(t => { if (t) seen[t] = 1; }));
+  return Object.keys(seen).sort((a, b) => a.localeCompare(b, 'zh'));
+}
+
+function getTagsForStock(symbol) {
+  if (!symbol) return [];
+  const notes = loadNotes().filter(n => n.type === NOTE_TYPE_STOCK && n.symbol === symbol);
+  const seen = {};
+  notes.forEach(n => (n.tags || []).forEach(t => { if (t) seen[t] = 1; }));
+  const direct = (typeof getStockDirectTags === 'function') ? getStockDirectTags(symbol) : [];
+  direct.forEach(t => { if (t) seen[t] = 1; });
+  return Object.keys(seen).sort((a, b) => a.localeCompare(b, 'zh'));
+}
+
+// 笔记标签 + 个股直接标签 的并集（用于自选股列表的标签筛选条）
+function getAllTagsCombined() {
+  const a = getAllNoteTags();
+  const b = (typeof getAllStockTags === 'function') ? getAllStockTags() : [];
+  const seen = {}; const out = [];
+  a.concat(b).forEach(t => { if (t && !seen[t]) { seen[t] = 1; out.push(t); } });
+  return out.sort((a, b) => a.localeCompare(b, 'zh'));
+}
+
+function noteTagsAreaHTML() {
+  const allTags = getAllNoteTags();
+  const cur = noteEditor.tags || [];
+  const tagChips = cur.map(t =>
+    '<span class="note-tag-chip" role="button" tabindex="0" data-tag="' + noteEscape(t) + '" title="点击移除" ' +
+    'onclick="noteRemoveTag(this.getAttribute(\'data-tag\'))" ' +
+    'onkeydown="if(event.key===\'Enter\')this.click()">' +
+    noteEscape(t) + ' <span class="x">✕</span></span>'
+  ).join('');
+  const suggest = allTags.filter(t => cur.indexOf(t) < 0).map(t =>
+    '<span class="note-tag-chip suggest" role="button" tabindex="0" data-tag="' + noteEscape(t) + '" title="点击添加" ' +
+    'onclick="noteAddTag(this.getAttribute(\'data-tag\'))" ' +
+    'onkeydown="if(event.key===\'Enter\')this.click()">+ ' + noteEscape(t) + '</span>'
+  ).join('');
+  const opts = allTags.map(t => '<option value="' + noteEscape(t) + '">').join('');
+  return '<div class="note-tags-area" id="noteTagsArea">' +
+    '<label>标签（可多选，输入后回车新建，或点选已有；一个股票可带多个标签）</label>' +
+    '<div class="note-tag-input-row">' +
+      '<input type="text" id="noteTagInput" list="noteTagList" placeholder="输入标签后回车添加" ' +
+      'onkeydown="if(event.key===\'Enter\'){event.preventDefault();noteAddTagFromInput();}">' +
+      '<datalist id="noteTagList">' + opts + '</datalist>' +
+      '<button type="button" class="note-tag-add-btn" onclick="noteAddTagFromInput()">添加</button>' +
+    '</div>' +
+    '<div class="note-tags-chips" id="noteTagsChips">' + tagChips + '</div>' +
+    (suggest ? '<div class="note-tags-suggest">已有标签：' + suggest + '</div>' : '') +
+  '</div>';
+}
+
+function noteAddTagFromInput() {
+  const inp = document.getElementById('noteTagInput');
+  if (inp) { const v = inp.value.trim(); if (v) noteAddTag(v); inp.value = ''; }
+}
+
+function noteAddTag(t) {
+  noteCaptureInputs();
+  t = String(t == null ? '' : t).trim();
+  if (!t) return;
+  if ((noteEditor.tags || []).indexOf(t) < 0) noteEditor.tags = (noteEditor.tags || []).concat([t]);
+  noteRenderTagEditor();
+}
+
+function noteRemoveTag(t) {
+  noteCaptureInputs();
+  noteEditor.tags = (noteEditor.tags || []).filter(x => x !== t);
+  noteRenderTagEditor();
+}
+
+function noteRenderTagEditor() {
+  const area = document.getElementById('noteTagsArea');
+  if (!area) { noteShowEditor(noteEditor.id, null); return; }
+  area.outerHTML = noteTagsAreaHTML();
+  const inp = document.getElementById('noteTagInput');
+  if (inp) inp.focus();
+}
+
 function noteFormSave() {
-  const titleEl = document.getElementById('noteTitleInput');
   const contentEl = document.getElementById('noteContentInput');
-  const title = titleEl ? titleEl.value.trim() : '';
   const content = contentEl ? contentEl.value.trim() : '';
-  if (!title && !content) { alert('请至少填写标题或内容'); return; }
+  if (!content) { alert('请填写内容'); return; }
 
   let symbol = null, stockName = null, tag = null;
   if (noteEditor.type === NOTE_TYPE_STOCK) {
@@ -257,7 +333,7 @@ function noteFormSave() {
     symbol: symbol,
     stockName: stockName,
     tag: tag,
-    title: title,
+    tags: (noteEditor.type === NOTE_TYPE_STOCK ? (noteEditor.tags || []).slice() : []),
     content: content,
     createdAt: existing ? (existing.createdAt || Date.now()) : Date.now(),
     updatedAt: Date.now()
@@ -269,12 +345,12 @@ function noteFormSave() {
 function noteCloseEditor() {
   const slot = document.getElementById('notesEditorSlot');
   if (slot) slot.innerHTML = '';
-  noteEditor = { id: null, type: NOTE_TYPE_STOCK, symbol: null, tag: null, _title: '', _content: '' };
+  noteEditor = { id: null, type: NOTE_TYPE_STOCK, symbol: null, tag: null, tags: [], _content: '' };
 }
 
 // ---------- 数据操作（QA 直接调用） ----------
 function createNote(note) {
-  if (!note || (!note.title && !note.content)) return false;
+  if (!note || !note.content) return false;
   const notes = loadNotes();
   const idx = notes.findIndex(n => n.id === note.id);
   if (idx >= 0) notes[idx] = note; else notes.push(note);

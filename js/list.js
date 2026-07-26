@@ -3,7 +3,19 @@ function renderStockList() {
   const el = document.getElementById('mainContent');
   
   // Sort stocks by current sort config (stored in window._sortConfig)
-  const sorted = [...allStocks];
+  // Tag filter (stored in window._tagFilter): '__all__' | '__none__' | <tag>
+  const tf = (typeof window._tagFilter !== 'undefined' && window._tagFilter) ? window._tagFilter : '__all__';
+  let base = [...allStocks];
+  if (tf !== '__all__') {
+    base = base.filter(s => {
+      const ts = getTagsForStock(s.symbol);
+      if (tf === '__none__') return ts.length === 0;
+      return ts.indexOf(tf) >= 0;
+    });
+  }
+
+  // Sort stocks by current sort config (stored in window._sortConfig)
+  const sorted = [...base];
   const sc = window._sortConfig || { field: 'symbol', asc: true };
   sorted.sort((a, b) => {
     let va, vb;
@@ -17,6 +29,13 @@ function renderStockList() {
       case 'buydev': va = (a.buy_price - a.current_price) / a.current_price; vb = (b.buy_price - b.current_price) / b.current_price; break;
       case 'selldev': va = (a.sell_price - a.current_price) / a.current_price; vb = (b.sell_price - b.current_price) / b.current_price; break;
       case 'arb': va = getArbSpacePct(a); vb = getArbSpacePct(b); va = va == null ? -1e9 : va; vb = vb == null ? -1e9 : vb; break;
+      case 'tag': {
+        const ta = getTagsForStock(a.symbol), tb = getTagsForStock(b.symbol);
+        const ha = ta.length > 0, hb = tb.length > 0;
+        if (ha !== hb) return sc.asc ? (ha ? -1 : 1) : (ha ? 1 : -1);
+        const fa = ta[0] || '', fb = tb[0] || '';
+        return sc.asc ? fa.localeCompare(fb, 'zh') : fb.localeCompare(fa, 'zh');
+      }
       default: return 0;
     }
     return sc.asc ? va - vb : vb - va;
@@ -24,6 +43,7 @@ function renderStockList() {
   
   const rows = sorted.map(s => {
     const curr = s.current_price;
+    const stockTags = getTagsForStock(s.symbol);
     const change = curr - s.prev_close;
     const changePct = s.prev_close > 0 ? change / s.prev_close * 100 : 0;
     const cls = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
@@ -52,9 +72,10 @@ function renderStockList() {
     const aCls = aSp == null ? '' : (aSp > 0 ? 'up' : 'down');
     
     return '<tr class="' + rowCls + '" onclick="showDetail(\'' + s.id + '\')" style="cursor:pointer">' +
-      '<td><span class="name-cell">' + s.name + '</span><br><span class="symbol-cell">' + s.symbol + '</span>' +
+      '<td><span class="name-cell">' + s.name + '</span> <span class="row-tag-add" title="管理个股标签" onclick="event.stopPropagation();openStockTagEditor(\'' + s.symbol + '\')">🏷</span><br><span class="symbol-cell">' + s.symbol + '</span>' +
         (v.score < 90 ? ' <span class="data-badge ' + ds.cls + '">' + ds.text + '</span>' : '') +
         (s.is_custom ? ' <span style="font-size:9px;color:#4e9af1">自选</span>' : '') +
+        (stockTags.length ? '<div class="row-tags">' + stockTags.map(function (t) { return '<span class="row-tag" data-tag="' + noteEscape(t) + '" onclick="event.stopPropagation();setTagFilter(this.getAttribute(\'data-tag\'))" title="点击按此标签筛选">' + noteEscape(t) + '</span>'; }).join('') + '</div>' : '') +
       '</td>' +
       '<td class="num ' + cls + '">' + s.currency + curr.toFixed(2) + '</td>' +
       '<td class="num ' + cls + '">' + sign + change.toFixed(2) + ' (' + sign + changePct.toFixed(2) + '%)</td>' +
@@ -88,7 +109,7 @@ function renderStockList() {
   el.innerHTML = 
     '<div class="list-header">' +
       '<h1>自选股</h1>' +
-      '<p>共' + allStocks.length + '只 | 点击表头排序 | 红色行=接近卖出目标，绿色行=接近买入目标</p>' +
+      '<p>共' + base.length + '只' + (tf !== '__all__' ? '（已按标签筛选）' : '') + ' | 点击表头/标签排序筛选 | 红色行=接近卖出目标，绿色行=接近买入目标</p>' +
       '<button class="refresh-btn" id="refreshBtnList" onclick="refreshAllStockData()">刷新行情</button>' +
       helpQ('刷新行情', '仅更新<b>实时股价、涨跌幅、PE/PB、市值</b>。数据源：腾讯财经行情接口（qt.gtimg.cn），由浏览器直接拉取，<b>无需后端</b>。'
         + '不会更新 K线、历史分红、年度财报、六关护城河——这些需点「更新全量数据 / 获取完整数据」（需先启动 data_server.py）。'
@@ -115,7 +136,21 @@ function renderStockList() {
       '<span class="sort-tag' + (sc.field === 'yield' ? ' active' : '') + '" onclick="sortStocks(\'yield\')">股息率</span>' +
       '<span class="sort-tag' + (sc.field === 'mc' ? ' active' : '') + '" onclick="sortStocks(\'mc\')">市值</span>' +
       '<span class="sort-tag' + (sc.field === 'name' ? ' active' : '') + '" onclick="sortStocks(\'name\')">名称</span>' +
+      '<span class="sort-tag' + (sc.field === 'tag' ? ' active' : '') + '" onclick="sortStocks(\'tag\')">标签</span>' +
     '</div>' +
+    (function () {
+      const allTags = getAllTagsCombined();
+      if (!allTags.length) return '';
+      const chips = allTags.map(function (t) {
+        return '<span class="tag-filter-chip' + (tf === t ? ' active' : '') + '" data-tag="' + noteEscape(t) + '" onclick="setTagFilter(this.getAttribute(\'data-tag\'))">' + noteEscape(t) + '</span>';
+      }).join('');
+      return '<div class="tag-filter-bar">' +
+        '<span class="tag-filter-label">标签筛选：</span>' +
+        '<span class="tag-filter-chip' + (tf === '__all__' ? ' active' : '') + '" onclick="setTagFilter(\'__all__\')">全部</span>' +
+        chips +
+        '<span class="tag-filter-chip' + (tf === '__none__' ? ' active' : '') + '" onclick="setTagFilter(\'__none__\')">无标签</span>' +
+      '</div>';
+    })() +
     legendHtml +
     '<table class="stock-table"><thead><tr>' +
       '<th>' + makeSortHead('名称', 'name') + '</th>' +
@@ -139,6 +174,13 @@ function sortStocks(field) {
     sc.asc = field === 'buydev';
   }
   window._sortConfig = sc;
+  renderStockList();
+}
+
+// 标签筛选：再次点击当前标签则取消（回到全部）
+function setTagFilter(tag) {
+  if (typeof window._tagFilter !== 'undefined' && window._tagFilter === tag) window._tagFilter = '__all__';
+  else window._tagFilter = tag;
   renderStockList();
 }
 
