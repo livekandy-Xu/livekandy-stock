@@ -105,6 +105,7 @@ function bootstrap() {
   function boot(reinit) {
     if (booted && !reinit) return;
     booted = true;
+    if (typeof runSchemaMigrations === 'function') runSchemaMigrations();
     init();
     checkDataServerHealth();
   }

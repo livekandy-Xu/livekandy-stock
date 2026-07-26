@@ -1,5 +1,30 @@
 // ============= REFRESH DATA =============
 
+// ============= 持久化 schema 版本（P0-3） =============
+// 所有本项目键均以 stockinsight_ / macro_ 前缀（见 _isAppKey）。结构性变更时 bump 版本号，
+// runSchemaMigrations() 在启动时按版本跑迁移，旧用户数据可平滑升级，避免破坏性变更导致无法解析。
+const STOCKINSIGHT_SCHEMA_VERSION = 1;
+const SCHEMA_KEY = 'stockinsight_schema_version';
+
+// 启动时调用：比较本地存储的 schema 版本与当前版本，按需迁移或告警。
+// 当前 v1 为首个纳入版本管理的版本，暂无破坏性迁移；后续升级在此写迁移分支。
+function runSchemaMigrations() {
+  let stored = 0;
+  try {
+    const raw = localStorage.getItem(SCHEMA_KEY);
+    if (raw != null) stored = parseInt(raw, 10) || 0;
+  } catch (e) {}
+  if (stored === STOCKINSIGHT_SCHEMA_VERSION) return;
+  if (stored > STOCKINSIGHT_SCHEMA_VERSION) {
+    console.warn('[schema] 本地数据版本 v' + stored + ' 高于当前应用 v' + STOCKINSIGHT_SCHEMA_VERSION +
+      '，可能存在不兼容，请更新应用或清空本地数据后重试。');
+  } else {
+    // 版本升级迁移：例如将来 v2 时写 if (stored < 2) { migrateV1ToV2(); }
+    console.info('[schema] 本地数据迁移 v' + stored + ' → v' + STOCKINSIGHT_SCHEMA_VERSION);
+  }
+  try { localStorage.setItem(SCHEMA_KEY, String(STOCKINSIGHT_SCHEMA_VERSION)); } catch (e) {}
+}
+
 // 统一行情持久化：所有股票（内置+自定义）刷新后的实时价都写入 stockinsight_quotes
 function persistStockQuote(s) {
   try {
@@ -82,6 +107,7 @@ function buildExportPayload() {
   return {
     app: 'StockInsight',
     version: 1,
+    schemaVersion: STOCKINSIGHT_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     quotes: loadPersistedQuotes(),
     settings: JSON.parse(localStorage.getItem('stockinsight_settings') || '{}'),
@@ -113,6 +139,7 @@ function applyImportPayload(data) {
   if (data.customStocks) localStorage.setItem('stockinsight_custom_stocks', JSON.stringify(data.customStocks));
   if (data.watchlist) localStorage.setItem('stockinsight_watchlist', JSON.stringify(data.watchlist));
   if (data.notes) localStorage.setItem('stockinsight_notes', JSON.stringify(data.notes));
+  if (typeof data.schemaVersion === 'number') localStorage.setItem(SCHEMA_KEY, String(data.schemaVersion));
   return true;
 }
 

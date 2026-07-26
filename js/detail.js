@@ -45,9 +45,68 @@ function initDetailNavSpy(navId, items) {
   _navObservers[navId] = obs;
 }
 
+// ---- 详情页 Tab 注册表（P0：取代 panels.js 的运行时猴子补丁注入） ----
+// detail.js 拥有唯一真相源：DETAIL_TABS + registerDetailTab()。
+// 各面板模块（panels.js 等）在加载时注册自己的 Tab，从而与 detail.js 解耦，
+// 消除“覆写全局 showDetail/renderDetail”导致的重构静默崩坏风险。
+let currentDetailTab = 'trade';
+const DETAIL_TABS = [];
+function registerDetailTab(key, label, renderFn) {
+  const ex = DETAIL_TABS.find(t => t.key === key);
+  if (ex) { ex.label = label; ex.renderFn = renderFn; }
+  else DETAIL_TABS.push({ key: key, label: label, renderFn: renderFn });
+}
+// 买卖测算：静态面板，渲染一次后永不重渲染（输入/模式/reset 状态由 DOM 直接保留）。
+registerDetailTab('trade', '买卖测算', null);
+
+function wrapDetailTabs(s) {
+  const mainEl = document.getElementById('mainContent');
+  if (!mainEl) return;
+  const tradeHTML = mainEl.innerHTML;
+  const tabBar = DETAIL_TABS.map(t => {
+    const cls = 'detail-tab-btn' + (t.key === currentDetailTab ? ' active' : '');
+    return '<div class="' + cls + '" data-tab="' + t.key + '" onclick="switchDetailTab(\'' + t.key + '\')">' + t.label + '</div>';
+  }).join('');
+  let panes = '<div id="tab-trade" class="detail-tab-pane">' + tradeHTML + '</div>';
+  DETAIL_TABS.forEach(t => {
+    if (t.key !== 'trade') panes += '<div id="tab-' + t.key + '" class="detail-tab-pane"></div>';
+  });
+  mainEl.innerHTML = '<div id="detailTabBar">' + tabBar + '</div>' + panes;
+  // 把 SOTP 情景测算 + 未来 SOTP 并入「买卖测算」Tab（与原始买卖测算面板共存）
+  const tradePane = document.getElementById('tab-trade');
+  if (tradePane && typeof bsRenderFragment === 'function') {
+    tradePane.insertAdjacentHTML('beforeend', bsRenderFragment(s));
+  }
+  showDetailPane(currentDetailTab, s);
+}
+
+function showDetailPane(tab, s) {
+  const bar = document.getElementById('detailTabBar');
+  if (bar) {
+    bar.querySelectorAll('.detail-tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+    });
+  }
+  DETAIL_TABS.forEach(t => {
+    const pane = document.getElementById('tab-' + t.key);
+    if (pane) pane.classList.toggle('active', t.key === tab);
+  });
+  const t = DETAIL_TABS.find(x => x.key === tab);
+  if (t && typeof t.renderFn === 'function') t.renderFn(s);
+  const main = document.querySelector('.main');
+  if (main) main.scrollTop = 0;
+}
+
+function switchDetailTab(tab) {
+  currentDetailTab = tab;
+  const s = allStocks.find(x => x.id === currentStockId);
+  if (s) showDetailPane(tab, s);
+}
+
 function showDetail(id) {
   currentStockId = id;
   sgViewMode = 'single';  // 从列表/总览点进任意股都回到单股六关视图
+  currentDetailTab = 'trade'; // 默认停在买卖测算 Tab
   renderSidebar();
   renderDetail();
 }
@@ -157,6 +216,7 @@ function renderDetail() {
   updateCalculations(s);
   rsRenderModules(s);
   initDetailNavSpy('detailNav', detailNavItems);
+  wrapDetailTabs(s); // 把买卖测算内容包进 Tab 框架（trade 静态；tech/fund/sent 惰性渲染）
 }
 
 function renderPriceCard(s, side) {

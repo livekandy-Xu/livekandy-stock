@@ -1,7 +1,11 @@
 // ============= DETAIL TABS · 技术面 / 基本面 / 情绪面 =============
-// 纯加法扩展：本文件在 detail.js 之后加载，通过"运行时包装"在不改动 detail.js 任何逻辑的前提下，
-// 为详情页注入 4 个 Tab（买卖测算 / 技术面 / 基本面 / 情绪面）。
-// 关键不变量：Tab 切换只做 display 显隐 + scrollTop=0，买卖测算面板 (trade) 永不因 Tab 切换而重渲染，
+// 技术面 / 基本面 / 情绪面 三个面板的渲染实现。
+// Tab 栏的渲染与切换由 detail.js 的 DETAIL_TABS 注册表统一负责；本模块在加载时
+// 通过 registerDetailTab('tech'|'fund'|'sent', label, renderFn) 注册三个面板，
+// 不再运行时覆写 detail.js 的全局 showDetail / renderDetail（消除重构静默崩坏风险）。
+//
+// 关键不变量（与 detail.js 约定）：Tab 切换只做 display 显隐 + scrollTop=0，
+// 买卖测算面板 (trade) 由 detail.js 渲染一次后永不因 Tab 切换而重渲染，
 // 因此输入值 / 模式 / reset 状态全部保留。
 //
 // v1（增量升级）：
@@ -11,24 +15,12 @@
 //             + 真实分红回报；行业 / 政策为结构化占位。
 //   - 情绪面：结构化占位（保留专业骨架 + 数据源槽位 s.news / s.heat），不编造假数字。
 
-// 当前激活的详情 Tab：'trade' | 'tech' | 'fund' | 'sent'
-let currentDetailTab = 'trade';
-
 // 技术面当前周期：'1m'(≈21) | '1y'(≈250) | 'all' | 'week' | 'month'，默认近1年
 let currentTechPeriod = '1y';
 
-// ---- 运行时包装 showDetail / renderDetail（detail.js 零改动） ----
-const _origShowDetail = showDetail;
-showDetail = function (id) {
-  currentDetailTab = 'trade'; // 从列表/总览点进任意股，默认停在买卖测算
-  _origShowDetail(id);
-};
-
-const _origRenderDetail = renderDetail;
-renderDetail = function () {
-  _origRenderDetail(); // 原逻辑零改动：重建 #mainContent 为完整买卖测算内容，并调用 updateCalculations(s)
-  injectDetailTabs();  // 读 #mainContent 原内容 → 重排为 Tab 栏 + 4 个 pane → 按 currentDetailTab 显隐
-};
+// 详情页 Tab 注册（P0：取代旧版运行时猴子补丁）。
+// detail.js 拥有 DETAIL_TABS 注册表并负责 Tab 栏渲染/切换；本模块在加载时把
+// 技术面 / 基本面 / 情绪面 三个面板注册进去，不再覆写全局 showDetail / renderDetail。
 
 // ============= MOCK 数据（仅买卖资金占位 + 降级参考，其余面板已真实化） =============
 const MOCK_TECH = {
@@ -42,81 +34,13 @@ const MOCK_TECH = {
   }
 };
 
-// ============= Tab 注入与切换 =============
-// 读 #mainContent 原内容 → 重排为 Tab 栏 + 4 个 pane（原内容包进 #tab-trade，其余 3 个空 pane）→ 按 currentDetailTab 显隐
-function injectDetailTabs() {
-  const mainEl = document.getElementById('mainContent');
-  if (!mainEl) return;
-  const s = allStocks.find(x => x.id === currentStockId);
-  if (!s) return;
-
-  // 1) 抓取 _origRenderDetail 写好的完整买卖测算内容
-  const tradeHTML = mainEl.innerHTML;
-
-  // 2) 重排为 Tab 栏 + 4 个 pane
-  mainEl.innerHTML =
-    '<div id="detailTabBar">' + renderDetailTabBar(currentDetailTab) + '</div>' +
-    '<div id="tab-trade" class="detail-tab-pane">' + tradeHTML + '</div>' +
-    '<div id="tab-tech" class="detail-tab-pane"></div>' +
-    '<div id="tab-fund" class="detail-tab-pane"></div>' +
-    '<div id="tab-sent" class="detail-tab-pane"></div>';
-
-  // 3) 按当前 Tab 显隐（非 trade 时惰性渲染对应面板）
-  showDetailPane(currentDetailTab, s);
-  // 4) 将 SOTP 情景测算 + 未来 SOTP 并入「买卖测算」Tab（与原始买卖测算面板共存）
-  const tradePane = document.getElementById('tab-trade');
-  if (tradePane && typeof bsRenderFragment === 'function') {
-    tradePane.insertAdjacentHTML('beforeend', bsRenderFragment(s));
-  }
-}
-
-// 4 个 Tab 按钮。技术面/基本面/情绪面带"示例"角标（P0 保留，v1 内部卡片已真实化/结构化）。
-function renderDetailTabBar(active) {
-  const tabs = [
-    { key: 'trade', label: '买卖测算', example: false },
-    { key: 'tech', label: '技术面', example: false },
-    { key: 'fund', label: '基本面', example: false },
-    { key: 'sent', label: '情绪面', example: false }
-  ];
-  return tabs.map(t => {
-    const cls = 'detail-tab-btn' + (t.key === active ? ' active' : '');
-    const badge = t.example ? '<span class="example-badge">示例</span>' : '';
-    return '<div class="' + cls + '" data-tab="' + t.key + '" onclick="switchDetailTab(\'' + t.key + '\')">' +
-      t.label + badge + '</div>';
-  }).join('');
-}
-
-// 切换 Tab：设置全局状态 → 显隐 pane → 非 trade 渲染对应面板 → 滚动归零。
-// 注意：切回 trade 时【绝不】重渲染买卖测算面板，仅 display 切换 + scrollTop=0，输入/模式/reset 状态全部保留。
-function switchDetailTab(tab) {
-  currentDetailTab = tab;
-  const s = allStocks.find(x => x.id === currentStockId);
-  if (!s) return;
-  showDetailPane(tab, s);
-}
-
-// 按 tab 显隐 pane，并在非 trade 时渲染面板（每次切换都重渲染，开销可忽略、无状态）。
-function showDetailPane(tab, s) {
-  // Tab 按钮 active 态
-  const bar = document.getElementById('detailTabBar');
-  if (bar) {
-    bar.querySelectorAll('.detail-tab-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
-    });
-  }
-  // pane 显隐
-  ['trade', 'tech', 'fund', 'sent'].forEach(t => {
-    const pane = document.getElementById('tab-' + t);
-    if (pane) pane.classList.toggle('active', t === tab);
-  });
-  // 非 trade：惰性渲染（trade 永不在此重渲染，状态由 DOM 直接保留）
-  if (tab === 'tech') renderTechPanel(s);
-  else if (tab === 'fund') renderFundamentalPanel(s);
-  else if (tab === 'sent') renderSentimentPanel(s);
-  // 滚动归零
-  const main = document.querySelector('.main');
-  if (main) main.scrollTop = 0;
-}
+// ============= 详情页 Tab 注册（脚本加载时执行） =============
+// 把本模块的三个面板注册到 detail.js 的 DETAIL_TABS 注册表。
+// trade Tab 由 detail.js 自身注册；Tab 栏渲染与切换全部由 detail.js 负责。
+// 三个渲染函数均为函数声明（hoisted），此处调用注册时即可引用。
+registerDetailTab('tech', '技术面', renderTechPanel);
+registerDetailTab('fund', '基本面', renderFundamentalPanel);
+registerDetailTab('sent', '情绪面', renderSentimentPanel);
 
 // ============= 统一占位卡 =============
 // 标题 + "示例"角标 + 主体。主体为空 (empty=true) 时统一呈"示例数据·待接入"灰色占位。

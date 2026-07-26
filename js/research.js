@@ -150,8 +150,8 @@ function rsValuationHTML(s) {
              : '');
 }
 
-// ---------- 3. 市场情绪（donut，52 周位置 + 近 20 日动能 的价格动能代理） ----------
-function rsCalcSentiment(s) {
+// ---------- 3. 价格动能（donut，52 周位置 + 近 20 日动能 的价格动能代理，非真实舆情） ----------
+function rsCalcPriceMomentum(s) {
   let pos52 = null, mom20 = 0;
   try {
     const ph = s.price_history;
@@ -180,10 +180,10 @@ function rsCalcSentiment(s) {
 }
 
 function rsSentimentHTML(s) {
-  const sm = rsCalcSentiment(s);
+  const sm = rsCalcPriceMomentum(s);
   let body;
   if (!sm.hasData) {
-    body = '<div class="note">暂无 K 线数据，无法计算情绪温度。</div>';
+    body = '<div class="note">暂无 K 线数据，无法计算动能温度。</div>';
   } else {
     const donut = '<div class="rs-donut" style="--p:' + sm.temp + '%;--c:' + sm.color + '" data-tip="' + tipAttr('情绪温度 ' + sm.temp + '（' + sm.label + '）\n52 周位置 ' + sm.pos52 + '%\n近 20 日 ' + (sm.mom20 >= 0 ? '+' : '') + sm.mom20.toFixed(1) + '%') + '">' +
       '<div class="rs-donut-hole">' +
@@ -194,12 +194,12 @@ function rsSentimentHTML(s) {
       '<div class="rs-sent-meta">' +
       '<div class="rs-sent-row">52 周位置 <b>' + sm.pos52 + '%</b></div>' +
       '<div class="rs-sent-row">近 20 日 <b class="' + (sm.mom20 >= 0 ? 'up' : 'down') + '">' + (sm.mom20 >= 0 ? '+' : '') + sm.mom20.toFixed(1) + '%</b></div>' +
-      '<div class="note" style="margin-top:8px">情绪温度 = 52 周位置×0.8 + 近 20 日动能×0.2（0-100）。为<b>价格动能代理指标，非真实舆情</b>。</div>' +
+      '<div class="note" style="margin-top:8px">动能温度 = 52 周位置×0.8 + 近 20 日动能×0.2（0-100）。为<b>价格动能代理指标，非真实舆情</b>。</div>' +
       '</div></div>' +
       '<div class="rs-news"><span class="rs-news-tag">📰 新闻面</span>' +
       '<span class="rs-news-pending">实时新闻情绪待接入（当前仅价格动能代理）</span></div>';
   }
-  return '<div class="section-title">市场情绪</div>' + body;
+  return '<div class="section-title">价格动能</div>' + body;
 }
 
 // ---------- 4. 数据可信度面板（如实标注各维度来源 / 可用性） ----------
@@ -216,7 +216,7 @@ function rsProvenanceHTML(s) {
     { dim: '财务年报', status: hasSix ? 'ok' : 'warn', desc: hasSix ? ('六关财务已载入' + (sixPeriod ? '（' + sixPeriod + '）' : '')) : '缺失（港股 / 未拉取年报）' },
     { dim: 'K线 / 价历', status: hasKline ? 'ok' : 'na', desc: hasKline ? (klineN + ' 根' + (klineN < 500 ? ' · <span class="rs-demo-flag">演示合成</span>' : ' · 真实')) : '无' },
     { dim: '估值模型', status: 'calc', desc: '六模型中位数，基于可得财务程序化估算' },
-    { dim: '情绪', status: 'todo', desc: '当前为价格动能代理，待接入实时新闻源' }
+    { dim: '价格动能', status: 'calc', desc: '由 K线推导的价格动能代理（52周位置+20日动量），非真实新闻舆情；真实新闻舆情待接入' }
   ];
   const chipText = {
     ok: '✅ 可信', warn: '⚠️ 缺失', calc: '🧮 估算', todo: '📡 待接入', na: '— 无'
