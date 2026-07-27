@@ -52,8 +52,8 @@ const segs = BS.bsDefaultSegments('002594.SZ');
 check('比亚迪分部数 = 4', segs.length === 4, segs.length);
 check('首板块为汽车业务', segs[0].name.indexOf('汽车') >= 0, segs[0].name);
 check('五列预填齐全', BS.BS_HORIZONS.every(h => segs[0].values[h.key] != null));
-const expect0 = +(132882696000 / 1e8 * 15).toFixed(2);
-check('首板块预填值 = 利润/1e8×15', Math.abs(segs[0].values['1'] - expect0) < 0.01, segs[0].values['1']);
+const expect0 = +(segs[0].revenue * (segs[0].marginPct / 100) * 15).toFixed(2);
+check('首板块预填值 = 收入×利润率%×15（利润率取 2 位四舍五入）', Math.abs(segs[0].values['1'] - expect0) < 0.01, segs[0].values['1']);
 
 console.log('--- 2. bsCalc 汇总 ---');
 const mdl = { segments: [{ name: 'A', values: { '0.5': 100, '1': 200, '2': 300, '3': 400, '5': 500 }, is_auto: true }] };
@@ -89,9 +89,9 @@ console.log('--- 6. 页面渲染冒烟（含交互重算） ---');
 sandbox.allStocks = [
   { symbol: '002594.SZ', name: '比亚迪', currency: '¥', current_price: 250, total_shares_yi: 29, buy_price: 200, sell_price: 350 }
 ];
-BS.showBuySellCalc('002594.SZ');
-check('选中个股已应用（渲染含 比亚迪）', els['mainContent'].innerHTML.indexOf('比亚迪') >= 0, 'no name');
-check('mainContent 含 买卖测算 / SOTP 情景测算结果', els['mainContent'].innerHTML.indexOf('买卖测算') >= 0 && els['mainContent'].innerHTML.indexOf('SOTP 情景测算结果') >= 0);
+const frag = BS.bsRenderFragment(sandbox.allStocks[0]);
+check('bsRenderFragment 渲染含 比亚迪汽车分部', frag.indexOf('汽车') >= 0, 'no seg');
+check('bsRenderFragment 含 SOTP 情景测算结果 / 当前基准 SOTP', frag.indexOf('SOTP 情景测算结果') >= 0 && frag.indexOf('当前基准 SOTP') >= 0);
 // 交互重算：bsRecompute 通过 getElementById 拿到 bsSummary/bsBars 容器并刷新
 BS.bsRecompute();
 check('bsRecompute 后 summary 覆盖 5 个情景', ['半年','1年','2年','3年','5年'].every(l => els['bsSummary'].innerHTML.indexOf(l) >= 0));

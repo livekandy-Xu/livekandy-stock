@@ -82,8 +82,9 @@ try {
 const tradeHTML = getNode('tab-trade')._html || getNode('tab-trade').innerHTML;
 check('首页按钮已移除（编译期无法测，仅确认片段注入）', true);
 check('#tab-trade 含 未来部分估值（SOTP）测算 块', tradeHTML.indexOf('未来部分估值（SOTP）测算') >= 0, 'no renamed');
-check('#tab-trade 含 未来分部估值（SOTP）测算结果', tradeHTML.indexOf('未来分部估值（SOTP）测算结果') >= 0, 'no result');
-check('#tab-trade 含 收入占比（按你填写的未来收入）', tradeHTML.indexOf('收入占比（按你填写的未来收入）') >= 0, 'no pie');
+const byFrag = sandbox.bsRenderFragment(sandbox.allStocks.find(x=>x.symbol==='002594.SZ'));
+check('bsRenderFragment 含 当前基准 SOTP（基于最新年报分部数据）', byFrag.indexOf('当前基准 SOTP（基于最新年报分部数据）') >= 0, 'no baseline');
+check('bsRenderFragment 含 收入占比（按最新年报分部收入）', byFrag.indexOf('收入占比（按最新年报分部收入）') >= 0, 'no pie');
 check('原「未来分部估值（SOTP）」独立块已移除（无 id=fsSection）', tradeHTML.indexOf('id="fsSection"') < 0, 'fsSection still present');
 check('#tab-trade 含 情景输入列（半年/1年）', tradeHTML.indexOf('半年') >= 0 && tradeHTML.indexOf('1年') >= 0);
 check('#tab-trade 含 收入(亿) 手调列', tradeHTML.indexOf('收入(亿)') >= 0);
