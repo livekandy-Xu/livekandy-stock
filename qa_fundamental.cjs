@@ -67,6 +67,9 @@ load('js/macro_growth.js', sandbox);
 // 详情页锚点导航（initDetailNavSpy 定义于此；renderFundamentalPanel/技术面/情绪面导航均调用）
 load('js/detail.js', sandbox);
 load('js/panels.js', sandbox);
+load('js/panels_tech.js', sandbox);
+load('js/panels_fund.js', sandbox);
+load('js/panels_sent.js', sandbox);
 // 研究融合模块（r2* 函数 + FUND_MODULES/TECH_MODULES/rsRenderSubset）现已归位至基本面/技术面 Tab
 load('js/research2.js', sandbox);
 // r2ffBreakdown 由 research2.js 在浏览器运行时提供；QA 沙箱以桩替代（renderFundLiveFundFlow 仅 ff 存在时调用）

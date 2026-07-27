@@ -32,7 +32,7 @@ ctx.window = ctx; ctx.globalThis = ctx;
 vm.createContext(ctx);
 
 const dataFiles = ['real_data.js','extra_stocks.js','data_cache.js','business_segments.js','policy_data.js','us_policy_data.js','opinion_data.js','heat_data.js','social_data.js','macro_data.js','macro_growth_data.js','celebrity_data.js','management_speech_data.js','industry_data.js','js/fundamental_live.js'];
-const jsFiles = ['js/state.js','js/detail.js','js/panels.js','js/intrinsic.js','js/sixgate.js','js/sotp.js','js/buysell.js','js/notes.js','js/research.js','js/research2.js','js/macro_growth.js','js/policy.js','js/us_policy.js','js/macro.js','js/celebrity.js'];
+const jsFiles = ['js/state.js','js/detail.js','js/panels.js', 'js/panels_tech.js', 'js/panels_fund.js', 'js/panels_sent.js','js/intrinsic.js','js/sixgate.js','js/sotp.js','js/buysell.js','js/notes.js','js/research.js','js/research2.js','js/macro_growth.js','js/policy.js','js/us_policy.js','js/macro.js','js/celebrity.js'];
 dataFiles.concat(jsFiles).forEach((f) => { try { vm.runInContext(fs.readFileSync(f, 'utf8') + '\n', ctx); } catch (e) { console.log('LOAD FAIL', f, e.message); } });
 vm.runInContext('globalThis.__D = (typeof REAL_STOCK_DATA !== "undefined") ? REAL_STOCK_DATA : null;', ctx);
 ctx.allStocks = ctx.__D;

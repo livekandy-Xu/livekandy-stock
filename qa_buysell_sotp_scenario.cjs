@@ -49,7 +49,11 @@ load('real_data.js', 'if (typeof REAL_STOCK_DATA !== "undefined") globalThis.REA
 load('business_segments.js', 'if (typeof BUSINESS_SEGMENTS !== "undefined") globalThis.BUSINESS_SEGMENTS = BUSINESS_SEGMENTS;');
 sandbox.allStocks = sandbox.REAL_STOCK_DATA || [];
 const P = sandbox;
-load('js/panels.js', 'if (typeof injectDetailTabs !== "undefined") globalThis.injectDetailTabs = injectDetailTabs;');
+sandbox.registerDetailTab = sandbox.registerDetailTab || function () {};
+load('js/panels.js');
+load('js/panels_tech.js');
+load('js/panels_fund.js');
+load('js/panels_sent.js', 'if (typeof injectDetailTabs !== "undefined") globalThis.injectDetailTabs = injectDetailTabs;');
 load('js/buysell.js', [
   'if (typeof bsRenderFragment !== "undefined") globalThis.bsRenderFragment = bsRenderFragment;',
   'if (typeof bsDefaultSegments !== "undefined") globalThis.bsDefaultSegments = bsDefaultSegments;',

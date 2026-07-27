@@ -17,7 +17,7 @@ const REAL = JSON.parse(m[1]);
 
 const opSrc = fs.readFileSync('opinion_data.js', 'utf8');
 const detailSrc = fs.readFileSync('js/detail.js', 'utf8');
-const panelsSrc = fs.readFileSync('js/panels.js', 'utf8');
+const panelsSrc = fs.readFileSync('js/panels.js','utf8') + fs.readFileSync('js/panels_tech.js','utf8') + fs.readFileSync('js/panels_fund.js','utf8') + fs.readFileSync('js/panels_sent.js','utf8');
 const heatSrc = fs.readFileSync('heat_data.js', 'utf8');
 const socialSrc = fs.readFileSync('social_data.js', 'utf8');
 

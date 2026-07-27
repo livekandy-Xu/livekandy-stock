@@ -32,7 +32,7 @@ const LOAD_ORDER = [
   'js/sidebar.js',
   'js/list.js',
   'js/detail.js',
-  'js/panels.js',
+  'js/panels.js', 'js/panels_tech.js', 'js/panels_fund.js', 'js/panels_sent.js',
   'js/intrinsic.js',
   'js/sixgate.js',
   'js/sotp.js',
@@ -166,7 +166,7 @@ function pyCheck(fp) {
 }
 
 const a1m = nodeCheck(path.join(ROOT, 'js/merge_cache.js'));
-const a1p = nodeCheck(path.join(ROOT, 'js/panels.js'));
+const a1p = nodeCheck(path.join(ROOT, 'js/panels.js', 'js/panels_tech.js', 'js/panels_fund.js', 'js/panels_sent.js'));
 const a1py = pyCheck(path.join(ROOT, 'fetch_data.py'));
 check('A1: node --check js/merge_cache.js', a1m.ok, a1m.ok ? '' : a1m.err);
 check('A1: node --check js/panels.js', a1p.ok, a1p.ok ? '' : a1p.err);

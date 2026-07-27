@@ -110,7 +110,7 @@ const FILES = [
   'js/sidebar.js',
   'js/list.js',
   'js/detail.js',
-  'js/panels.js',
+  'js/panels.js', 'js/panels_tech.js', 'js/panels_fund.js', 'js/panels_sent.js',
   'js/intrinsic.js',
   'js/sixgate.js',
   'js/sotp.js',

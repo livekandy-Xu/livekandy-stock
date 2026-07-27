@@ -23,7 +23,7 @@ vm.createContext(sandbox);
 
 // ---- 加载依赖 + 被测模块（顺序：state.js 声明 allStocks；detail.js 须在 panels.js 前以定义 showDetail）----
 ['real_data.js', 'business_segments.js', 'industry_data.js',
- 'js/sidebar.js', 'js/state.js', 'js/detail.js', 'js/panels.js',
+ 'js/sidebar.js', 'js/state.js', 'js/detail.js', 'js/panels.js', 'js/panels_tech.js', 'js/panels_fund.js', 'js/panels_sent.js',
  'js/intrinsic.js', 'js/sixgate.js', 'js/research.js', 'js/research2.js']
   .forEach((f) => { vm.runInContext(load(f), sandbox, { filename: f }); });
 

@@ -125,6 +125,10 @@ try {
   _qaLoad('js/fundamental_live.js');
   _qaLoad('js/research2.js');
   _qaLoad('js/detail.js');
+  // 拆分后渲染函数移入 panels_fund/tech/sent.js；须在 detail.js 之后加载（registerDetailTab 来源）
+  _qaLoad('js/panels_fund.js');
+  _qaLoad('js/panels_tech.js');
+  _qaLoad('js/panels_sent.js');
 } catch (e) { /* 任一模块缺失不阻断 forward PE 单测 */ }
 
 const calcForwardPE = context.calcForwardPE;

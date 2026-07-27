@@ -38,6 +38,7 @@ const sandbox = {
   // detail.js 的全局（本测试不加载 detail.js，仅提供桩）
   showDetail: function(){},
   renderDetail: function(){},
+  registerDetailTab: function(){},
   getIVJudge: function (devPct) {
     if (devPct >= 20) return { text: '严重低估', cls: 'judge-negative' };
     if (devPct >= 5)  return { text: '低估', cls: 'judge-negative' };
@@ -59,7 +60,10 @@ load('business_segments.js', 'if (typeof BUSINESS_SEGMENTS !== "undefined") glob
 sandbox.allStocks = sandbox.REAL_STOCK_DATA || [];
 const _byd = sandbox.allStocks.find(x => x.symbol === '002594.SZ');
 sandbox.currentStockId = _byd ? _byd.id : '002594.SZ'; // 真实应用里 currentStockId 即股票 id
-load('js/panels.js', 'if (typeof injectDetailTabs !== "undefined") globalThis.injectDetailTabs = injectDetailTabs;');
+load('js/panels.js');
+load('js/panels_tech.js');
+load('js/panels_fund.js');
+load('js/panels_sent.js', 'if (typeof injectDetailTabs !== "undefined") globalThis.injectDetailTabs = injectDetailTabs;');
 load('js/buysell.js', 'if (typeof bsRenderFragment !== "undefined") globalThis.bsRenderFragment = bsRenderFragment;');
 
 console.log('--- 注入 #tab-trade 冒烟 ---');

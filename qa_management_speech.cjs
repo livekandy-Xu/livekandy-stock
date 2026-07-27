@@ -43,8 +43,11 @@ function load(f, bridge) {
 }
 load('real_data.js', 'if (typeof REAL_STOCK_DATA !== "undefined") globalThis.REAL_STOCK_DATA = REAL_STOCK_DATA;');
 load('management_speech_data.js', 'if (typeof MANAGEMENT_SPEECHES !== "undefined") globalThis.MANAGEMENT_SPEECHES = MANAGEMENT_SPEECHES;');
-load('js/panels.js',
-  'if (typeof getManagementSpeeches !== "undefined") globalThis.getManagementSpeeches = getManagementSpeeches;' +
+load('js/detail.js');
+load('js/panels.js');
+load('js/panels_tech.js');
+load('js/panels_fund.js');
+load('js/panels_sent.js', 'if (typeof getManagementSpeeches !== "undefined") globalThis.getManagementSpeeches = getManagementSpeeches;' +
   'if (typeof renderManagementSpeeches !== "undefined") globalThis.renderManagementSpeeches = renderManagementSpeeches;');
 
 const byd = (sandbox.REAL_STOCK_DATA || []).find(x => x.symbol === '002594.SZ');

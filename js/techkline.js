@@ -56,9 +56,12 @@
         if (l[i] > Math.min(o[i], c[i])) l[i] = Math.min(o[i], c[i]);
       }
       const v = tkVolumeSrc(s, c, o, h, l, n);
-      return { dates, o, h, l, c, v, n };
+      s.has_full_data = true;
+      return { dates, o, h, l, c, v, n, real: true };
     }
-    return tkSynthCandles(s);
+    const sc = tkSynthCandles(s);
+    s.has_full_data = false;
+    return sc;
   }
 
   // 成交量来源：优先 s.volumes（[{vol}]），否则按振幅确定性合成
@@ -109,7 +112,7 @@
       const k = s.current_price / c[n - 1];
       for (let i = 0; i < n; i++) { c[i] = +(c[i] * k).toFixed(3); o[i] = +(o[i] * k).toFixed(3); h[i] = +(h[i] * k).toFixed(3); l[i] = +(l[i] * k).toFixed(3); }
     }
-    return { dates, o, h, l, c, v, n };
+    return { dates, o, h, l, c, v, n, real: false };
   }
 
   // 周期聚合：kind ∈ 'day' | 'week' | 'month'
@@ -413,6 +416,8 @@
       const sym = s.symbol || (s.id);
       const view = getView(sym);
       const cd = tkBuildCandles(s);
+      const isSynth = !cd.real;
+      if (typeof s === 'object' && s) s.has_full_data = cd.real;
       const agg = tkAggregate(cd, view.period);
 
       // 默认可见窗口：日线近 6 个月(~126)，周/月全量
@@ -479,7 +484,7 @@
         '</div>';
 
       el.innerHTML =
-        '<div class="section-title">技术面</div>' +
+        '<div class="section-title">技术面' + (isSynth ? ' <span class="src-tag demo">演示数据（合成）</span>' : '') + '</div>' +
         arrangeBar + toolbar +
         '<div class="tk-chart-wrap" id="tkWrap">' +
         '<canvas id="tkCanvas"></canvas>' +
@@ -678,6 +683,19 @@
           const y = yP(hv);
           ctx.strokeStyle = '#888'; ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(PAD.l + plotW, y); ctx.stroke();
           tkTip(s, view, agg, { ma5: ma5, ma10: ma10, ma20: ma20, ma60: ma60, ma120: ma120, ma250: ma250, macd: macd, rsi: rsi, kdj: kdj, boll: boll, vma5: vma5, vma10: vma10 }, x, y, cur);
+        }
+
+        // 合成数据水印（仅当无真实行情、由 techkline 确定性合成时叠加）
+        if (isSynth) {
+          ctx.save();
+          ctx.globalAlpha = 0.10;
+          ctx.fillStyle = '#7A7368';
+          ctx.font = 'bold 26px sans-serif';
+          ctx.translate(cssW / 2, (priceTop + priceBot) / 2);
+          ctx.rotate(-Math.PI / 7);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('演示数据（合成）', 0, 0);
+          ctx.restore();
         }
       }
 

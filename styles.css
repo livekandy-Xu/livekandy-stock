@@ -829,6 +829,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 /* 热度总览：数据来源标签（真实 vs 样本） */
 .src-tag { display:inline-block; font-size:10px; font-weight:700; line-height:1; padding:2px 6px; border-radius:999px; vertical-align:middle; margin-left:4px; color:#8a6d1f; background:#f7efdd; border:1px solid #ecd9a8; }
 .src-tag.sample { color:#8a7a5a; background:#f3efe6; border-color:#e4dcc8; }
+.src-tag.demo { color:#9a5b2f; background:#fbeede; border-color:#f0c79b; }
 
 /* ============= 本地存储不可用警告（.storage-warn） ============= */
 .storage-warn {

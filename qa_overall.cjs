@@ -18,7 +18,7 @@ sb.window = sb; sb.globalThis = sb; vm.createContext(sb);
 function load(file) { vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), sb, { filename: file }); }
 function loadCapture(file, id) { let code = fs.readFileSync(path.join(ROOT, file), 'utf8'); code += '\n;globalThis.' + id + ' = (typeof ' + id + ' !== "undefined") ? ' + id + ' : null;'; vm.runInContext(code, sb, { filename: file }); }
 loadCapture('real_data.js', 'REAL_STOCK_DATA'); sb.allStocks = sb.REAL_STOCK_DATA;
-['js/detail.js', 'js/intrinsic.js', 'js/sixgate.js', 'js/macro_growth.js', 'js/fundamental_live.js', 'js/panels.js', 'js/research.js'].forEach(load);
+['js/detail.js', 'js/intrinsic.js', 'js/sixgate.js', 'js/macro_growth.js', 'js/fundamental_live.js', 'js/panels.js', 'js/panels_tech.js', 'js/panels_fund.js', 'js/panels_sent.js', 'js/research.js'].forEach(load);
 
 const stocks = sb.allStocks;
 const samples = stocks.slice(0, 6);

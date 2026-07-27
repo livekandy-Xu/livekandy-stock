@@ -54,7 +54,7 @@ function run(code, label) {
 // 顺序：data → detail(暴露__TABS) → panels(注册 tech/fund/sent) → research
 run(read('js/data.js') + '\n;globalThis.__SCHEMA = STOCKINSIGHT_SCHEMA_VERSION;', 'data.js');
 run(read('js/detail.js') + '\n;globalThis.__TABS = DETAIL_TABS;', 'detail.js');
-run(read('js/panels.js'), 'panels.js');
+run(read('js/panels.js') + read('js/panels_tech.js') + read('js/panels_fund.js') + read('js/panels_sent.js'), 'panels.js');
 run(read('js/research.js'), 'research.js');
 
 let pass = 0, fail = 0;

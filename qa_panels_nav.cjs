@@ -57,7 +57,7 @@ const dataFiles = [
   'js/fundamental_live.js'
 ];
 const jsFiles = [
-  'js/state.js', 'js/detail.js', 'js/panels.js', 'js/intrinsic.js', 'js/sixgate.js', 'js/sotp.js',
+  'js/state.js', 'js/detail.js', 'js/panels.js', 'js/panels_tech.js', 'js/panels_fund.js', 'js/panels_sent.js', 'js/intrinsic.js', 'js/sixgate.js', 'js/sotp.js',
   'js/buysell.js', 'js/notes.js', 'js/research.js', 'js/research2.js', 'js/macro_growth.js',
   'js/policy.js', 'js/us_policy.js', 'js/macro.js', 'js/celebrity.js'
 ];

@@ -48,7 +48,7 @@ vm.runInContext(fs.readFileSync('industry_data.js', 'utf8'), ctx);
 vm.runInContext(fs.readFileSync('js/macro_growth.js', 'utf8'), ctx);
 
 // 载入图②③ 函数
-vm.runInContext(extractChartFns(fs.readFileSync('js/panels.js', 'utf8')), ctx);
+vm.runInContext(extractChartFns(fs.readFileSync('js/panels.js','utf8') + fs.readFileSync('js/panels_tech.js','utf8') + fs.readFileSync('js/panels_fund.js','utf8') + fs.readFileSync('js/panels_sent.js','utf8')), ctx);
 const f2 = ctx.renderTechPriceFundChart;
 const f3 = ctx.renderTechPriceIndustryChart;
 if (typeof f2 !== 'function' || typeof f3 !== 'function') throw new Error('chart fns not exposed');

@@ -81,6 +81,9 @@ load('js/macro_growth.js', sandbox);
 load('js/detail.js', sandbox);
 load('js/research2.js', sandbox);
 load('js/panels.js', sandbox);
+load('js/panels_tech.js', sandbox);
+load('js/panels_fund.js', sandbox);
+load('js/panels_sent.js', sandbox);
 
 const P = sandbox;
 const S = techStock || anyStock;

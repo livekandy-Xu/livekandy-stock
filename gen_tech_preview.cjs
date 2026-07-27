@@ -32,7 +32,7 @@ vm.runInContext(fs.readFileSync('real_data.js', 'utf8') + '\n;globalThis.__D=REA
 vm.runInContext(fs.readFileSync('macro_growth_data.js', 'utf8'), ctx);
 vm.runInContext(fs.readFileSync('industry_data.js', 'utf8'), ctx);
 vm.runInContext(fs.readFileSync('js/macro_growth.js', 'utf8'), ctx);
-vm.runInContext(extractChartFns(fs.readFileSync('js/panels.js', 'utf8')), ctx);
+vm.runInContext(extractChartFns(fs.readFileSync('js/panels.js','utf8') + fs.readFileSync('js/panels_tech.js','utf8') + fs.readFileSync('js/panels_fund.js','utf8') + fs.readFileSync('js/panels_sent.js','utf8')), ctx);
 
 const STOCKS = ctx.__D;
 const byd = STOCKS.find(s => s.symbol === '002594.SZ');
