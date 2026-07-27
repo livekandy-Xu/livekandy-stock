@@ -748,7 +748,7 @@ function renderIndustryCard(s) {
     '<div class="cap-sub-label">同业标杆（真实公司；指标以样本内对比为准）</div>' +
     '<div class="ind-peers">' + peerTags + '</div>' +
     anchorHtml +
-    '<div class="cap-sub-label">样本内相对位置（项目内置 14 只 A 股真实指标分位）</div>' +
+    '<div class="cap-sub-label">样本内相对位置（全部自选股真实指标分位，共 ' + allStocks.length + ' 只）</div>' +
     cmp +
     '<div class="note">分位基于 allStocks 真实 pe_ttm / sixgate 计算，反映个股在样本中的相对贵贱/强弱，非全市场分位。</div>' +
   '</div>';

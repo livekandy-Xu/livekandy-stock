@@ -46,7 +46,7 @@ function r2HBar(label, valueText, rank, goodHigh, accent) {
     '</div>';
 }
 
-// 样本统计（真实，14 只 allStocks 的真实 pe_ttm / sixgate 指标）
+// 样本统计（真实，全部自选股 allStocks 的真实 pe_ttm / sixgate 指标）
 function r2Sample() {
   try {
     if (typeof computeSampleStats === 'function') return computeSampleStats();
@@ -166,7 +166,7 @@ function r2PeerCompare(s) {
       ind.peers.map(function (p) { return '<span class="r2-peer-tag">' + r2esc(p) + '</span>'; }).join('') + '</div>';
   }
   return '<div class="r2-hbar-list">' + rows.join('') + '</div>' + peersHtml +
-    '<div class="note">分位基于 allStocks（项目内置 ' + (stats.pe.n || 0) + ' 只样本）真实 pe_ttm / sixgate 指标实时计算，反映个股在样本中的相对贵贱/强弱，<b>非全市场分位</b>。同业对标公司名来自 INDUSTRY_DATA（真实公开信息）。</div>';
+    '<div class="note">分位基于当前全部自选股（共 ' + (stats.pe.n || 0) + ' 只含有效指标）真实 pe_ttm / sixgate 指标实时计算，反映个股在样本中的相对贵贱/强弱，<b>非全市场分位</b>。同业对标公司名来自 INDUSTRY_DATA（真实公开信息）。</div>';
 }
 
 // =====================================================================

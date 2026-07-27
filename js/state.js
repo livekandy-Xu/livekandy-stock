@@ -13,6 +13,19 @@ function getStockKey(symbol) {
   return symbol; // e.g. "002594.SZ", "09988.HK"
 }
 
+// 用户从自选宇宙移除的个股（含初始内置股）。所有股票一视同仁：
+// 不论内置样本还是自行添加，均可移除且跨重启保留，直到再次手动添加。
+function loadRemovedSet() {
+  try {
+    const raw = localStorage.getItem('stockinsight_removed');
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch (e) { return new Set(); }
+}
+function saveRemovedSet(set) {
+  try { localStorage.setItem('stockinsight_removed', JSON.stringify(Array.from(set))); } catch (e) {}
+}
+
 function saveSettings() {
   const settings = {};
   allStocks.forEach(s => {
@@ -86,7 +99,7 @@ function saveCustomStockData(s) {
 
 // ============= FULL DATA MERGE =============
 // 把持久化的完整数据（stockinsight_full_data）合并回内存个股，
-// 使「获取/更新完整数据」的结果在重启后仍然有效（内置股与自定义股均适用）。
+// 使「获取/更新完整数据」的结果在重启后仍然有效（所有股票均适用）。
 function mergeFullData() {
   const map = (typeof loadFullDataMap === 'function') ? loadFullDataMap() : {};
   if (!map || !Object.keys(map).length) return;
@@ -115,7 +128,7 @@ function init() {
   }
   
   // Merge: start with REAL_STOCK_DATA (has history), then add EXTRA_STOCKS
-  // (补充样本，如 600585/600036 全量真实数据)，再追加 localStorage 自定义股。
+  // (补充样本，如 600585/600036 全量真实数据)，再追加本地存储中的自选股。
   // 自定义股去重按 symbol：若已被 REAL/EXTRA 覆盖（完整数据），空自定义条目自动跳过。
   allStocks = [...REAL_STOCK_DATA];
   if (typeof EXTRA_STOCKS !== 'undefined' && Array.isArray(EXTRA_STOCKS)) {
@@ -123,6 +136,9 @@ function init() {
       if (e && e.symbol && !allStocks.find(s => s.symbol === e.symbol)) allStocks.push(e);
     });
   }
+  // 用户主动移除的个股（内置股与自选股一视同仁）跨重启保留
+  const removed = loadRemovedSet();
+  if (removed.size) allStocks = allStocks.filter(s => !removed.has(s.symbol));
   // Ensure each stock has a 'code' field (derived from symbol if missing)
   allStocks.forEach(s => {
     if (!s.code) {
@@ -137,7 +153,7 @@ function init() {
     try {
       const wl = JSON.parse(wlRaw);
       wl.forEach(item => {
-        if (item.is_custom && !allStocks.find(s => s.symbol === item.symbol)) {
+        if (item.is_custom && !allStocks.find(s => s.symbol === item.symbol) && !removed.has(item.symbol)) {
           // Load custom stock data
           const csRaw = localStorage.getItem('stockinsight_custom_stocks') || '{}';
           try {

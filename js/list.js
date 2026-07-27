@@ -74,7 +74,7 @@ function renderStockList() {
     return '<tr class="' + rowCls + '" onclick="showDetail(\'' + s.id + '\')" style="cursor:pointer">' +
       '<td><span class="name-cell">' + s.name + '</span> <span class="row-tag-add" title="管理个股标签" onclick="event.stopPropagation();openStockTagEditor(\'' + s.symbol + '\')">🏷</span><br><span class="symbol-cell">' + s.symbol + '</span>' +
         (v.score < 90 ? ' <span class="data-badge ' + ds.cls + '">' + ds.text + '</span>' : '') +
-        (s.is_custom ? ' <span style="font-size:9px;color:#4e9af1">自选</span>' : '') +
+        '' +
         (stockTags.length ? '<div class="row-tags">' + stockTags.map(function (t) { return '<span class="row-tag" data-tag="' + noteEscape(t) + '" onclick="event.stopPropagation();setTagFilter(this.getAttribute(\'data-tag\'))" title="点击按此标签筛选">' + noteEscape(t) + '</span>'; }).join('') + '</div>' : '') +
       '</td>' +
       '<td class="num ' + cls + '">' + s.currency + curr.toFixed(2) + '</td>' +
@@ -124,7 +124,7 @@ function renderStockList() {
       '<button class="refresh-btn" style="background:#16a085;margin-left:8px" onclick="refreshAllFullData()">🔄 更新全量数据</button>' +
       helpQ('更新全量数据', '批量对所有自选股执行<b>完整数据获取</b>：5 年 K线、历史分红、年度财报（营收/净利）、六关护城河指标，经本地后端 data_server.py 抓取并写入缓存。'
         + '<b>需先在终端运行</b> <code>python data_server.py 8090</code> 启动后端，否则会提示「获取失败」。'
-        + '<span class="hp-note">宏观经济、名人言论为静态快照，不随此刷新；若个股为内置样本且暂无真实财报，相关字段显示「不适用」（不编造假数据）。</span>') +
+        + '<span class="hp-note">宏观经济、名人言论为静态快照，不随此刷新；若个股暂无真实财报，相关字段显示「不适用」（不编造假数据）。</span>') +
       '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showNotes()">📝 笔记</button>' +
     '</div>' +
     '<div class="sort-bar">' +

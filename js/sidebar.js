@@ -19,7 +19,7 @@ function renderSidebar() {
           <br>
           <span class="target-gap ${buyCls}">买入${buySign}${buyPct.toFixed(1)}%</span>
           <span class="target-gap ${sellCls}">卖出${sellSign}${sellPct.toFixed(1)}%</span>
-          ${s.is_custom ? `<span class="remove-btn" onclick="event.stopPropagation();removeStock('${s.symbol}')">×</span>` : ''}
+          <span class="remove-btn" onclick="event.stopPropagation();removeStock('${s.symbol}')">×</span>
         </div>
       </div>
     `;

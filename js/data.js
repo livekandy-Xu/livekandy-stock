@@ -25,7 +25,7 @@ function runSchemaMigrations() {
   try { localStorage.setItem(SCHEMA_KEY, String(STOCKINSIGHT_SCHEMA_VERSION)); } catch (e) {}
 }
 
-// 统一行情持久化：所有股票（内置+自定义）刷新后的实时价都写入 stockinsight_quotes
+// 统一行情持久化：所有股票刷新后的实时价都写入 stockinsight_quotes
 function persistStockQuote(s) {
   try {
     const raw = localStorage.getItem('stockinsight_quotes') || '{}';
@@ -468,7 +468,7 @@ function fetchFullData(stockId, code, market, name) {
       if (!s.buy_price || s.buy_price === 0) { s.buy_price = parseFloat((data.current_price * 0.85).toFixed(2)); s.buy_source = 'auto'; }
       if (!s.sell_price || s.sell_price === 0) { s.sell_price = parseFloat((data.current_price * 1.3).toFixed(2)); s.sell_source = 'auto'; }
 
-      // 持久化：内置股与自定义股的完整数据统一写入 stockinsight_full_data，
+      // 持久化：所有股票的完整数据统一写入 stockinsight_full_data，
       // 使刷新结果跨会话存活；custom 股额外写入 custom map（保持原行为）。
       if (s.is_custom) saveCustomStockData(s);
       saveFullData(s);
@@ -502,9 +502,9 @@ function fetchFullData(stockId, code, market, name) {
 }
 
 // ============= FULL DATA PERSISTENCE =============
-// 完整数据（K线/分红/财报/六关）持久化：内置股与自定义股统一落盘到
+// 完整数据（K线/分红/财报/六关）持久化：所有股票统一落盘到
 // stockinsight_full_data 键，使「获取/更新完整数据」结果跨会话存活
-// （此前仅 custom 股通过 saveCustomStockData 持久化，内置股刷新后重启即丢失）。
+// （saveCustomStockData 仅作自定义股冗余备份；所有股票的完整数据均以 stockinsight_full_data 为准）。
 function saveFullData(s) {
   if (!s || !s.symbol) return;
   try {
@@ -749,6 +749,7 @@ function addStockByCode() {
       };
       
       allStocks.push(newStock);
+      { const rm = loadRemovedSet(); if (rm.delete(symbol)) saveRemovedSet(rm); }
       saveWatchlist();
       saveSettings();
       saveCustomStockData(newStock);
@@ -776,6 +777,8 @@ function addStockByCode() {
 function removeStock(symbol) {
   if (!confirm(`确认删除 ${symbol}？`)) return;
   allStocks = allStocks.filter(s => s.symbol !== symbol);
+  // 无论内置样本还是自选股，移除后跨重启保留（统一待遇）
+  const rm = loadRemovedSet(); rm.add(symbol); saveRemovedSet(rm);
   // Also remove from localStorage
   try {
     const csRaw = localStorage.getItem('stockinsight_custom_stocks') || '{}';
