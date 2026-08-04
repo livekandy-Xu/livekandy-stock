@@ -1885,3 +1885,124 @@ body{ font-kerning:normal; text-rendering:optimizeLegibility; font-optical-sizin
 .qtrack-dl-md{ margin-left:4px; padding:0 5px; border:1px solid var(--border); border-radius:6px; background:var(--bg-soft); color:var(--blue,#2a6fb0); font-size:11px; line-height:1.4; cursor:pointer; }
 .qtrack-dl-md:hover{ background:var(--border); text-decoration:none; }
 
+
+/* ===== 段⑧ 财报&研报点评模块（js/report_notes.js renderReportNotes） =====
+ * 用户自填卡片：表单（链接 / 关联财报 / 核心观点）+ 点评条目列表。
+ * 视觉对齐 .panel-card / .rt-card：白底、暖描边、金色标题竖条、chip 用 gold-soft。 */
+.rn-card{
+  background:var(--card); border:1px solid var(--border);
+  border-radius:var(--radius); box-shadow:var(--shadow);
+  padding:14px 16px; max-width:100%; overflow:hidden; box-sizing:border-box;
+}
+.rn-card .panel-card-title{
+  display:flex; align-items:center; gap:8px; margin-bottom:8px;
+  border-left:3px solid var(--gold); padding-left:10px; border-radius:2px;
+}
+.rn-card .src-tag{
+  font-size:11px; font-weight:600; color:var(--gold);
+  background:var(--gold-soft); border:1px solid rgba(176,125,30,.25);
+  border-radius:8px; padding:1px 8px;
+}
+.rn-intro{ font-size:11.5px; color:var(--muted); line-height:1.65; margin:0 0 12px; }
+
+/* ---- 表单：两列网格，核心观点整行 ---- */
+.rn-form{ display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; }
+.rn-field{ display:flex; flex-direction:column; gap:5px; min-width:0; }
+.rn-field-full{ grid-column:1 / -1; }
+.rn-label{ font-size:11.5px; font-weight:600; color:var(--muted); }
+.rn-req{ color:var(--up); font-style:normal; font-weight:700; }
+.rn-input,.rn-textarea{
+  width:100%; box-sizing:border-box; font-family:var(--sans); font-size:13px; color:var(--ink);
+  background:var(--surface-tint); border:1px solid var(--border); border-radius:var(--radius-sm);
+  padding:7px 10px; outline:none; transition:border-color var(--t),box-shadow var(--t),background var(--t);
+}
+.rn-textarea{ resize:vertical; min-height:64px; line-height:1.6; }
+.rn-input::placeholder,.rn-textarea::placeholder{ color:var(--faint); }
+.rn-input:focus,.rn-textarea:focus{
+  background:#fff; border-color:var(--gold); box-shadow:0 0 0 3px var(--gold-soft);
+}
+
+.rn-form-actions{ display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-top:10px; }
+.rn-tip{ font-size:11.5px; color:var(--up); opacity:0; transition:opacity var(--t); }
+.rn-tip.show{ opacity:1; }
+.rn-submit{
+  font-size:12.5px; font-weight:600; color:#fff; background:var(--gold);
+  border:1px solid var(--gold); border-radius:8px; padding:6px 16px; cursor:pointer;
+  transition:background .14s ease,border-color .14s ease;
+}
+.rn-submit:hover{ background:var(--gold-strong); border-color:var(--gold-strong); }
+.rn-submit:active{ transform:translateY(1px); }
+
+/* ---- 列表 ---- */
+.rn-list{ margin-top:14px; border-top:1px dashed var(--border); padding-top:12px; }
+.rn-list-head{ font-size:11.5px; font-weight:700; color:var(--muted); margin-bottom:8px; }
+.rn-list-cnt{ font-family:var(--mono); color:var(--gold-strong); margin-left:2px; }
+.rn-empty{
+  text-align:center; padding:18px 12px; font-size:12.5px; color:var(--muted);
+  background:var(--surface-tint); border:1px dashed var(--border); border-radius:var(--radius-sm);
+}
+
+.rn-item{
+  position:relative; background:var(--surface-tint); border:1px solid var(--border);
+  border-left:3px solid var(--gold); border-radius:var(--radius-sm);
+  padding:9px 12px; margin-bottom:8px; transition:box-shadow var(--t),border-color var(--t);
+}
+.rn-item:last-child{ margin-bottom:0; }
+.rn-item:hover{ box-shadow:var(--shadow-paper); border-color:var(--border-strong); border-left-color:var(--gold-strong); }
+.rn-item-head{ display:flex; align-items:center; gap:8px; margin-bottom:5px; }
+.rn-chip{
+  font-size:11px; font-weight:600; color:var(--gold-strong);
+  background:var(--gold-soft); border:1px solid rgba(176,125,30,.3);
+  border-radius:8px; padding:1px 8px; white-space:nowrap;
+}
+.rn-chip-none{ color:var(--faint); background:var(--tint-muted); border-color:var(--border); font-weight:500; }
+.rn-time{ font-family:var(--mono); font-size:11px; color:var(--faint); }
+
+/* ---- 元数据网格：每行「标签 : 值」结构化展示 ---- */
+.rn-item-meta{ display:flex; flex-direction:column; gap:4px; margin-bottom:8px; padding:8px 10px; background:var(--card); border:1px solid var(--border); border-radius:var(--radius-sm); }
+.rn-meta-row{ display:flex; align-items:baseline; gap:8px; font-size:11.5px; line-height:1.5; }
+.rn-meta-k{ flex:0 0 auto; color:var(--muted); font-weight:600; white-space:nowrap; }
+.rn-meta-v{ flex:1 1 auto; color:var(--ink); word-break:break-all; overflow-wrap:anywhere; min-width:0; }
+.rn-meta-v-mono{ font-family:var(--mono); }
+.rn-meta-v-empty{ color:var(--faint); font-style:italic; }
+.rn-dot{ color:var(--faint); font-size:10px; }
+.rn-input-date{ font-family:var(--mono); }
+
+/* ---- 正文区：带「核心观点」标签 ---- */
+.rn-item-body{ margin-top:0; }
+.rn-body-label{ font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:var(--gold-strong); margin-bottom:4px; }
+
+.rn-del{
+  margin-left:auto; flex:0 0 auto; width:20px; height:20px; line-height:1;
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:11px; color:var(--faint); background:transparent;
+  border:1px solid var(--border); border-radius:6px; cursor:pointer;
+  transition:color var(--t),background var(--t),border-color var(--t);
+}
+.rn-del:hover{ color:#fff; background:var(--up); border-color:var(--up); }
+
+.rn-item-link{ margin-bottom:4px; min-width:0; }
+.rn-link{
+  font-size:12px; color:var(--gold-strong); text-decoration:none;
+  word-break:break-all; overflow-wrap:anywhere;
+}
+.rn-link:hover{ color:var(--gold); text-decoration:underline; }
+.rn-link-plain{ color:var(--faint); cursor:default; }
+.rn-link-plain:hover{ color:var(--faint); text-decoration:none; }
+.rn-item-view{
+  font-size:13px; color:var(--ink); line-height:1.7;
+  word-break:break-word; overflow-wrap:anywhere; white-space:normal;
+}
+
+.rn-more-row{ text-align:center; margin-top:10px; }
+.rn-more-btn{
+  font-size:12px; font-weight:600; color:var(--gold-strong);
+  background:var(--gold-soft); border:1px solid rgba(176,125,30,.28);
+  border-radius:8px; padding:5px 16px; cursor:pointer;
+  transition:background .14s ease,color .14s ease,border-color .14s ease;
+}
+.rn-more-btn:hover{ color:#fff; background:var(--gold); border-color:var(--gold); }
+
+@media (max-width:900px){
+  .rn-form{ grid-template-columns:1fr; }
+}

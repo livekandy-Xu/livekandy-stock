@@ -67,11 +67,18 @@ function renderFundamentalPanel(s) {
       '<div id="peerCompareBox" class="section-box" style="margin-bottom:12px"></div>' +
       '<div id="consensusBox" class="section-box" style="margin-bottom:12px"></div>' +
       '<div id="sellsideBox" class="section-box" style="margin-bottom:12px"></div>' +
+    '</div>' +
+    // ⑧ 财报&研报点评（用户自填：链接 + 核心观点 + 关联财报 + 自动记录时间）
+    '<div class="fund-seg" id="fundReportNotes">' +
+      '<div class="fund-seg-h"><span class="fund-seg-n">⑧</span>财报&amp;研报点评</div>' +
+      '<div id="reportNotesBox" class="section-box" style="margin-bottom:12px"></div>' +
     '</div>';
   rsRenderSubset(s, FUND_MODULES);
   // 自由现金流图：独立于 rsRenderSubset（不在 FUND_MODULES 内），此处填充 segment ② 容器
   var fcfEl = document.getElementById('freeCashFlowBox');
   if (fcfEl) fcfEl.innerHTML = renderFreeCashFlowCard(s);
+  // 段⑧ 财报&研报点评：模块自管内容 + 事件（report_notes.js），填充 #reportNotesBox
+  if (typeof renderReportNotes === 'function') renderReportNotes(s);
   initDetailNavSpy('fundNav', FUND_NAV_ITEMS);
   // 上下文笔记：在基本面各卡片标题注入徽标 + 写笔记入口
   noteDecorateDetailTab('fund');

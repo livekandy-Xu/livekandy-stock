@@ -179,7 +179,8 @@ const TECH_NAV_ITEMS = [
 const FUND_NAV_ITEMS = [
   ['fundOverview', '①概况估值'], ['fundTrend', '②营收趋势'], ['fundRegion', '②国内外'], ['fundMetrics', '③财务指标'],
   ['fundIndustry', '④同业行业'], ['industryTrendBox', '④行业景气'],
-  ['fundHighRisk', '⑤亮点风险'], ['fundDeep', '⑦深度研究'], ['fundVerdict', '⑥综合评价']
+  ['fundHighRisk', '⑤亮点风险'], ['fundDeep', '⑦深度研究'], ['fundVerdict', '⑥综合评价'],
+  ['fundReportNotes', '⑧财报点评']
 ];
 
 const SENT_NAV_ITEMS = [
