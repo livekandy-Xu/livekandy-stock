@@ -35,4 +35,5 @@ _refresh_*
 *.tmp
 *.bak_*
 qa/_dbg*
+qa/_shot*
 tmp_verify*
