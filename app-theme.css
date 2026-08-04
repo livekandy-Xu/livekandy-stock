@@ -566,10 +566,11 @@ body{ background:var(--bg); color:var(--text); font-family:var(--sans); font-siz
 
 /* 一致预期表 */
 .r2-table-wrap{ overflow-x:auto; padding:2px; -webkit-overflow-scrolling:touch }
-.r2-table{ border-collapse:collapse; width:100%; min-width:max-content; font-size:12px; table-layout:auto }
+.r2-table{ border-collapse:collapse; width:100%; min-width:max-content; font-size:12px; table-layout:fixed }
+/* r2-table 用 fixed 均分列宽，避免 auto 模式下多列时宽度参差、待接入列被挤压错位 */
 /* 给每列一个最小宽度，避免长历史个股（年份多、列多）被父容器挤压导致文字叠加；
    .r2-table-wrap 的 overflow-x:auto 会在列总宽超过容器时横向滚动，而非重叠。 */
-.r2-table th, .r2-table td{ border:1px solid var(--border); padding:6px 8px; text-align:center; min-width:64px }
+.r2-table th, .r2-table td{ border:1px solid var(--border); padding:5px 6px; text-align:center; min-width:0; overflow:hidden; text-overflow:ellipsis }
 .r2-table th{ background:var(--bg); color:var(--ink-soft); font-weight:600 }
 .r2-th-actual{ color:var(--ink) } .r2-th-pending{ color:var(--faint); background:var(--surface-tint-2) }
 .r2-row-h{ text-align:left !important; color:var(--ink); background:var(--bg); white-space:nowrap }
