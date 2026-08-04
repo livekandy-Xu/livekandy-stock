@@ -158,10 +158,14 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .eval-assess-bad { background: #ffebee; color: #c62828; }
 .eval-assess-na { background: #f5f5f5; color: #999; }
 
-/* Dividend table */.div-table { width: 100%; border-collapse: collapse; }
+/* Dividend table */
+.div-table { width: 100%; border-collapse: collapse; }
 .div-table th { text-align: left; padding: 6px 10px; font-size: 12px; color: #888; border-bottom: 2px solid #f0f0f0; }
 .div-table td { padding: 6px 10px; font-size: 13px; border-bottom: 1px solid #f0f0f0; }
 .div-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.div-table tbody tr:hover { background: #fafcff; }
+.div-table tfoot .div-avg { font-weight: 600; background: #f7f9fc; border-top: 2px solid #e6ebf2; }
+.div-table tfoot td { padding: 8px 10px; color: #333; }
 
 /* SOTP Valuation */
 .sotp-table { width: 100%; border-collapse: collapse; }
@@ -423,9 +427,13 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .linkage-sub { font-size:11px; color:#aaa; margin-left:auto; text-align:right; }
 
 /* 分红迷你柱状 */
-.div-mini-bars { display:flex; align-items:flex-end; gap:10px; height:80px; padding:8px 0; }
+.div-mini-bars { display:flex; align-items:flex-end; gap:10px; height:96px; padding:8px 0 4px; border-bottom:1px solid #f0f0f0; }
 .div-mini-bar-wrap { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; flex:1; }
-.div-mini-bar { width:60%; background:linear-gradient(180deg,var(--blue),#8ec5ff); border-radius:3px 3px 0 0; min-height:2px; }
+.div-mini-val { font-size:10px; color:#666; margin-bottom:3px; white-space:nowrap; }
+.div-mini-bar { width:60%; border-radius:3px 3px 0 0; min-height:2px; transition:height .2s; }
+.div-mini-bar.up   { background:linear-gradient(180deg,#2ecc71,#a8e6b8); }   /* 同比增：绿 */
+.div-mini-bar.down { background:linear-gradient(180deg,#e74c3c,#f3b0a8); }   /* 同比降：红 */
+.div-mini-bar.flat { background:linear-gradient(180deg,#9aa7b5,#d6dde6); }   /* 持平/首年：灰 */
 .div-mini-yr { font-size:10px; color:#999; margin-top:3px; }
 
 /* 买卖资金卡：近5日主力净流入迷你柱状 */
@@ -947,6 +955,17 @@ mark { background:#fff3a8; padding:0 2px; border-radius:3px; }
 /* 驱动列（收入/利润率/板块PE）琥珀金淡底，与情景时间列区分 */
 .bs-in.bs-drv { background:#fbf4e8; border-color:#e7d3ad; }
 .bs-in.bs-drv:focus { border-color:#b07d1e; outline:none; }
+/* 板块名可编辑 + 手动标签 */
+.bs-name-cell { vertical-align:top; }
+.bs-name { width:118px; padding:4px 6px; border:1px solid #ddd; border-radius:4px; font-size:13px; }
+.bs-name:focus { border-color:#d35400; outline:none; }
+.bs-seg-tag { font-size:10px; color:#4e9af1; margin-top:3px; }
+/* 情景列头：标题 + 解释副标题（说明该列下方的数字代表什么） */
+.bs-hor-head { vertical-align:bottom; min-width:92px; }
+.bs-hor-label { font-size:13px; font-weight:700; color:#445; }
+.bs-hor-hint { font-size:10px; color:#888; font-weight:400; margin-top:2px; line-height:1.25; }
+/* 情景单元格：仅价值输入 */
+.bs-hor-cell { vertical-align:top; }
 /* 宽表横向滚动（情景版列较多） */
 .sotp-table-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
 .bs-compare-legend { font-size:12px; color:#888; margin:4px 0 6px; }
@@ -1047,6 +1066,34 @@ mark { background:#fff3a8; padding:0 2px; border-radius:3px; }
 .ft-tr > span { padding:5px 2px; border-bottom:1px solid #f4f4f6; font-variant-numeric:tabular-nums; }
 .ft-td-yr { font-weight:600; color:#4A453C; }
 
+/* ============= 基本面 · 近5年 营收/利润 国内 vs 海外 占比 ============= */
+.src-tag-demo { background:#EAF1F8; color:#2E5E8C; }
+.rs-block { margin:10px 0; }
+.rs-block-h { font-size:12px; color:#666; margin-bottom:4px; font-weight:600; }
+.rs-rows { display:flex; align-items:flex-end; gap:14px; height:128px; padding:4px 2px 0; }
+.rs-col { display:flex; flex-direction:column; align-items:center; flex:1; height:100%; }
+.rs-stack { position:relative; width:30px; height:108px; border-radius:3px; overflow:hidden; background:#f4f4f6; }
+.rs-seg { position:absolute; left:0; right:0; display:flex; align-items:center; justify-content:center; font-size:10px; color:#fff; }
+.rs-for { top:0; background:#3E6B8C; }
+.rs-dom { bottom:0; background:var(--gold, #B07D1E); }
+.rs-yr { font-size:11px; color:#888; margin-top:5px; }
+.rs-legend { display:flex; gap:14px; align-items:center; flex-wrap:wrap; font-size:11px; margin:8px 0 2px; }
+.rs-lg-dom { color:var(--gold, #B07D1E); font-weight:600; }
+.rs-lg-dom::before, .rs-lg-for::before { content:''; display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:middle; }
+.rs-lg-dom::before { background:var(--gold, #B07D1E); }
+.rs-lg-for { color:#3E6B8C; font-weight:600; }
+.rs-lg-for::before { background:#3E6B8C; }
+.rs-sub { color:#999; }
+.rs-table { display:grid; grid-template-columns:56px repeat(4, 1fr); font-size:12px; margin-top:10px; }
+.rs-th { display:contents; color:#999; }
+.rs-th > span { padding:4px 2px; border-bottom:1px solid #eee; font-weight:600; text-align:right; }
+.rs-th > span:first-child { text-align:left; }
+.rs-tr { display:contents; }
+.rs-tr > span { padding:5px 2px; border-bottom:1px solid #f4f4f6; text-align:right; font-variant-numeric:tabular-nums; }
+.rs-td-yr { text-align:left; font-weight:600; color:#4A453C; }
+.rs-dom-t { color:var(--gold, #B07D1E); font-weight:600; }
+.rs-for-t { color:#3E6B8C; font-weight:600; }
+
 /* ============= 基本面 · 盈利与质量 ============= */
 .pq-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
 .pq-cell { border:1px solid #eee; border-radius:8px; padding:8px 10px; text-align:center; background:#fcfcfb; }
@@ -1100,4 +1147,83 @@ mark { background:#fff3a8; padding:0 2px; border-radius:3px; }
 .bs-fill { height:100%; background:var(--gold,#B07D1E); border-radius:4px; }
 .bs-ratio { text-align:right; font-family:'JetBrains Mono',monospace; color:#3a352e; font-weight:600; }
 .bs-margin { text-align:right; color:#7A7368; font-family:'JetBrains Mono',monospace; font-size:11.5px; }
+
+
+/* ============= 动量因子卡（技术面） ============= */
+.mom-activity { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 10px; background:#faf7f0; border:1px solid #ecd9b0; border-radius:8px; margin-bottom:10px; }
+.mom-act-label { font-size:12px; color:#7a6a4a; }
+.mom-act-tier { font-size:18px; font-weight:700; }
+.mom-act-score { font-size:12px; color:#5b554c; }
+.mom-act-bar { flex:1 1 120px; min-width:120px; height:8px; background:#eee; border-radius:4px; overflow:hidden; }
+.mom-act-fill { display:block; height:100%; border-radius:4px; }
+.mom-list { display:flex; flex-direction:column; gap:8px; }
+.mom-row { display:grid; grid-template-columns:1fr 84px 1fr 56px; align-items:center; gap:8px; font-size:12.5px; }
+.mom-name { color:#3a352e; }
+.mom-name small { color:#9a8f7e; font-size:10px; margin-left:2px; }
+.mom-val { text-align:right; font-family:'JetBrains Mono',monospace; font-weight:600; color:#2a2620; }
+.mom-bar { height:8px; background:#f0eee9; border-radius:4px; overflow:hidden; }
+.mom-bar-fill { display:block; height:100%; border-radius:4px; }
+.mom-w { text-align:right; color:#9a8f7e; font-size:11px; }
+.mom-reasons { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+
+
+/* ============= 新闻量卡（情绪面） ============= */
+.nc-stats { display:flex; gap:14px; margin:6px 0 10px; }
+.nc-stat { display:flex; flex-direction:column; align-items:center; min-width:90px; padding:10px 8px; background:#f7f9fc; border:1px solid #e3e9f2; border-radius:8px; }
+.nc-stat-val { font-size:22px; font-weight:700; font-family:'JetBrains Mono',monospace; color:#2a3a5a; }
+.nc-stat-val.up { color:var(--up,#C0392B); }
+.nc-stat-val.down { color:var(--down,#1E8E5A); }
+.nc-stat-label { font-size:11.5px; color:#7a8597; margin-top:2px; }
+.nc-samples { display:flex; flex-direction:column; gap:6px; max-height:220px; overflow:auto; }
+.nc-sample { padding:7px 9px; background:#fbfbfa; border:1px solid #eee; border-radius:6px; }
+.nc-sample-title { display:block; font-size:12.5px; color:#2a2620; line-height:1.5; }
+.nc-sample-meta { display:block; font-size:11px; color:#9a8f7e; margin-top:2px; }
+
+/* 新闻量 + 报道列表 合并卡片（T8/T9） */
+.nc-pills { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 10px; }
+.nc-pill { display:flex; align-items:baseline; gap:6px; padding:6px 10px; background:#f7f9fc; border:1px solid #e3e9f2; border-radius:8px; font-size:12px; color:#7a8597; }
+.nc-pill b { font-weight:600; color:#56627a; }
+.nc-pill em { font-style:normal; font-size:16px; font-weight:700; font-family:'JetBrains Mono',monospace; color:#2a3a5a; }
+.nc-pill-trend em.up { color:var(--up,#C0392B); }
+.nc-pill-trend em.down { color:var(--down,#1E8E5A); }
+.nc-list { display:flex; flex-direction:column; gap:6px; max-height:300px; overflow:auto; }
+.nc-item { padding:7px 9px; background:#fbfbfa; border:1px solid #eee; border-radius:6px; display:flex; flex-direction:column; gap:2px; }
+.nc-item-title { font-size:12.5px; color:#2a4a7a; line-height:1.5; text-decoration:none; }
+.nc-item-title:hover { text-decoration:underline; }
+.nc-item-meta { font-size:11px; color:#9a8f7e; }
+.op-social-details { margin-top:8px; border:1px dashed #e0dcc9; border-radius:8px; padding:4px 10px; }
+.op-social-details > summary { cursor:pointer; font-size:12.5px; font-weight:600; color:#7a6a4a; padding:4px 0; }
+.op-social-details[open] > summary { margin-bottom:6px; }
+
+
+/* ============= 财报跟踪卡（基本面 · T5 横向对比表） ============= */
+.qtrack-table { display:flex; flex-direction:column; gap:2px; margin:4px 0 8px; overflow-x:auto; }
+.qtrack-head, .qtrack-row { display:grid; grid-template-columns:92px repeat(8, minmax(60px, 1fr)); align-items:center; gap:6px; font-size:12px; }
+.qtrack-head { color:#7a8597; font-weight:600; border-bottom:1px solid #eee; padding-bottom:4px; white-space:nowrap; }
+.qtrack-row { padding:5px 0; border-bottom:1px solid #f5f3ef; }
+.qtrack-rowlabel { font-weight:600; color:#3a352e; white-space:nowrap; }
+.qtrack-col { text-align:right; font-family:'JetBrains Mono',monospace; color:#2a2620; min-width:0; word-break:break-word; overflow-wrap:anywhere; }
+.qtrack-col.up { color:var(--up,#C0392B); }
+.qtrack-col.down { color:var(--down,#1E8E5A); }
+.qtrack-col small { font-size:10px; margin-left:3px; }
+.qtrack-dl { margin-left:4px; color:var(--blue,#2a6fb0); text-decoration:none; font-size:11px; }
+.qtrack-dl:hover { text-decoration:underline; }
+.qtrack-toggle { margin-left:8px; font-size:11px; font-weight:600; color:var(--blue,#2a6fb0); background:transparent; border:1px solid var(--blue,#2a6fb0); border-radius:8px; padding:1px 9px; cursor:pointer; vertical-align:middle; }
+.qtrack-toggle:hover { background:var(--blue,#2a6fb0); color:#fff; }
+.qtrack-narr { margin:8px 0; padding:8px 10px; background:var(--bg-soft,#f7f5f1); border:1px solid var(--border,#e8e4dc); border-radius:8px; }
+.qtrack-narr-title { font-size:11px; font-weight:700; color:var(--gold,#b08d57); margin-bottom:4px; }
+.qtrack-narr-cv { font-size:12px; line-height:1.6; color:#2a2620; white-space:normal; word-break:break-word; }
+.qtrack-narr-risks { margin-top:4px; font-size:11px; color:#7a8597; }
+.qtrack-risk-chip { display:inline-block; margin:2px 4px 0 0; padding:1px 6px; background:#fff; border:1px solid #e0dccf; border-radius:8px; }
+.qtrack-foot { margin:6px 0; }
+.qtrack-link { display:inline-block; padding:6px 12px; background:var(--blue,#2a6fb0); color:#fff; border-radius:6px; text-decoration:none; font-size:12.5px; }
+.qtrack-link:hover { opacity:.9; }
+.qtrack-warn { color:#b9772a; }
+
+
+/* ============= 数据更新时间戳徽标（侧边栏） ============= */
+.data-meta-badge { display:flex; align-items:center; gap:6px; padding:6px 20px 8px; font-size:11.5px; color:#9aa0a6; }
+.dmb-dot { width:8px; height:8px; border-radius:50%; background:var(--up,#C0392B); flex-shrink:0; }
+.dmb-dot.pending { background:#bbb; }
+.dmb-text { line-height:1.3; }
 

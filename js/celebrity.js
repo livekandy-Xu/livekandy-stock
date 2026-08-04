@@ -95,6 +95,10 @@ function showCelebrity() {
     '<div class="section-box" id="celBox"></div>' +
     '<div id="celModal" class="cel-modal-mask" style="display:none"></div>';
   renderCelBox();
+  // 上下文笔记：财经名人视图挂模块级入口（全局，无个股）
+  injectNoteModuleRail('mainContent', 'celebrity', '');
+  // 板块说明：财经名人视图挂模块级「📖 说明」入口（与写笔记并排）
+  decorateSectionExplainCelebrity();
 }
 
 function renderCelBox() {

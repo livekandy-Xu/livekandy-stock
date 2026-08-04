@@ -62,6 +62,10 @@ function showUSPolicy() {
       '<div class="panel-card-title">💵 美国货币政策变化 · 联邦基金利率 / 美债 / 美元指数</div>' +
       renderUSMonetary(data.monetaryPolicy) +
     '</div>';
+  // 上下文笔记：美国政策视图挂模块级入口（全局，无个股）
+  injectNoteModuleRail('mainContent', 'us_policy', '');
+  // 板块说明：美国政策视图挂模块级「📖 说明」入口（与写笔记并排）
+  decorateSectionExplainUSPolicy();
 }
 
 // ============= 1) 美国政策事件时间轴 =============

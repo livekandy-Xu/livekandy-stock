@@ -232,6 +232,10 @@ function scheduleServerPush() {
 }
 
 // 拦截 setItem：任何持久化写入都防抖推送到后端；并在页面卸载前 flush 一次。
+// 注：上下文笔记系统（js/notes.js）写入的 localStorage 键 'stockinsight_notes'
+// 同样经此拦截统一推送到 /api/save_user_data（落 user_data.json）；
+// buildExportPayload / applyImportPayload 也已含 notes（N5/N10 直接复用）。
+// 因此「上下文笔记系统」无需任何后端改动或新增接口。
 function setupServerSync() {
   if (typeof fetch !== 'function' || _serverSyncWrapped) return;
   if (!localStorage || typeof localStorage.setItem !== 'function') return;
@@ -659,6 +663,70 @@ function autoFetchStockData(stock, name, symbol) {
   });
 }
 
+// ============= 新股票初始化：新闻量 / 财报跟踪 空位（仿 initResearchTrackForStock） =============
+// 仅建空位（不阻塞加股）；http 下 best-effort 异步抓新闻量；财报待 update_all_data.py 离线补齐。
+function fetchNewsCountForStock(symbol, name) {
+  if (typeof fetch !== 'function') return;
+  try {
+    fetch('/api/fetch_news_count', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol: symbol, name: name || '' })
+    }).then(function (r) { return r && r.ok ? r.json() : null; })
+      .then(function () { /* 后端已写回 js/news_count.js；下次渲染即显示真实数据 */ })
+      .catch(function () {});
+  } catch (e) {}
+}
+
+// 融资融券：http 模式下触发后端抓取（对齐 fetchNewsCountForStock）。后端写回 js/margin_data.js。
+function fetchMarginForStock(symbol, name) {
+  if (typeof fetch !== 'function') return;
+  try {
+    fetch('/api/fetch_margin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol: symbol, name: name || '' })
+    }).then(function (r) { return r && r.ok ? r.json() : null; })
+      .then(function () { /* 后端已写回 js/margin_data.js；下次渲染即显示真实数据 */ })
+      .catch(function () {});
+  } catch (e) {}
+}
+
+function initNewsCountForStock(stock) {
+  if (!stock || !stock.symbol) return;
+  if (typeof NEWS_COUNT === 'undefined') return;
+  if (!NEWS_COUNT.bySymbol) NEWS_COUNT.bySymbol = {};
+  if (!NEWS_COUNT.bySymbol[stock.symbol]) {
+    NEWS_COUNT.bySymbol[stock.symbol] = { initialized: true, empty: true, count30: 0, count90: 0, trend: 'flat', samples: [] };
+    if (typeof location !== 'undefined' && location.protocol.indexOf('http') === 0) {
+      try { fetchNewsCountForStock(stock.symbol, stock.name || ''); } catch (e) {}
+    }
+  }
+}
+
+function initQuarterlyForStock(stock) {
+  if (!stock || !stock.symbol) return;
+  if (typeof QUARTERLY_FINANCIALS === 'undefined') return;
+  if (!QUARTERLY_FINANCIALS.bySymbol) QUARTERLY_FINANCIALS.bySymbol = {};
+  if (!QUARTERLY_FINANCIALS.bySymbol[stock.symbol]) {
+    // 空列表占位，待 update_all_data.py 统一补齐（财报不实时，需离线抓取）
+    QUARTERLY_FINANCIALS.bySymbol[stock.symbol] = [];
+  }
+}
+
+// 融资融券：把离线抓取的 MARGIN_DATA 同步到个股对象（best-effort，失败不阻塞）。
+function initMarginForStock(stock) {
+  if (!stock || !stock.symbol) return;
+  if (typeof MARGIN_DATA === 'undefined') return;
+  if (!MARGIN_DATA.bySymbol) MARGIN_DATA.bySymbol = {};
+  // 以 bySymbol 中的 entry（可能为 null=已抓取但无数据）为准；缺失才在 http 模式下触发抓取
+  stock.margin = MARGIN_DATA.bySymbol[stock.symbol];
+  if (stock.margin === undefined && typeof fetchMarginForStock === 'function' &&
+      typeof location !== 'undefined' && location.protocol.indexOf('http') === 0) {
+    try { fetchMarginForStock(stock.symbol, stock.name || ''); } catch (e) {}
+  }
+}
+
 // ============= ADD STOCK =============
 function addStockByCode() {
   const codeInput = document.getElementById('addStockCode');
@@ -760,7 +828,23 @@ function addStockByCode() {
       
       // Auto-fetch full historical data from backend
       autoFetchStockData(newStock, name, symbol);
-      
+
+      // 研报跟踪（新增）：为新股票建立研报位（best-effort，失败不阻塞加股流程）
+      if (typeof initResearchTrackForStock === 'function') {
+        try { initResearchTrackForStock(newStock); } catch (e) { /* 静默，不阻塞加股 */ }
+      }
+
+      // 新闻量 / 财报跟踪：为新股票建立空位（best-effort，失败不阻塞加股流程）
+      if (typeof initNewsCountForStock === 'function') {
+        try { initNewsCountForStock(newStock); } catch (e) {}
+      }
+      if (typeof initQuarterlyForStock === 'function') {
+        try { initQuarterlyForStock(newStock); } catch (e) {}
+      }
+      if (typeof initMarginForStock === 'function') {
+        try { initMarginForStock(newStock); } catch (e) {}
+      }
+
     } catch(e) {
       alert('解析数据失败：' + e.message);
     }

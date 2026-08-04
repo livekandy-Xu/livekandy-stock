@@ -1,7 +1,10 @@
 // ============= SIDEBAR =============
 function renderSidebar() {
   const el = document.getElementById('sidebarStocks');
-  el.innerHTML = allStocks.map(s => {
+  // 置顶「返回列表」：清除当前选股并回到主列表，同时滚到顶部。
+  // 取代原先的「🏷 标签管理」入口（标签管理现统一从列表页头部进入）。
+  const backBtn = '<div class="sidebar-back-btn" onclick="goToListFromSidebar()" title="返回股票列表顶部">← 返回列表</div>';
+  el.innerHTML = backBtn + allStocks.map(s => {
     const curr = s.current_price;
     // 距目标买入价: (buy - current) / current * 100 → 正数红=买入价高于现价, 负数绿=买入价低于现价
     const buyPct = curr > 0 ? (s.buy_price - curr) / curr * 100 : 0;
@@ -11,9 +14,11 @@ function renderSidebar() {
     const sellPct = curr > 0 ? (s.sell_price - curr) / curr * 100 : 0;
     const sellCls = sellPct > 0 ? 'up' : sellPct < 0 ? 'down' : 'flat';
     const sellSign = sellPct >= 0 ? '+' : '';
+    // 侧边栏不展示个股标签 chip（详情页头部 / 列表页行内已展示），仅保留 🏷 加标入口。
+    const tagAdd = '<span class="sidebar-tag-add" title="管理个股标签" onclick="event.stopPropagation();openStockTagEditor(\'' + s.symbol + '\')">🏷</span>';
     return `
       <div class="sidebar-stock ${s.id === currentStockId ? 'active' : ''}" onclick="showDetail('${s.id}')">
-        <span class="name">${s.name}</span>
+        <span class="name">${s.name}</span>${tagAdd}
         <div class="price-col">
           <span class="cur-price">${s.currency}${curr.toFixed(2)}</span>
           <br>
@@ -24,6 +29,22 @@ function renderSidebar() {
       </div>
     `;
   }).join('');
+}
+
+// 从侧边栏「← 返回列表」点击：清选股 + 回到主列表 + 滚到顶部
+function goToListFromSidebar() {
+  currentStockId = null;
+  homeView = 'list';
+  // 重置标签筛选回全部（如果有筛选）
+  if (typeof window._tagFilter !== 'undefined' && window._tagFilter !== '__all__') {
+    window._tagFilter = '__all__';
+  }
+  try { renderStockList(); } catch (e) { /* 列表函数可能未加载 */ }
+  try { renderSidebar(); } catch (e) {}
+  // 滚到顶部（页面 + 主内容区）
+  window.scrollTo(0, 0);
+  const main = document.getElementById('mainContent');
+  if (main) main.scrollTop = 0;
 }
 
 // ============= DEVIATION JUDGMENT (A-share convention) =============

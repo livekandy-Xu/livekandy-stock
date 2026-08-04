@@ -1,39 +1,58 @@
 sequenceDiagram
-    participant U as 用户
-    participant T as switchDetailTab
-    participant P as showDetailPane
-    participant TP as renderTechPanel/renderTechKline
-    participant C as TechCompute(aggPeriod/MA/RSI/MACD/KDJ)
-    participant S as SVGChart(renderLineChartSVG)
-    participant FP as renderFundamentalPanel
-    participant G as calcSixGate/calcIntrinsicValues
+    autonumber
+    participant U as 用户/编排
+    participant UA as update_all_data.py
+    participant DS as data_server.py
+    participant FM as fetch_margin.py (akshare)
+    participant FN as fetch_news_count.py
+    participant FR as fetch_research_reports.py
+    participant FF as fetch_financials.py
+    participant JS as 全局 const JS
+    participant UI as 前端 render*
 
-    U->>T: switchDetailTab('tech')
-    T->>P: showDetailPane('tech', s)
-    P->>TP: renderTechPanel(s)  %% 读 currentTechPeriod(默认'1y')
-    TP->>C: aggPeriod(dates,closes,highs,lows,'1y')
-    C-->>TP: {dates,closes,highs,lows}(切片)
-    TP->>C: calcMA(×3) / calcRSI / calcMACD / calcKDJ(highs,lows)
-    C-->>TP: MA[]/RSI[]/MACD{}/KDJ{}
-    TP->>S: renderLineChartSVG({dates,closes,currency,period,highs,lows})
-    S-->>TP: SVG字符串
-    TP-->>P: 写入 #techKline(.kline-chart-wrap/.kline-indicators)
-    P-->>U: 技术面渲染完成
+    %% 1) 抓取 → 写文件 → 前端渲染（以融资融券为例）
+    rect rgb(235,245,255)
+    note over U,JS: 链路1 全量刷新：抓取→写文件→前端渲染
+    U->>UA: 运行 update_all_data.py
+    UA->>FF: 1. financials(3年)
+    FF-->>JS: 写 QUARTERLY_FINANCIALS
+    UA->>FR: 2. research(去重+全量)
+    FR-->>JS: 写 RESEARCH_REPORTS
+    UA->>FN: 3. news(含url)
+    FN-->>JS: 写 NEWS_COUNT
+    UA->>FM: 4. margin(akshare 3年, 系统Python)
+    FM->>FM: tool_trade_date_hist_sina + stock_margin_detail_sse/szse
+    FM-->>JS: 写 MARGIN_DATA(3年series+rz_ratio)
+    UA->>JS: 写 data_meta.js
+    end
 
-    Note over U,TP: 周期切换（仅重算重绘 K线区，不破坏买卖测算）
-    U->>TP: switchTechPeriod('week')  %% 按钮 onclick
-    TP->>C: aggPeriod(...,'week')
-    C-->>TP: 周线聚合
-    TP->>C: 重算 MA/RSI/MACD/KDJ
-    TP->>S: renderLineChartSVG(周线)
-    TP-->>P: 重写 #techKline 内容（当前激活按钮高亮）
+    %% 2) 新增股票初始化（http 模式）
+    rect rgb(240,255,240)
+    note over DS,JS: 链路2 新增股票初始化
+    U->>UI: addStockByCode()
+    UI->>UI: initMarginForStock / initNewsCountForStock
+    UI->>DS: POST /api/fetch_margin {symbol}
+    DS->>FM: 系统Python 调 fetch_margin.py
+    FM-->>JS: 写 MARGIN_DATA[symbol]
+    UI->>UI: 下次渲染 renderMarginCard 读取
+    end
 
-    U->>T: switchDetailTab('fund')
-    T->>P: showDetailPane('fund', s)
-    P->>FP: renderFundamentalPanel(s)
-    FP->>G: calcSixGate(s) → six
-    FP->>G: calcIntrinsicValues(s) → ivs
-    G-->>FP: six.overall / six.gates[4].verdict / comp.devPct
-    FP-->>P: 写入 #fundValuation/#fundSixgate/#fundLinkage/#fundDividend
+    %% 3) 整体笔记聚合（前端）
+    rect rgb(255,245,235)
+    note over U,UI: 链路3 整体笔记聚合
+    U->>UI: 个股详情 header 「📝 全部笔记(N)」
+    UI->>UI: openStockNoteDrawer(symbol)
+    UI->>UI: filterNotesByStock(symbol) → 跨module/cardId
+    UI->>UI: 按 cardId 分组，显示卡片名+时间+正文
+    U->>UI: 点击某条 → noteJumpToContext(id)
+    UI->>UI: NOTE_MODULE_JUMP 跳回原卡片
+    end
 
-    Note over T,P: 不变量：切回 'trade' 仅 display 切换 + scrollTop=0，永不重渲染买卖测算
+    %% 4) 新闻合并（抓取→前端）
+    rect rgb(245,235,255)
+    note over FN,UI: 链路4 新闻合并
+    FN->>FN: fetch_em_news_* 抓 items[].url
+    FN-->>JS: 写 NEWS_COUNT[symbol].counts+items
+    UI->>UI: renderNewsModule(s) 读 NEWS_COUNT
+    UI->>UI: 4胶囊(7/30/90/365) + 可点新闻列表
+    end

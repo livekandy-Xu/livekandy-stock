@@ -44,44 +44,6 @@ function computeTradeScore(s) {
   return 50;
 }
 
-function rsGaugeSVG(score) {
-  const r = 54, c = 2 * Math.PI * r;
-  const f = Math.max(0, Math.min(1, score / 10));
-  const dash = f * c;
-  const color = score >= 7 ? '#2e7d32' : score >= 5 ? '#b07d1e' : '#c0392b';
-  return '<svg viewBox="0 0 140 140" width="140" height="140" class="rs-ring">' +
-    '<circle cx="70" cy="70" r="' + r + '" fill="none" stroke="#ECE6DA" stroke-width="12"/>' +
-    '<circle cx="70" cy="70" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="12" stroke-linecap="round" ' +
-    'stroke-dasharray="' + dash.toFixed(1) + ' ' + (c - dash).toFixed(1) + '" transform="rotate(-90 70 70)"/>' +
-    '<text x="70" y="66" text-anchor="middle" font-size="34" font-weight="700" fill="' + color + '" font-family="JetBrains Mono, monospace">' + score.toFixed(1) + '</text>' +
-    '<text x="70" y="88" text-anchor="middle" font-size="12" fill="#7A7368">综合研判 / 10</text>' +
-    '</svg>';
-}
-
-function rsGaugeHTML(s) {
-  const o = rsCalcOverall(s);
-  const ring = rsGaugeSVG(o.score);
-  const w = o.weights;
-  const partRows = [
-    ['基本面', o.parts.fb, w.fb, '#8A6113'],
-    ['技术面', o.parts.tc, w.tc, '#B07D1E'],
-    ['情绪面', o.parts.se, w.se, '#C99A4E'],
-    ['买卖测算', o.parts.tr, w.tr, '#9A6B1E']
-  ];
-  const partBars = partRows.map(function (pr) {
-    return '<div class="rs-part"><span class="rs-part-name">' + pr[0] +
-      ' <span class="rs-part-w">权重' + Math.round(pr[2] * 100) + '%</span></span>' +
-      '<span class="rs-part-bar"><span class="rs-part-fill" style="width:' + pr[1].toFixed(0) + '%;background:' + pr[3] + '"></span></span>' +
-      '<span class="rs-part-val">' + pr[1].toFixed(0) + '/100</span></div>';
-  }).join('');
-  return '<div class="section-title">综合研判评分</div>' +
-    '<div class="rs-gauge-wrap">' + ring +
-    '<div class="rs-gauge-meta">' +
-    '<div class="rs-band ' + o.band.cls + '">' + o.band.text + '</div>' +
-    '<div class="rs-part-list">' + partBars + '</div>' +
-    '</div></div>' +
-    '<div class="note">综合研判 = 基本面(' + Math.round(w.fb * 100) + '%) + 买卖测算(' + Math.round(w.tr * 100) + '%) + 技术面(' + Math.round(w.tc * 100) + '%) + 情绪面(' + Math.round(w.se * 100) + '%) 四块综合评分（各 0-100）加权合成，加权总分 ÷10 得 0-10。仅用于跨标的快速比较，不构成买卖建议。</div>';
-}
 
 // ---------- 2. 估值区间色带（保守/中性/乐观 + 综合估值锚） ----------
 function rsCalcValuation(s) {
@@ -236,7 +198,6 @@ function rsProvenanceHTML(s) {
 // ---------- 渲染入口（在 renderDetail 中于 updateCalculations 之后调用） ----------
 function rsRenderModules(s) {
   if (!s) return;
-  const g = document.getElementById('overallGaugeBox'); if (g) g.innerHTML = rsGaugeHTML(s);
   const v = document.getElementById('valuationRangeBox'); if (v) v.innerHTML = rsValuationHTML(s);
   const m = document.getElementById('sentimentBox'); if (m) m.innerHTML = rsSentimentHTML(s);
   const p = document.getElementById('provenanceBox'); if (p) p.innerHTML = rsProvenanceHTML(s);

@@ -1,3 +1,4 @@
+// Auto-generated real stock data - 2026-08-03 01:22
 const REAL_STOCK_DATA = [
   {
     "id": "1",
@@ -51,12 +52,12 @@ const REAL_STOCK_DATA = [
       }
     ],
     "annual_dividends": {
-      "2021": 0.148,
-      "2022": 0.105,
-      "2023": 1.142,
-      "2024": 3.0978,
+      "2026": 0.358,
       "2025": 0.8,
-      "2026": 0.358
+      "2024": 3.0978,
+      "2023": 1.142,
+      "2022": 0.105,
+      "2021": 0.148
     },
     "price_history": {
       "dates": [
@@ -7333,22 +7334,17 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2019": { "revenue": 1277.39, "profit": 16.14 },
-      "2020": { "revenue": 1565.98, "profit": 42.34 },
-      "2021": { "revenue": 2161.42, "profit": 30.45 },
-      "2022": { "revenue": 4240.61, "profit": 166.22 },
-
-      "2023": {
-        "revenue": 6023.15,
-        "profit": 313.44
+      "2025": {
+        "revenue": 8039.65,
+        "profit": 337.61
       },
       "2024": {
         "revenue": 7771.02,
         "profit": 415.88
       },
-      "2025": {
-        "revenue": 8039.65,
-        "profit": 337.61
+      "2023": {
+        "revenue": 6023.15,
+        "profit": 313.44
       }
     },
     "sixgate": {
@@ -7360,7 +7356,8 @@ const REAL_STOCK_DATA = [
       "roe": 13.7,
       "ocf_to_profit": 1.75,
       "fetched_period": "20251231"
-    }
+    },
+    "has_full_data": true
   },
   {
     "id": "2",
@@ -7440,12 +7437,12 @@ const REAL_STOCK_DATA = [
       }
     ],
     "annual_dividends": {
-      "2021": 2.28,
-      "2022": 2.42,
-      "2023": 2.43,
-      "2024": 2.43,
+      "2026": 1.75,
       "2025": 2.57,
-      "2026": 1.75
+      "2024": 2.43,
+      "2023": 2.43,
+      "2022": 2.42,
+      "2021": 2.28
     },
     "price_history": {
       "dates": [
@@ -14722,22 +14719,17 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2019": { "revenue": 11688.67, "profit": 1494.07 },
-      "2020": { "revenue": 12183.15, "profit": 1430.99 },
-      "2021": { "revenue": 11804.44, "profit": 1016.18 },
-      "2022": { "revenue": 8803.55, "profit": 1110.08 },
-
-      "2023": {
-        "revenue": 9137.89,
-        "profit": 1092.74
+      "2025": {
+        "revenue": 10505.06,
+        "profit": 1583.01
       },
       "2024": {
         "revenue": 10289.25,
         "profit": 1467.33
       },
-      "2025": {
-        "revenue": 10505.06,
-        "profit": 1583.01
+      "2023": {
+        "revenue": 9137.89,
+        "profit": 1092.74
       }
     },
     "sixgate": {
@@ -14749,7 +14741,8 @@ const REAL_STOCK_DATA = [
       "ocf_to_profit": 4.16,
       "capex_to_revenue": 0.8,
       "fetched_period": "20251231"
-    }
+    },
+    "has_full_data": true
   },
   {
     "id": "3",
@@ -14808,12 +14801,12 @@ const REAL_STOCK_DATA = [
       }
     ],
     "annual_dividends": {
-      "2021": 0.82,
-      "2022": 0.96,
-      "2023": 1.04,
-      "2024": 1.2,
+      "2026": 0.9,
       "2025": 1.7,
-      "2026": 0.9
+      "2024": 1.2,
+      "2023": 1.04,
+      "2022": 0.96,
+      "2021": 0.82
     },
     "price_history": {
       "dates": [
@@ -22090,22 +22083,17 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2019": { "revenue": 900.09, "profit": 69.34 },
-      "2020": { "revenue": 965.24, "profit": 70.78 },
-      "2021": { "revenue": 1101.44, "profit": 87.05 },
-      "2022": { "revenue": 1226.98, "profit": 94.31 },
-
-      "2023": {
-        "revenue": 1257.58,
-        "profit": 104.29
+      "2025": {
+        "revenue": 1156.36,
+        "profit": 115.65
       },
       "2024": {
         "revenue": 1153.93,
         "profit": 84.64
       },
-      "2025": {
-        "revenue": 1156.36,
-        "profit": 115.65
+      "2023": {
+        "revenue": 1257.58,
+        "profit": 104.29
       }
     },
     "sixgate": {
@@ -22117,7 +22105,8 @@ const REAL_STOCK_DATA = [
       "roe": 21.1,
       "ocf_to_profit": 1.25,
       "fetched_period": "20251231"
-    }
+    },
+    "has_full_data": true
   },
   {
     "id": "4",
@@ -22131,10 +22120,10 @@ const REAL_STOCK_DATA = [
     "pb": 4.53,
     "eps_ttm": 0.2494,
     "total_market_cap_yi": 700.45,
-      "total_shares_yi": 144.4227,
-      "dps_ttm": 0.34,
-      "dividend_yield": 7.02,
-      "buy_price": 4.12,
+    "total_shares_yi": 144.4227,
+    "dps_ttm": 0.34,
+    "dividend_yield": 7.02,
+    "buy_price": 4.12,
     "buy_method": "direct",
     "sell_price": 6.3,
     "sell_method": "direct",
@@ -22201,12 +22190,12 @@ const REAL_STOCK_DATA = [
       }
     ],
     "annual_dividends": {
-      "2021": 0.323,
-      "2022": 0.27,
-      "2023": 0.42,
-      "2024": 0.43,
+      "2026": 0.19,
       "2025": 0.38,
-      "2026": 0.19
+      "2024": 0.43,
+      "2023": 0.42,
+      "2022": 0.27,
+      "2021": 0.323
     },
     "price_history": {
       "dates": [
@@ -29483,22 +29472,17 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2019": { "revenue": 121.36, "profit": 18.75 },
-      "2020": { "revenue": 120.97, "profit": 40.04 },
-      "2021": { "revenue": 148.36, "profit": 60.63 },
-      "2022": { "revenue": 94.25, "profit": 27.9 },
-
-      "2023": {
-        "revenue": 119.04,
-        "profit": 48.27
+      "2025": {
+        "revenue": 127.59,
+        "profit": 29.46
       },
       "2024": {
         "revenue": 122.62,
         "profit": 51.55
       },
-      "2025": {
-        "revenue": 127.59,
-        "profit": 29.46
+      "2023": {
+        "revenue": 119.04,
+        "profit": 48.27
       }
     },
     "sixgate": {
@@ -29510,7 +29494,8 @@ const REAL_STOCK_DATA = [
       "roe": 20.5,
       "ocf_to_profit": 2.47,
       "fetched_period": "20251231"
-    }
+    },
+    "has_full_data": true
   },
   {
     "id": "5",
@@ -29524,21 +29509,25 @@ const REAL_STOCK_DATA = [
     "pb": 0,
     "eps_ttm": 6.1086,
     "total_market_cap_yi": 17832.84,
-      "total_shares_yi": 192.0608,
-      "dps_ttm": 1.03,
-      "dividend_yield": 1.11,
-      "buy_price": 78.92,
+    "total_shares_yi": 192.0608,
+    "dps_ttm": 1.03,
+    "dividend_yield": 1.11,
+    "buy_price": 78.92,
     "buy_method": "direct",
-      "sell_price": 120.7,
-      "sell_method": "direct",
-      "dividends": [
-        { "date": "2026-07-06", "dps": 1.03, "year": 2026 }
-      ],
-      "annual_dividends": {
-        "2026": 1.03,
-        "2025": 0.97
-      },
-      "price_history": {
+    "sell_price": 120.7,
+    "sell_method": "direct",
+    "dividends": [
+      {
+        "date": "2026-07-06",
+        "dps": 1.03,
+        "year": 2026
+      }
+    ],
+    "annual_dividends": {
+      "2026": 1.03,
+      "2025": 0.97
+    },
+    "price_history": {
       "dates": [
         "2019-11-26",
         "2019-11-27",
@@ -36036,15 +36025,18 @@ const REAL_STOCK_DATA = [
         91.3
       ]
     },
-    "annual_financials": {
-      "2019": { "revenue": 5556, "profit": 1627 },
-      "2020": { "revenue": 7819, "profit": 1642 },
-      "2021": { "revenue": 9299, "profit": 676 },
-      "2022": { "revenue": 9469, "profit": 715 },
-      "2023": { "revenue": 10381.87, "profit": 882.57 },
-      "2024": { "revenue": 10796.65, "profit": 1269.38 }
-},
-    "sixgate": null
+    "annual_financials": {},
+    "sixgate": {
+      "gross_margin": 39.81,
+      "net_margin": 9.98,
+      "revenue_growth": 2.74,
+      "profit_growth": -20.38,
+      "debt_ratio": 41.02,
+      "roe": 9.91,
+      "ocf_to_profit": 0.7,
+      "fetched_period": "20260331"
+    },
+    "has_full_data": true
   },
   {
     "id": "6",
@@ -36103,12 +36095,12 @@ const REAL_STOCK_DATA = [
       }
     ],
     "annual_dividends": {
-      "2021": 0.2,
-      "2022": 0.5174,
-      "2023": 0.8927,
-      "2024": 0.9897,
+      "2026": 1.5793,
       "2025": 1.3317,
-      "2026": 1.5793
+      "2024": 0.9897,
+      "2023": 0.8927,
+      "2022": 0.5174,
+      "2021": 0.2
     },
     "price_history": {
       "dates": [
@@ -43385,22 +43377,17 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2019": { "revenue": 128.72, "profit": 18.55 },
-      "2020": { "revenue": 165.35, "profit": 29.6 },
-      "2021": { "revenue": 229.02, "profit": 50.97 },
-      "2022": { "revenue": 393.55, "profit": 88.14 },
-
-      "2023": {
-        "revenue": 403.41,
-        "profit": 97
+      "2025": {
+        "revenue": 454.56,
+        "profit": 193.33
       },
       "2024": {
         "revenue": 392.41,
         "profit": 95.68
       },
-      "2025": {
-        "revenue": 454.56,
-        "profit": 193.33
+      "2023": {
+        "revenue": 403.41,
+        "profit": 97.0
       }
     },
     "sixgate": {
@@ -43412,7 +43399,8 @@ const REAL_STOCK_DATA = [
       "roe": 24.3,
       "ocf_to_profit": 0.89,
       "fetched_period": "20251231"
-    }
+    },
+    "has_full_data": true
   },
   {
     "id": "7",
@@ -43466,12 +43454,12 @@ const REAL_STOCK_DATA = [
       }
     ],
     "annual_dividends": {
-      "2021": 0.2,
-      "2022": 0.16,
-      "2023": 0.16,
-      "2024": 0.2,
+      "2026": 0.2,
       "2025": 0.2,
-      "2026": 0.2
+      "2024": 0.2,
+      "2023": 0.16,
+      "2022": 0.16,
+      "2021": 0.2
     },
     "price_history": {
       "dates": [
@@ -50748,22 +50736,17 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2019": { "revenue": 232.89, "profit": 53.28 },
-      "2020": { "revenue": 277.35, "profit": 63.28 },
-      "2021": { "revenue": 259.06, "profit": 45.3 },
-      "2022": { "revenue": 212.75, "profit": 39.06 },
-
-      "2023": {
-        "revenue": 228.2,
-        "profit": 43.02
+      "2025": {
+        "revenue": 316.29,
+        "profit": 77.17
       },
       "2024": {
         "revenue": 279.85,
         "profit": 63.37
       },
-      "2025": {
-        "revenue": 316.29,
-        "profit": 77.17
+      "2023": {
+        "revenue": 228.2,
+        "profit": 43.02
       }
     },
     "sixgate": {
@@ -50775,7 +50758,8 @@ const REAL_STOCK_DATA = [
       "roe": 12.6,
       "ocf_to_profit": 1.46,
       "fetched_period": "20251231"
-    }
+    },
+    "has_full_data": true
   },
   {
     "id": "8",
@@ -50834,12 +50818,12 @@ const REAL_STOCK_DATA = [
       }
     ],
     "annual_dividends": {
-      "2021": 1.2,
-      "2022": 1.8,
-      "2023": 2.5,
-      "2024": 2.2,
+      "2026": 0.4,
       "2025": 3.1,
-      "2026": 0.4
+      "2024": 2.2,
+      "2023": 2.5,
+      "2022": 1.8,
+      "2021": 1.2
     },
     "price_history": {
       "dates": [
@@ -58116,22 +58100,17 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2019": { "revenue": 17.42, "profit": 8.98 },
-      "2020": { "revenue": 28.44, "profit": 17.24 },
-      "2021": { "revenue": 35.1, "profit": 19.11 },
-      "2022": { "revenue": 35.59, "profit": 16.91 },
-
-      "2023": {
-        "revenue": 35.64,
-        "profit": 14.02
+      "2025": {
+        "revenue": 60.29,
+        "profit": 32.05
       },
       "2024": {
         "revenue": 41.87,
         "profit": 18.23
       },
-      "2025": {
-        "revenue": 60.29,
-        "profit": 32.05
+      "2023": {
+        "revenue": 35.64,
+        "profit": 14.02
       }
     },
     "sixgate": {
@@ -58143,7 +58122,8 @@ const REAL_STOCK_DATA = [
       "roe": 33.8,
       "ocf_to_profit": 1.18,
       "fetched_period": "20251231"
-    }
+    },
+    "has_full_data": true
   },
   {
     "id": "9",
@@ -58197,12 +58177,12 @@ const REAL_STOCK_DATA = [
       }
     ],
     "annual_dividends": {
-      "2021": 0.4,
-      "2022": 0.45,
-      "2023": 0.5,
-      "2024": 0.4,
+      "2026": 0.5,
       "2025": 0.5,
-      "2026": 0.5
+      "2024": 0.4,
+      "2023": 0.5,
+      "2022": 0.45,
+      "2021": 0.4
     },
     "price_history": {
       "dates": [
@@ -65479,22 +65459,17 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2019": { "revenue": 557.97, "profit": 3.44 },
-      "2020": { "revenue": 640.32, "profit": 7 },
-      "2021": { "revenue": 950.37, "profit": 9.22 },
-      "2022": { "revenue": 913.01, "profit": 7.3 },
-
-      "2023": {
-        "revenue": 920.43,
-        "profit": 7.56
+      "2025": {
+        "revenue": 551.64,
+        "profit": 4.26
       },
       "2024": {
         "revenue": 657.24,
         "profit": 6.51
       },
-      "2025": {
-        "revenue": 551.64,
-        "profit": 4.26
+      "2023": {
+        "revenue": 920.43,
+        "profit": 7.56
       }
     },
     "sixgate": {
@@ -65506,7 +65481,8 @@ const REAL_STOCK_DATA = [
       "roe": 7.3,
       "ocf_to_profit": 9.35,
       "fetched_period": "20251231"
-    }
+    },
+    "has_full_data": true
   },
   {
     "id": "10",
@@ -65560,12 +65536,12 @@ const REAL_STOCK_DATA = [
       }
     ],
     "annual_dividends": {
-      "2021": 0.11,
-      "2022": 0.21,
-      "2023": 0.126,
-      "2024": 0.15,
+      "2026": 0.166,
       "2025": 0.165,
-      "2026": 0.166
+      "2024": 0.15,
+      "2023": 0.126,
+      "2022": 0.21,
+      "2021": 0.11
     },
     "price_history": {
       "dates": [
@@ -72838,22 +72814,17 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2019": { "revenue": 94.23, "profit": 1.83 },
-      "2020": { "revenue": 105.94, "profit": 6.85 },
-      "2021": { "revenue": 121.4, "profit": 5.33 },
-      "2022": { "revenue": 139.86, "profit": 5.79 },
-
-      "2023": {
-        "revenue": 146.73,
-        "profit": 13.34
+      "2025": {
+        "revenue": 37.5,
+        "profit": 3.08
       },
       "2024": {
         "revenue": 33.67,
         "profit": 5.65
       },
-      "2025": {
-        "revenue": 37.5,
-        "profit": 3.08
+      "2023": {
+        "revenue": 146.73,
+        "profit": 13.34
       }
     },
     "sixgate": {
@@ -72865,7 +72836,8 @@ const REAL_STOCK_DATA = [
       "roe": 3.4,
       "ocf_to_profit": -0.45,
       "fetched_period": "20251231"
-    }
+    },
+    "has_full_data": true
   },
   {
     "id": "11",
@@ -72919,12 +72891,12 @@ const REAL_STOCK_DATA = [
       }
     ],
     "annual_dividends": {
-      "2021": 0.5,
-      "2022": 0.6,
-      "2023": 0.6,
-      "2024": 0.65,
+      "2026": 0.385,
       "2025": 0.62,
-      "2026": 0.385
+      "2024": 0.65,
+      "2023": 0.6,
+      "2022": 0.6,
+      "2021": 0.5
     },
     "price_history": {
       "dates": [
@@ -80201,22 +80173,17 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2019": { "revenue": 27.89, "profit": 5.07 },
-      "2020": { "revenue": 28.74, "profit": 5.16 },
-      "2021": { "revenue": 31.79, "profit": 5.46 },
-      "2022": { "revenue": 30.8, "profit": 5.35 },
-
-      "2023": {
-        "revenue": 30.3,
-        "profit": 5.72
+      "2025": {
+        "revenue": 25.85,
+        "profit": 3.36
       },
       "2024": {
         "revenue": 30.11,
         "profit": 5.42
       },
-      "2025": {
-        "revenue": 25.85,
-        "profit": 3.36
+      "2023": {
+        "revenue": 30.3,
+        "profit": 5.72
       }
     },
     "sixgate": {
@@ -80228,7 +80195,8 @@ const REAL_STOCK_DATA = [
       "roe": 9.1,
       "ocf_to_profit": 1.66,
       "fetched_period": "20251231"
-    }
+    },
+    "has_full_data": true
   },
   {
     "id": "12",
@@ -87637,15 +87605,18 @@ const REAL_STOCK_DATA = [
         21.34
       ]
     },
-    "annual_financials": {
-      "2019": { "revenue": 2058.39, "profit": 100.44 },
-      "2020": { "revenue": 2458.66, "profit": 203.13 },
-      "2021": { "revenue": 3283.09, "profit": 193.39 },
-      "2022": { "revenue": 2800.44, "profit": 24.74 },
-      "2023": { "revenue": 2709.7, "profit": 174.74 },
-      "2024": { "revenue": 3659.1, "profit": 236.58 }
-},
-    "sixgate": null
+    "annual_financials": {},
+    "sixgate": {
+      "gross_margin": 22.26,
+      "net_margin": 9.09,
+      "revenue_growth": 24.97,
+      "profit_growth": 76.02,
+      "debt_ratio": 47.58,
+      "roe": 18.31,
+      "ocf_to_profit": 0.81,
+      "fetched_period": "20251231"
+    },
+    "has_full_data": true
   },
   {
     "id": "13",
@@ -87749,22 +87720,12 @@ const REAL_STOCK_DATA = [
       }
     ],
     "annual_dividends": {
-      "2011": 1,
-      "2012": 0.03,
-      "2013": 0.3,
-      "2014": 0.2,
-      "2015": 1.7,
-      "2016": 1,
-      "2017": 0.1,
-      "2018": 0.2,
-      "2019": 0.3,
-      "2020": 0.6,
-      "2021": 0.35,
-      "2022": 0.72,
+      "2026": 0.61,
+      "2025": 1.0,
+      "2024": 1.0,
       "2023": 0.9,
-      "2024": 1,
-      "2025": 1,
-      "2026": 0.61
+      "2022": 0.72,
+      "2021": 0.35
     },
     "price_history": {
       "dates": [
@@ -95041,22 +95002,17 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2019": { "revenue": 132.27, "profit": 21.15 },
-      "2020": { "revenue": 144, "profit": 27.61 },
-      "2021": { "revenue": 162.16, "profit": 28.76 },
-      "2022": { "revenue": 164.06, "profit": 29.54 },
-
-      "2023": {
-        "revenue": 165.47,
-        "profit": 26.59
+      "2025": {
+        "revenue": 159.66,
+        "profit": 29.0
       },
       "2024": {
         "revenue": 174.41,
         "profit": 26.73
       },
-      "2025": {
-        "revenue": 159.66,
-        "profit": 29
+      "2023": {
+        "revenue": 165.47,
+        "profit": 26.59
       }
     },
     "sixgate": {
@@ -95068,7 +95024,8 @@ const REAL_STOCK_DATA = [
       "roe": 21.4,
       "ocf_to_profit": 1.22,
       "fetched_period": "20251231"
-    }
+    },
+    "has_full_data": true
   },
   {
     "id": "14",
@@ -95082,10 +95039,10 @@ const REAL_STOCK_DATA = [
     "pb": 6.01,
     "eps_ttm": 5.7529,
     "total_market_cap_yi": 2838.64,
-      "total_shares_yi": 20.7321,
-      "dps_ttm": 1.96,
-      "dividend_yield": 1.43,
-      "buy_price": 116.38,
+    "total_shares_yi": 20.7321,
+    "dps_ttm": 1.96,
+    "dividend_yield": 1.43,
+    "buy_price": 116.38,
     "buy_method": "direct",
     "sell_price": 178,
     "sell_method": "direct",
@@ -95127,21 +95084,12 @@ const REAL_STOCK_DATA = [
       }
     ],
     "annual_dividends": {
-      "2012": 0.8,
-      "2013": 0.05,
-      "2014": 1,
-      "2015": 0.05,
-      "2016": 0.8,
-      "2017": 0.0488,
-      "2018": 0.0798,
-      "2019": 0.06,
-      "2020": 0.07,
-      "2021": 0.14,
-      "2022": 0.1105,
-      "2023": 0.22,
-      "2024": 0.4,
+      "2026": 0.69,
       "2025": 2.03,
-      "2026": 0.69
+      "2024": 0.4,
+      "2023": 0.22,
+      "2022": 0.1105,
+      "2021": 0.14
     },
     "price_history": {
       "dates": [
@@ -102418,22 +102366,17 @@ const REAL_STOCK_DATA = [
       ]
     },
     "annual_financials": {
-      "2019": { "revenue": 130.03, "profit": 8.93 },
-      "2020": { "revenue": 192.86, "profit": 19.54 },
-      "2021": { "revenue": 241.37, "profit": 15.83 },
-      "2022": { "revenue": 402.57, "profit": 35.93 },
-
-      "2023": {
-        "revenue": 722.51,
-        "profit": 96.09
+      "2025": {
+        "revenue": 891.84,
+        "profit": 135.33
       },
       "2024": {
         "revenue": 778.57,
         "profit": 112.64
       },
-      "2025": {
-        "revenue": 891.84,
-        "profit": 135.33
+      "2023": {
+        "revenue": 722.51,
+        "profit": 96.09
       }
     },
     "sixgate": {
@@ -102445,6 +102388,7 @@ const REAL_STOCK_DATA = [
       "roe": 29,
       "ocf_to_profit": 1.25,
       "fetched_period": "20251231"
-    }
+    },
+    "has_full_data": true
   }
 ];

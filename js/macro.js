@@ -7,7 +7,7 @@
 //       复用 us_policy.js 的 getUSPolicyData()/各 renderUS* 函数。
 
 // ============= 模块级状态（原生全局作用域，单一真相源） =============
-var macroCat = 'china';        // 'china' | 'global' | 'events'
+var macroCat = 'china';        // 'china' | 'global' | 'events' | 'observe'
 var macroRange = '1y';         // '3m' | '6m' | '1y' | '3y' | 'custom'
 var macroManualEvents = [];    // 用户手动录入的政策事件
 var macroCalSubs = {};         // 经济日历订阅 { id: true }
@@ -77,8 +77,9 @@ function renderMacroShell() {
     // 三分类 Tab
     '<div class="macro-tabs">' +
       macroTabBtn('china', '🇨🇳 中国宏观') +
-      macroTabBtn('global', '🌐 全球指标') +
+      macroTabBtn('global', '🇺🇸 美国宏观') +
       macroTabBtn('events', '📌 政策事件') +
+      macroTabBtn('observe', '🔭 观察指标') +
     '</div>' +
     '<div id="macro-category-root"></div>' +
     '<div id="macroModal" class="cel-modal-mask" style="display:none" onclick="if(event.target===this)closeMacroModal()"></div>';
@@ -86,7 +87,7 @@ function renderMacroShell() {
 
 function macroTabBtn(cat, label) {
   return '<span class="macro-tab' + (cat === macroCat ? ' active' : '') +
-    '" onclick="switchMacroTab(\'' + cat + '\')">' + escapeHTML(label) + '</span>';
+    '" data-cat="' + cat + '" onclick="switchMacroTab(\'' + cat + '\')">' + escapeHTML(label) + '</span>';
 }
 
 // Tab 切换
@@ -125,6 +126,7 @@ function refreshMacroData() {
   if (btn) { btn.disabled = true; btn.textContent = '🔄 刷新中…'; }
   renderMacroCategory(); // 立即重排（不等待网络）
   fetchMacroLive();
+  if (typeof fetchObserveLive === 'function') fetchObserveLive();
 }
 
 // 时间戳展示：有实时数据则标"实时更新于"，否则"更新于"
@@ -175,7 +177,7 @@ function fetchMacroLive() {
           macroLiveAt = d.fetchedAt || Date.now();
           macroLiveSource = d.source || 'akshare';
           updateMacroFetchedLabel();
-          if (macroCat === 'china' || macroCat === 'global') renderMacroCategory();
+          if (macroCat === 'china' || macroCat === 'global' || macroCat === 'observe') renderMacroCategory();
           macroToast('已更新实时宏观指标（' + (d.coverage || Object.keys(d.indicators).length) + '）');
         } else {
           updateMacroFetchedLabel();
@@ -199,15 +201,18 @@ function renderMacroCategory() {
   if (!root) return;
   if (macroCat === 'china') root.innerHTML = renderChinaMacro();
   else if (macroCat === 'global') root.innerHTML = renderGlobalMacro();
+  else if (macroCat === 'observe') root.innerHTML = renderObserve();
   else root.innerHTML = renderPolicyEvents();
+  // 上下文笔记：宏观视图挂模块入口（观察指标 tab 内巴菲特卡单独归 buffett）
+  setTimeout(function () { noteDecorateMacroView(macroCat); }, 0);
+  // 板块说明：宏观视图卡片标题注入「📖 说明」入口（与写笔记并排）
+  setTimeout(function () { decorateSectionExplainMacro(macroCat); }, 0);
 }
 
 // ---- 中国宏观 ----
 function renderChinaMacro() {
   const d = getMacroData();
   let html = renderIndicatorSection(d.chinaIndicators || [], '中国宏观指标', 'cn');
-  // 巴菲特指数（总市值 / GDP）· 带图
-  html += panelCard('📈 巴菲特指数（总市值 / GDP · 2011–2025）', renderBuffettIndicatorCard());
   // 复用原「国家政策」7 张卡（仅内部渲染，无独立 header/返回）
   const np = getNationalPolicyData();
   html +=

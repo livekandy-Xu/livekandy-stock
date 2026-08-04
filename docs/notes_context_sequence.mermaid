@@ -1,0 +1,49 @@
+sequenceDiagram
+    autonumber
+    title 链路A：卡片内写笔记 → 保存 → 后端同步 → 徽标刷新
+
+    participant U as 用户
+    participant C as 卡片(panel-card)
+    participant N as openCardNoteDrawer
+    participant E as 内联输入/编辑器
+    participant S as createNote / saveNotes
+    participant LS as localStorage(setItem拦截)
+    participant SV as data_server.py
+    participant B as 徽标 getNoteCount
+
+    U->>C: 点「✍️ 写笔记」
+    C->>N: openCardNoteDrawer(module, symbol)
+    N->>E: 渲染浮层(预填 symbol+module) + textarea
+    U->>E: 输入 content，点保存
+    E->>S: openCardNoteEditor / createNote({module,symbol,type:'stock',content})
+    S->>S: 补默认值(createdAt/updatedAt, module)
+    S->>LS: saveNotes -> localStorage.setItem('stockinsight_notes', ...)
+    LS->>LS: 触发拦截 -> scheduleServerPush() 防抖
+    LS->>SV: POST /api/save_user_data (落 user_data.json)
+    S->>B: 重渲染当前卡片徽标 getNoteCount(module, symbol)
+    B-->>C: 更新 📝 N（>0 高亮 .has）
+
+---
+
+sequenceDiagram
+    autonumber
+    title 链路B：集中页搜索 + 跳转回上下文
+
+    participant U as 用户
+    participant V as 集中页 showNotes
+    participant L as loadNotes + filter
+    participant R as noteCardHTML 列表
+    participant J as noteJumpToContext
+    participant D as showDetail / showMacro / ...
+
+    U->>V: 进入「全部笔记」(全空 → 全局全部)
+    V->>L: filterNotesByContext('', '') 全量
+    L-->>R: 渲染列表
+    U->>V: 选 股票+模块 / 输入关键字
+    V->>L: filterNotesByContext(module,symbol) + notesApplySearch(keyword)
+    L-->>R: 命中笔记(updatedAt 倒序) + 每条「跳转」
+    R-->>U: 列表展示
+    U->>J: 点某条「跳转」
+    J->>D: 按 note.module 查 NOTE_MODULE_JUMP 路由
+    D->>D: showDetail(+switchDetailTab+scrollToSection) / showMacro / showUSPolicy / showCelebrity / showOverview
+    D-->>U: 定位回原上下文

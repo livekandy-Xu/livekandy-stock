@@ -76,22 +76,24 @@ ok('版本回退/升级告警路径不抛错', warned === true);
 // ===== P0-1 registry =====
 const tabs = sandbox.__TABS;
 const keys = tabs.map((t) => t.key);
-ok('注册了 4 个 Tab', tabs.length === 4);
-ok('Tab 顺序为 trade/tech/fund/sent', JSON.stringify(keys) === JSON.stringify(['trade', 'tech', 'fund', 'sent']));
+ok('注册了 5 个 Tab（trade/intrinsic/tech/fund/sent）', tabs.length === 5);
+ok('Tab 顺序为 trade/intrinsic/tech/fund/sent', JSON.stringify(keys) === JSON.stringify(['trade', 'intrinsic', 'tech', 'fund', 'sent']));
 ok('trade 为静态面板（renderFn=null，永不重渲染）', tabs[0].renderFn === null);
-ok('tech/fund/sent 均绑定渲染函数', tabs.slice(1).every((t) => typeof t.renderFn === 'function'));
+ok('intrinsic 为静态面板（renderFn=null，聚合框架估值）', tabs.find((t) => t.key === 'intrinsic').renderFn === null);
+ok('tech/fund/sent 均绑定渲染函数', tabs.filter((t) => ['tech', 'fund', 'sent'].includes(t.key)).every((t) => typeof t.renderFn === 'function'));
 ok('猴子补丁符号已移除（无 _origShowDetail）', typeof sandbox._origShowDetail === 'undefined');
 ok('猴子补丁符号已移除（无 injectDetailTabs）', typeof sandbox.injectDetailTabs === 'undefined');
 
 // 派发验证：换上 spy 后切到 fund，确认调用了对应 renderFn
 let fundCalls = 0;
-const origFund = tabs[2].renderFn;
-tabs[2].renderFn = function () { fundCalls++; };
+const fundTab = tabs.find((t) => t.key === 'fund');
+const origFund = fundTab.renderFn;
+fundTab.renderFn = function () { fundCalls++; };
 sandbox.currentStockId = 'TEST';
 sandbox.allStocks = [{ id: 'TEST', current_price: 10, prev_close: 9 }];
 sandbox.switchDetailTab('fund');
 ok('switchDetailTab 正确派发到 fund 渲染函数', fundCalls === 1);
-tabs[2].renderFn = origFund;
+fundTab.renderFn = origFund;
 
 // ===== P0-2 情绪口径 =====
 ok('rsCalcPriceMomentum 已定义', typeof sandbox.rsCalcPriceMomentum === 'function');

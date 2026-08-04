@@ -1,19 +1,21 @@
 // ============= DETAIL PAGE =============
 
-// 个股详情页锚点导航：点击平滑滚动定位 + 滚动时高亮当前区块
-// 仅保留「买卖测算」Tab 内真实存在的区块（研究模块已迁至基本面/技术面 Tab，导航同步收敛）
-const detailNavItems = [
-  ['overallGaugeBox', '综合研判'],
+// 详情页锚点导航：按当前 Tab 动态切换（见 showDetailPane）。
+// 买卖测算 Tab 仅含「个人设置/你的测算」相关盒子；内在估值 Tab 聚合框架估值方法。
+const tradeNavItems = [
   ['priceGrid', '买卖设定'],
   ['deviationBox', '偏离度'],
   ['evaluationBox', '买卖评估'],
   ['arrivalRatioBox', '触底概率'],
+];
+const intrinsicNavItems = [
   ['intrinsicValueBox', '内在价值'],
-  ['masterValueBox', '四大师'],
+  ['reportValuationBox', '财报估值'],
+  ['peValuationBox', 'PEG/PE走势'],
+  ['masterValueBox', '六关'],
   ['sotpBox', 'SOTP'],
   ['valuationRangeBox', '估值色带'],
-  ['dividendBox', '分红'],
-  ['provenanceBox', '数据可信度']
+  ['provenanceBox', '数据可信度'],
 ];
 
 function scrollToSection(id) {
@@ -58,21 +60,30 @@ function registerDetailTab(key, label, renderFn) {
 }
 // 买卖测算：静态面板，渲染一次后永不重渲染（输入/模式/reset 状态由 DOM 直接保留）。
 registerDetailTab('trade', '买卖测算', null);
+// 内在估值：静态面板（与 trade 同为静态 pane），聚合框架估值方法（六关/内在价值/SOTP/估值色带/数据可信度）。
+// 与 trade 明确分区：本 Tab 只展示"成熟估值方式给出的价值参考"，不含用户的个人买卖设置。
+registerDetailTab('intrinsic', '内在估值', null);
 
 function wrapDetailTabs(s) {
   const mainEl = document.getElementById('mainContent');
   if (!mainEl) return;
-  const tradeHTML = mainEl.innerHTML;
+  // 按 Tab 分组提取：个人设置(trade) 与 框架估值(intrinsic)
+  const tradeC = mainEl.querySelector('#tradeContent');
+  const intrC = mainEl.querySelector('#intrinsicContent');
+  const tradeHTML = tradeC ? tradeC.innerHTML : '';
+  const intrHTML = intrC ? intrC.innerHTML : '';
   const tabBar = DETAIL_TABS.map(t => {
     const cls = 'detail-tab-btn' + (t.key === currentDetailTab ? ' active' : '');
     return '<div class="' + cls + '" data-tab="' + t.key + '" onclick="switchDetailTab(\'' + t.key + '\')">' + t.label + '</div>';
   }).join('');
   let panes = '<div id="tab-trade" class="detail-tab-pane">' + tradeHTML + '</div>';
   DETAIL_TABS.forEach(t => {
-    if (t.key !== 'trade') panes += '<div id="tab-' + t.key + '" class="detail-tab-pane"></div>';
+    if (t.key === 'trade') return;
+    if (t.key === 'intrinsic') panes += '<div id="tab-intrinsic" class="detail-tab-pane">' + intrHTML + '</div>';
+    else panes += '<div id="tab-' + t.key + '" class="detail-tab-pane"></div>';
   });
-  mainEl.innerHTML = '<div id="detailTabBar">' + tabBar + '</div>' + panes;
-  // 把 SOTP 情景测算 + 未来 SOTP 并入「买卖测算」Tab（与原始买卖测算面板共存）
+  mainEl.innerHTML = '<nav class="detail-nav" id="detailNav"></nav>' + '<div id="detailTabBar">' + tabBar + '</div>' + panes;
+  // 把「买卖测算」的个人 SOTP 情景测算（未来分部估值价设置）并入 trade Tab
   const tradePane = document.getElementById('tab-trade');
   if (tradePane && typeof bsRenderFragment === 'function') {
     tradePane.insertAdjacentHTML('beforeend', bsRenderFragment(s));
@@ -93,6 +104,15 @@ function showDetailPane(tab, s) {
   });
   const t = DETAIL_TABS.find(x => x.key === tab);
   if (t && typeof t.renderFn === 'function') t.renderFn(s);
+  // 动态详情导航：按当前 Tab 展示对应盒子锚点（个人设置 vs 框架估值）
+  const navItems = (tab === 'intrinsic') ? intrinsicNavItems : tradeNavItems;
+  const nav = document.getElementById('detailNav');
+  if (nav) {
+    nav.innerHTML = navItems.map(([id, label]) =>
+      '<a href="javascript:void(0)" data-target="' + id + '" onclick="scrollToSection(\'' + id + '\')">' + label + '</a>'
+    ).join('');
+    initDetailNavSpy('detailNav', navItems);
+  }
   const main = document.querySelector('.main');
   if (main) main.scrollTop = 0;
 }
@@ -106,7 +126,9 @@ function switchDetailTab(tab) {
 function showDetail(id) {
   currentStockId = id;
   sgViewMode = 'single';  // 从列表/总览点进任意股都回到单股六关视图
-  currentDetailTab = 'trade'; // 默认停在买卖测算 Tab
+  // 注意：不再强制重置 currentDetailTab。currentDetailTab 已在文件顶部初始化为 'trade'，
+  // 并由 switchDetailTab() 在用户手动切 Tab 时更新。因此：首次打开 → trade，
+  // 之后通过侧边栏切换个股 → 保留用户当前正在看的页卡（如情绪面/内在估值等）。
   renderSidebar();
   renderDetail();
 }
@@ -135,22 +157,20 @@ function renderDetail() {
   const buyCls2 = buyDevPct2 > 0 ? 'up' : 'down';
   const sellCls2 = sellDevPct2 > 0 ? 'up' : 'down';
 
-  const detailNavHtml = '<nav class="detail-nav" id="detailNav">' + detailNavItems.map(([id,label]) =>
-    '<a href="javascript:void(0)" data-target="' + id + '" onclick="scrollToSection(\'' + id + '\')">' + label + '</a>'
-  ).join('') + '</nav>';
-
   el.innerHTML = `
-    ${detailNavHtml}
-    <button class="back-btn" style="margin-top:50px" onclick="currentStockId=null;renderSidebar();renderStockList();">← 返回列表</button>
+    <div id="tradeContent" style="display:contents">
     <button class="refresh-btn" id="refreshBtnDetail" onclick="refreshAllStockData()">🔄 刷新行情</button>${helpQ('刷新行情', '仅更新<b>实时股价、涨跌幅、PE/PB、市值</b>。数据源：腾讯财经行情接口（qt.gtimg.cn），浏览器直接拉取，<b>无需后端</b>。不会更新 K线、历史分红、年度财报、六关护城河——这些需点「获取/更新完整数据」（需先启动 data_server.py）。<span class="hp-note">刷新结果写入本地缓存；file:// 直接打开时重启可能不保留，建议用 http://localhost 访问或「导出数据」。</span>')}
     <button class="refresh-btn" id="fetchFullBtn" style="background:#27ae60;margin-left:4px" onclick="fetchFullData('${s.id}','${s.code}','${s.market}','${s.name}')">${s.has_full_data ? '🔄 更新完整数据' : '📊 获取完整数据'}</button>${helpQ('获取完整数据', '通过本地后端 <b>data_server.py</b> 抓取<b>该个股</b>：5 年 K线、历史分红、年度财报（营收/净利）、六关护城河指标，并写入本地缓存。<b>需先在终端运行</b> <code>python data_server.py 8090</code> 启动后端，否则提示「获取失败」。<span class="hp-note">若该股暂无真实财报，相关字段显示「不适用」（不编造假数据）。</span>')}
     <button class="refresh-btn" style="background:#2f7ed8;margin-left:4px" onclick="showNotes('${s.symbol}')">📝 笔记(${getNoteCountForStock(s.symbol)})</button>
+    <button class="refresh-btn" style="background:#16a085;margin-left:4px" onclick="openStockNoteDrawer('${s.symbol}')">📒 全部笔记(${getNoteCountForStock(s.symbol)})</button>
+    <button class="refresh-btn" style="background:#8e44ad;margin-left:4px" onclick="openStockTagEditor('${s.symbol}')">🏷 标签(${getTagsForStock(s.symbol).length})</button>
 
     <!-- Header -->
     <div class="detail-header">
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
         <h2>${s.name}</h2>
         <span class="symbol">${s.symbol}</span>
+        <span id="detailTags" class="detail-tags"></span>
         ${'' /* 个股来源（内置/自选）不再做视觉区分 */}
       </div>
       <div class="detail-price-row">
@@ -171,11 +191,6 @@ function renderDetail() {
       </div>
     </div>
 
-    <!-- Data Status -->
-    <div id="dataStatusBox" class="section-box" style="margin-bottom:12px"></div>
-
-    <!-- 综合研判评分环 (Phase 1 融合模块) -->
-    <div id="overallGaugeBox" class="section-box" style="margin-bottom:12px"></div>
     
 
     <!-- Buy/Sell Price Setting -->
@@ -193,8 +208,19 @@ function renderDetail() {
     <!-- Historical Price Contact Ratio -->
     <div class="section-box" id="arrivalRatioBox"></div>
     
-    <!-- Intrinsic Value -->
+    </div><!-- /tradeContent -->
+    <div id="intrinsicContent" style="display:contents">
+    <!-- Data Status -->
+    <div id="dataStatusBox" class="section-box" style="margin-bottom:12px"></div>
+
+    <!-- Intrinsic Value (大师视角) -->
     <div class="section-box" id="intrinsicValueBox"></div>
+
+    <!-- 基于当前财报估值（折现法 DCF / 市销率 PSR / 折现率） -->
+    <div class="section-box" id="reportValuationBox" style="margin-bottom:12px"></div>
+
+    <!-- PEG 与历史估值（推算） -->
+    <div id="peValuationBox" class="section-box" style="margin-bottom:12px"></div>
 
     <!-- Four Masters Intrinsic Value (AI伯克希尔框架) -->
     <div class="section-box" id="masterValueBox"></div>
@@ -205,18 +231,32 @@ function renderDetail() {
     <!-- 估值区间色带 (Phase 1 融合模块) -->
     <div id="valuationRangeBox" class="section-box" style="margin-bottom:12px"></div>
 
-    <!-- Dividend History -->
-    <div class="section-box" id="dividendBox"></div>
-
     <!-- 数据可信度面板 (Phase 1 融合模块) -->
     <div id="provenanceBox" class="section-box" style="margin-bottom:12px"></div>
+    </div><!-- /intrinsicContent -->
 
   `;
 
   updateCalculations(s);
+  updateReportValuation(s);
   rsRenderModules(s);
-  initDetailNavSpy('detailNav', detailNavItems);
-  wrapDetailTabs(s); // 把买卖测算内容包进 Tab 框架（trade 静态；tech/fund/sent 惰性渲染）
+  renderDetailTags(s.symbol);
+  wrapDetailTabs(s); // 把买卖测算/内在估值内容包进 Tab 框架（trade/intrinsic 静态；tech/fund/sent 惰性渲染）
+  // 上下文笔记：在静态盒子（估值 / 买卖测算等）标题注入徽标 + 写笔记入口
+  setTimeout(function () { noteDecorateDetailStatic(); }, 0);
+  // 板块说明：在静态盒子标题注入「📖 说明」入口（与写笔记并排）
+  setTimeout(function () { decorateSectionExplainDetailStatic(); }, 0);
+}
+
+function renderDetailTags(symbol) {
+  const el = document.getElementById('detailTags');
+  if (!el) return;
+  const tags = (typeof getTagsForStock === 'function') ? getTagsForStock(symbol) : [];
+  el.innerHTML = tags.length
+    ? '<span class="detail-tag-label">标签：</span>' + tags.map(function (t) {
+        return '<span class="detail-tag-chip" data-tag="' + noteEscape(t) + '" onclick="setTagFilter(this.getAttribute(\'data-tag\'))" title="按此标签筛选">' + noteEscape(t) + '</span>';
+      }).join('')
+    : '<span class="detail-tag-empty">（无标签，点上方 🏷 添加）</span>';
 }
 
 function renderPriceCard(s, side) {
@@ -241,7 +281,7 @@ function renderPriceCard(s, side) {
         ${isBuy ? '买入价设定' : '卖出价设定'}
         <span class="tag ${side}-tag">${isBuy ? '买' : '卖'}</span>
         <span class="src-badge ${srcCls}">${srcLabel}</span>
-        <span class="data-age ${age.cls}" style="margin-left:8px;font-size:11px">${age.text}</span>
+        <span class="data-age ${age.cls}" style="margin-left:8px;font-size:11px">${age.text}</span>${(typeof noteCardContextHTML === 'function') ? noteCardContextHTML('detail', s.symbol, isBuy ? 'detail:priceBuy' : 'detail:priceSell') : ''}${(typeof getSectionExplainBtnHTML === 'function') ? getSectionExplainBtnHTML('buysell') : ''}
       </div>
       <div class="src-note ${srcCls}">
         ${source === 'auto'
@@ -320,9 +360,9 @@ function onInputChange(id, side, mode, value) {
   updateEvaluation(s);
   updateArrivalRatio(s);
   updateIntrinsicValue(s);
+  updateReportValuation(s);
   updateSixGateView(s);
   updateSOTP(s);
-  updateDividendHistory(s);
   renderSidebar();
   // #4 FIX: 重新渲染价格卡，使来源徽标(系统建议/我填写的)随手动输入切换
   const pg = document.getElementById('priceGrid');
@@ -404,68 +444,109 @@ function addDaysToDate(dateStr, days) {
   return d.toISOString().split('T')[0];
 }
 
-function calcSignalWinRate(s, holdDays) {
-  // Count discrete buy signals: each time price drops from ABOVE buyP to BELOW buyP,
-  // check if within holdDays it reaches sellP.
-  // This gives a realistic win-rate based on historical precedent.
-  if (!s.price_history || !s.price_history.closes) {
-    return { signals: 0, wins: 0, winRate: -1 };
+function calcSignalWinRate(s, windowDays) {
+  // 信号计数全部按时间窗口裁剪（取最近 windowDays 天）：
+  //   买入信号：窗口内日内最低价(lows)从买价上方跌穿买价的次数（discrete cross-unders）
+  //   卖出信号：窗口内日内最高价(highs)从卖价下方涨破卖价的次数（discrete cross-overs）
+  //   「到达」= 日内价格触碰到目标（非仅收盘价），故优先用 lows/highs，缺则回落 closes
+  //   成功到达：买入信号之后，窗口内（或信号后 windowDays 内，以宽者为准）出现卖出信号的次数
+  //   平均恢复：每次"成功到达"的买入信号到其后第一次卖出信号的天数平均
+  // 这修复了原版"holdDays 只影响恢复判定、不影响信号计数 → 4 窗口同值"的 bug。
+  if (!s.price_history || !s.price_history.closes || !s.price_history.dates
+      || s.buy_price == null || s.sell_price == null
+      || s.buy_price <= 0 || s.sell_price <= 0) {
+    return { signals: 0, sellSignals: 0, wins: 0, winRate: 0, avgRecoveryDays: -1, recoverySamples: 0 };
   }
   
-  const closes = s.price_history.closes;
-  const dates = s.price_history.dates;
+  const ph = s.price_history;
+  const closes = ph.closes;
+  const dates = ph.dates;
   const buyP = s.buy_price;
   const sellP = s.sell_price;
-  const todayIdx = dates.length - 1;
+  // 「到达」指日内价格触碰到目标：买入信号看最低价(lows)是否 ≤ 买价，
+  // 卖出信号看最高价(highs)是否 ≥ 卖价；缺 lows/highs 时回落收盘价(closes)。
+  const buySeries = (Array.isArray(ph.lows) && ph.lows.length === closes.length) ? ph.lows : closes;
+  const sellSeries = (Array.isArray(ph.highs) && ph.highs.length === closes.length) ? ph.highs : closes;
+  const todayStr = dates[dates.length - 1];
+  const today = new Date(todayStr);
+  const cutoff = new Date(today);
+  cutoff.setDate(cutoff.getDate() - windowDays);
+  const cutoffStr = cutoff.toISOString().split('T')[0];
   
-  let signals = 0, wins = 0;
-  let recoveryDays = [];
-  
-  for (let i = 1; i <= todayIdx; i++) {
-    // Buy signal: price was above buyP yesterday, below/at buyP today
-    const wasAbove = closes[i-1] > buyP;
-    const isBelow = closes[i] <= buyP;
-    
-    if (!wasAbove || !isBelow) continue;
-    
-    signals++;
-    
-    // Check if reaches sellP within holdDays from signal date
-    const signalDate = dates[i];
-    const deadline = addDaysToDate(signalDate, holdDays);
-    let recovered = false;
-    
-    for (let j = i + 1; j <= todayIdx; j++) {
-      if (dates[j] > deadline) break;
-      if (closes[j] >= sellP) {
-        recovered = true;
-        const d1 = new Date(signalDate + 'T00:00:00');
-        const d2 = new Date(dates[j] + 'T00:00:00');
-        recoveryDays.push(Math.round((d2 - d1) / 86400000));
-        break;
-      }
-    }
-    
-    if (recovered) wins++;
+  // 1) 收集窗口内日期对应的原始数组下标（保留前一交易日以便计算 cross 事件）
+  const winIdx = [];
+  for (let i = 0; i < dates.length; i++) {
+    if (dates[i] >= cutoffStr && dates[i] <= todayStr) winIdx.push(i);
+  }
+  if (winIdx.length < 2) {
+    return { signals: 0, sellSignals: 0, wins: 0, winRate: 0, avgRecoveryDays: -1, recoverySamples: 0 };
   }
   
+  // 2) 离散买入信号（跌穿 buyP）：用日内最低价序列判断"到达"
+  const buyHits = [];
+  for (let k = 0; k < winIdx.length; k++) {
+    const i = winIdx[k];
+    const prev = i - 1;
+    if (prev < 0) continue;
+    if (buySeries[prev] > buyP && buySeries[i] <= buyP) buyHits.push(i);
+  }
+  
+  // 3) 离散卖出信号（涨破 sellP）：对称逻辑，用日内最高价序列
+  const sellHits = [];
+  for (let k = 0; k < winIdx.length; k++) {
+    const i = winIdx[k];
+    const prev = i - 1;
+    if (prev < 0) continue;
+    if (sellSeries[prev] < sellP && sellSeries[i] >= sellP) sellHits.push(i);
+  }
+  
+  // 4) 配对：每次买入信号后,窗口内出现首次卖出信号即记"成功到达"，
+  //    上限 = 信号日后 windowDays（与该行窗口同宽,避免 3 年窗口吞掉 6 月窗口看不到的快速反弹）
+  const recoveryDays = [];
+  for (let bi = 0; bi < buyHits.length; bi++) {
+    const biDate = new Date(dates[buyHits[bi]]);
+    const biCutoff = new Date(biDate);
+    biCutoff.setDate(biCutoff.getDate() + windowDays);
+    for (let si = 0; si < sellHits.length; si++) {
+      if (sellHits[si] <= buyHits[bi]) continue;
+      const sellDate = new Date(dates[sellHits[si]]);
+      if (sellDate > biCutoff) break; // sellHits 是按时间有序的,后续只会更远
+      const days = Math.round((sellDate - biDate) / 86400000);
+      if (days >= 0) recoveryDays.push(days);
+      break;
+    }
+  }
+  
+  const signals = buyHits.length;
+  const sellSignals = sellHits.length;
+  const wins = recoveryDays.length;
   return {
     signals: signals,
+    sellSignals: sellSignals,
     wins: wins,
     winRate: signals > 0 ? wins / signals * 100 : 0,
-    avgRecoveryDays: recoveryDays.length > 0 ? Math.round(recoveryDays.reduce((a,b)=>a+b,0) / recoveryDays.length) : -1
+    avgRecoveryDays: recoveryDays.length > 0
+      ? Math.round(recoveryDays.reduce((a, b) => a + b, 0) / recoveryDays.length)
+      : -1,
+    recoverySamples: recoveryDays.length
   };
 }
 
 function calcArrivalRatio(s, windowDays) {
-  // Legacy function: keep for reference, but now used just for buy/sell price contact ratio
+  // 历史价格到达分布（天数占比）：统计窗口内「日内最低价 ≤ 买价」/「日内最高价 ≥ 卖价」的交易天数及占比。
+  // 优先用 lows/highs 判断"到达"，缺则回落 closes。
   if (!s.price_history || !s.price_history.closes) {
     return { buyPct: -1, sellPct: -1, total: 0, avgReboundDays: -1 };
   }
-  const closes = s.price_history.closes;
-  const dates = s.price_history.dates;
+  const ph = s.price_history;
+  const closes = ph.closes;
+  const dates = ph.dates;
   const buyP = s.buy_price;
   const sellP = s.sell_price;
+  // 「到达」指日内价格触碰到目标：买入信号看最低价(lows)是否 ≤ 买价，
+  // 卖出信号看最高价(highs)是否 ≥ 卖价；缺 lows/highs 时回落收盘价(closes)。
+  const buySeries = (Array.isArray(ph.lows) && ph.lows.length === closes.length) ? ph.lows : closes;
+  const sellSeries = (Array.isArray(ph.highs) && ph.highs.length === closes.length) ? ph.highs : closes;
   const todayStr = dates[dates.length - 1];
   const today = new Date(todayStr);
   const cutoff = new Date(today);
@@ -476,8 +557,8 @@ function calcArrivalRatio(s, windowDays) {
   for (let i = 0; i < dates.length; i++) {
     if (dates[i] < cutoffStr || dates[i] > todayStr) continue;
     total++;
-    if (closes[i] <= buyP) buyCount++;
-    if (closes[i] >= sellP) sellCount++;
+    if (buySeries[i] <= buyP) buyCount++;
+    if (sellSeries[i] >= sellP) sellCount++;
   }
   
   // rebound: simple count of cross-unders that recovered
@@ -485,17 +566,17 @@ function calcArrivalRatio(s, windowDays) {
   let wasAboveBuy = true;
   for (let i = 0; i < dates.length; i++) {
     if (dates[i] < cutoffStr || dates[i] > todayStr) continue;
-    if (closes[i] <= buyP && wasAboveBuy) {
+    if (buySeries[i] <= buyP && wasAboveBuy) {
       wasAboveBuy = false;
       for (let j = i + 1; j < closes.length; j++) {
-        if (closes[j] >= sellP) {
+        if (sellSeries[j] >= sellP) {
           const dd = Math.round((new Date(dates[j]) - new Date(dates[i])) / 86400000);
           if (dd <= windowDays) { reboundSamples++; reboundDaysSum += dd; }
           break;
         }
         if (closes[j] > buyP) { wasAboveBuy = true; break; }
       }
-    } else if (closes[i] > buyP) {
+    } else if (buySeries[i] > buyP) {
       wasAboveBuy = true;
     }
   }
@@ -580,31 +661,38 @@ function updateEvaluation(s) {
     ? { text: '设定无效（买入价须低于卖出价）', cls: 'eval-assess-na' }
     : getEvalAssess(signalResults[3].winRate, signalResults[1].winRate);
   
+  // 6 列：持有期 / 买入信号 / 卖出信号 / 成功到达 / 胜率 / 平均恢复
+  // - 买入信号：窗口内股价跌穿买入价的次数（discrete cross-unders,窗口化）
+  // - 卖出信号：窗口内股价涨破卖出价的次数（discrete cross-overs,新增）
+  // - 成功到达：买入信号中,后续出现卖出信号的次数（配对数）
+  // - 胜率：成功到达 / 买入信号（仅作辅助参考,信号过少时噪声大）
+  // - 平均恢复：成功配对中,买入信号→其后卖出信号的天数差平均
   const rows = holds.map((h, idx) => {
     const r = signalResults[idx];
-    const hasSignal = r.signals > 0;
-    const wr = hasSignal ? r.winRate : 0;
-    const expReturn = hasSignal && odds > 0 ? (wr/100 * odds * 100 - (1-wr/100) * 100) : 0;
+    const hasBuy = r.signals > 0;
+    const wr = hasBuy ? r.winRate : 0;
+    const recovery = r.avgRecoveryDays > 0 ? r.avgRecoveryDays + '天' : '—';
     
     return '<tr>' +
       '<td>' + h.label + '</td>' +
-      '<td class="num">' + (hasSignal ? r.signals + '次' : '—') + '</td>' +
-      '<td class="num">' + (hasSignal ? r.wins + '次' : '—') + '</td>' +
-      '<td class="num"><span class="' + (wr >= 30 ? 'up' : wr >= 10 ? 'flat' : 'down') + '">' + (hasSignal ? wr.toFixed(0) + '%' : 'N/A') + '</span></td>' +
-      '<td class="num">' + (hasSignal && r.avgRecoveryDays > 0 ? r.avgRecoveryDays + '天' : '—') + '</td>' +
-      '<td class="num"><span class="' + (expReturn > 0 ? 'up' : 'down') + '">' + (hasSignal ? (expReturn >= 0 ? '+' : '') + expReturn.toFixed(1) + '%' : '—') + '</span></td>' +
+      '<td class="num">' + r.signals + '次</td>' +
+      '<td class="num">' + r.sellSignals + '次</td>' +
+      '<td class="num">' + (hasBuy ? r.wins + '次' : '—') + '</td>' +
+      '<td class="num"><span class="' + (wr >= 30 ? 'up' : wr >= 10 ? 'flat' : 'down') + '">' + (hasBuy ? wr.toFixed(0) + '%' : 'N/A') + '</span></td>' +
+      '<td class="num">' + recovery + '</td>' +
       '</tr>';
   }).join('');
   
-  // 3yr Kelly
+  // 3yr Kelly（基于窗口化信号数）
   const wr3yr = signalResults[3].winRate;
+  const sellSignals3yr = signalResults[3].sellSignals;
   const kelly = calcKellyPosition(wr3yr, odds, signalResults[3].signals);
   
   const el = document.getElementById('evaluationBox');
   el.innerHTML =
-    '<div class="section-title">价值评估参考（离散信号 + 持有期胜率）</div>' +
+    '<div class="section-title">价值评估参考（窗口化离散信号）</div>' +
     '<table class="eval-table"><thead><tr>' +
-      '<th>持有期</th><th class="num">买入信号</th><th class="num">成功到达</th><th class="num">胜率</th><th class="num">平均恢复</th><th class="num">期望收益</th>' +
+      '<th>持有期</th><th class="num">买入信号</th><th class="num">卖出信号</th><th class="num">成功到达</th><th class="num">胜率</th><th class="num">平均恢复</th>' +
     '</tr></thead><tbody>' + rows + '</tbody></table>' +
     '<div style="margin-top:12px;display:flex;gap:16px;flex-wrap:wrap">' +
       '<div style="padding:8px 14px;background:#f8f9fa;border-radius:6px;flex:1;min-width:200px">' +
@@ -621,11 +709,13 @@ function updateEvaluation(s) {
       '</div>' +
     '</div>' +
     '<div style="margin-top:8px;padding:8px 12px;background:#f8f9fa;border-radius:6px;font-size:12px;color:#666">' +
-      '<strong>核心方法论</strong>：每次股价从买入价上方跌穿买入价计为一次"买入信号"，检查该信号后持有期内是否到达卖出价。胜率 = 成功次数/总信号次数。期望收益 = 胜率×赔率 - (1-胜率)×1。<br>' +
-      '<strong>优于天数占比法</strong>：天数占比法将连续低迷期的每一天都独立计数，严重高估或低估概率。离散信号法只计算"实际可操作的买入点"，更贴近真实交易。' +
+      '<strong>核心方法论</strong>：对过去 N 个月/年的历史 K 线,统计"股价从买入价上方跌穿买入价"（买入信号）和"股价从卖出价下方涨破卖出价"（卖出信号）的次数;再配对每个买入信号与其后第一次卖出信号,得到成功到达次数与平均恢复天数。窗口越大 → 样本越多但越旧,反映"按当前买卖价长期看历史会怎样"。' +
     '</div>' +
     (buyP > (s.current_price || 0)
       ? '<div class="note" style="color:#c62828">⚠️ 买入价 ' + buyP.toFixed(2) + ' 高于当前价 ' + (s.current_price || 0).toFixed(2) + '，安全边际为负，回测胜率不反映真实下行风险，请谨慎。</div>'
       : '') +
-    '<div class="note">信号数过少(＜5)时胜率统计意义有限。持有期越长 → 价值回归概率越高 → 胜率越高（红利股尤为明显）。评估以1年胜率为主参考、3年胜率为长期背书。</div>';
+    (sellSignals3yr === 0 && isValid
+      ? '<div class="note" style="color:#c62828">⚠️ 过去 3 年内从未涨到卖出价 ' + sellP.toFixed(2) + ',该目标过于乐观,胜率统计无意义。</div>'
+      : '') +
+    '<div class="note">信号数过少(＜5)时胜率统计意义有限。窗口越长 → 覆盖越广但对近期定价参考越弱。综合评估以1年为主、3年为长期背书。</div>';
 }

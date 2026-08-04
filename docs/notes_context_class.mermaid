@@ -1,0 +1,50 @@
+classDiagram
+    class Note {
+        +string id
+        +string type  // 'stock' | 'market' | 'thought'
+        +string symbol  // null for market/thought
+        +string stockName
+        +string tag  // 'buy' | 'sell' | null
+        +string[] tags
+        +string content  // plain text, \n
+        +number createdAt
+        +number updatedAt
+        +string module  // NEW: see NOTE_MODULES; '' = legacy/unknown
+    }
+
+    class NotesService {
+        +NOTE_MODULES : object
+        +NOTE_MODULE_JUMP : object
+        +loadNotes() Note[]
+        +saveNotes(notes) bool
+        +createNote(note) bool
+        +deleteNote(id) void
+        +noteMatchesContext(note, module, symbol) bool
+        +filterNotesByContext(module, symbol) Note[]
+        +getNoteCount(module, symbol) int
+        +notesApplySearch(keyword, notes) Note[]
+        +getCardNoteBadgeHTML(module, symbol) string
+        +noteCardContextHTML(module, symbol) string
+        +openCardNoteDrawer(module, symbol) void
+        +renderCardNotes(module, symbol, el) void
+        +openCardNoteEditor(module, symbol) void
+        +showNotes(filterSymbol, filterModule, keyword) void
+        +noteJumpToContext(note) void
+        +noteFormSave() void
+    }
+
+    class ServerSync {
+        +setupServerSync() void
+        +scheduleServerPush() void
+        +pushUserStateToServer() void
+    }
+
+    class CardConsumer {
+        <<panel files: detail/panels*/macro*/observe/buffett/celebrity/list>>
+        +injectNoteContext(module, symbol) void
+    }
+
+    Note ..> NotesService : persisted by
+    NotesService ..> ServerSync : triggers setItem -> push
+    CardConsumer ..> NotesService : calls badge + drawer
+    NotesService ..> Note : renders (noteCardHTML)

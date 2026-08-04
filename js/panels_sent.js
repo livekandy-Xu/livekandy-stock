@@ -193,6 +193,64 @@ function renderSocialPlatformCard(name, tag, data) {
 
 // 合并后的情绪面主面板
 
+// ============= 新闻量 + 报道列表 合并卡片（情绪面） =============
+// 读取 NEWS_COUNT.bySymbol[sym]：counts 四桶（d7/d30/d90/d365）+ items（含 url）。
+// 强制来源标注「新闻聚合（EastMoney），非百度官方指数」；不区分正负面。
+function renderNewsModule(s) {
+  var sym = s && s.symbol;
+  var entry = (typeof NEWS_COUNT !== 'undefined' && NEWS_COUNT && NEWS_COUNT.bySymbol)
+    ? NEWS_COUNT.bySymbol[sym] : null;
+  var title = '<div class="panel-card-title">新闻量 · 报道列表 <span class="src-tag">EastMoney 新闻聚合</span></div>';
+
+  var counts = (entry && entry.counts) || {};
+  if (!entry || entry.empty || !entry.counts ||
+      ((counts.d30 || 0) === 0 && (counts.d90 || 0) === 0 && (counts.d365 || 0) === 0)) {
+    return '<div class="panel-card" id="sentNewsModule">' + title +
+      '<div class="placeholder-empty">新闻量·待接入（运行 fetch_news_count.py 或后端实时抓取 EastMoney 新闻）</div>' +
+      '<div class="src-note">数据来源：<b>新闻聚合（EastMoney），非百度官方指数</b></div></div>';
+  }
+
+  var trend = entry.trend || 'flat';
+  var arrow = trend === 'up' ? '▲' : trend === 'down' ? '▼' : '—';
+  var trendCls = trend === 'up' ? 'up' : trend === 'down' ? 'down' : 'flat';
+
+  // 四桶胶囊：7 / 30 / 90 / 365 天报道数 + 趋势
+  var pills = [
+    { label: '7天内', val: counts.d7 || 0 },
+    { label: '30天内', val: counts.d30 || 0 },
+    { label: '90天内', val: counts.d90 || 0 },
+    { label: '365天内', val: counts.d365 || 0 }
+  ].map(function (p) {
+    return '<span class="nc-pill"><b>' + opEsc(p.label) + '</b><em>' + p.val + '</em></span>';
+  }).join('') +
+    '<span class="nc-pill nc-pill-trend"><b>30天 vs 90天</b><em class="' + trendCls + '">' + arrow + '</em></span>';
+
+  // 报道列表（含原文链接）
+  var items = entry.items || [];
+  var listHTML;
+  if (items.length) {
+    listHTML = '<div class="cap-sub-label">报道列表（' + items.length + ' 条 · 不区分正负面' +
+      (items.length >= 30 ? ' · 仅展示最近 30 条' : '') + '）</div>' +
+      '<div class="nc-list">' + items.map(function (n) {
+        var url = n.url || '';
+        var titleHTML = url
+          ? '<a class="nc-item-title" href="' + opEsc(url) + '" target="_blank" rel="noopener noreferrer">' + opEsc(n.title || '') + '</a>'
+          : '<span class="nc-item-title">' + opEsc(n.title || '') + '</span>';
+        return '<div class="nc-item">' + titleHTML +
+          '<span class="nc-item-meta">' + opEsc(n.time || '') + ' · ' + opEsc(n.source || '未知来源') + '</span>' +
+          '</div>';
+      }).join('') + '</div>';
+  } else {
+    listHTML = '<div class="placeholder-empty sm">近 7 / 30 / 90 / 365 天均有报道量，但无具体标题明细</div>';
+  }
+
+  return '<div class="panel-card" id="sentNewsModule">' + title +
+    '<div class="nc-pills">' + pills + '</div>' +
+    listHTML +
+    '<div class="src-note">数据来源：<b>新闻聚合（EastMoney），非百度官方指数</b> · 仅聚合报道量，不区分正负面。</div>' +
+    '</div>';
+}
+
 function renderSentimentPanel(s) {
   var el = document.getElementById('tab-sent');
   if (!el) return;
@@ -210,46 +268,8 @@ function renderSentimentPanel(s) {
     return;
   }
 
-  // 1. 情绪概览：综合分 + 温度计 + 30天趋势 + 用户个人判断
-  var sent = sd.sentiment || { level: '中性', score: ss.score, trend: [] };
-  var judge = opUserJudgement(s, sd);
-  var lvlCls = ss.score >= 60 ? 'op-lvl-bull' : ss.score <= 40 ? 'op-lvl-bear' : 'op-lvl-mid';
-  var overviewHTML =
-    '<div class="panel-card" id="sentOverview"><div class="panel-card-title">情绪概览</div>' +
-      '<div class="sent-overview-top">' +
-        '<div class="sent-score-big ' + lvlCls + '">' + ss.score + '</div>' +
-        '<div class="sent-overview-right">' +
-          opThermoBar(ss.score, ss.score >= 60 ? '乐观' : ss.score <= 40 ? '悲观' : '中性') +
-          '<div class="op-gauge-meta"><span class="op-level ' + lvlCls + '">' + opEsc(ss.label) + '</span></div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="cap-sub-label">近 30 天情绪趋势</div>' +
-      renderOpinionTrendSVG(sent.trend && sent.trend.length ? sent.trend : []) +
-      '<div class="cap-sub-label">我的个人判断</div>' +
-      '<div class="op-judge ' + judge.cls + '">' + opEsc(judge.text) + '</div>' +
-      (judge.has ? opThermoBar(judge.score, judge.score >= 60 ? '乐观' : judge.score <= 40 ? '悲观' : '中性') : '') +
-    '</div>';
-
-  // 1b. 我的情绪 / 舆论记录（手动录入：整体研判 + 自由备注，纳入综合情绪评分）
-  var ov = s.opinion || {};
-  var mSent = ov.manualSentiment || null;
-  var mNote = ov.manualNote || '';
-  var mAt = ov.manualAt || null;
-  var mScore = (mSent === '利好') ? 80 : (mSent === '利空') ? 20 : (mSent === '中性') ? 50 : null;
-  var manualMarks = ['利好', '利空', '中性'].map(function (m) {
-    var active = mSent === m ? ' active' : '';
-    var c = m === '利好' ? 'op-mk-bull' : m === '利空' ? 'op-mk-bear' : 'op-mk-mid';
-    return '<span class="op-mark-btn ' + c + active + '" onclick="setManualSentiment(\'' + s.symbol + '\',\'' + m + '\')">' + m + '</span>';
-  }).join('');
-  var manualHTML =
-    '<div class="panel-card" id="sentManual"><div class="panel-card-title">我的情绪 / 舆论记录 <span class="src-tag">手动录入</span></div>' +
-      '<div class="cap-sub-label">手动研判（纳入综合情绪评分）</div>' +
-      '<div class="op-news-marks">' + manualMarks + '</div>' +
-      (mScore != null ? '<div class="cap-sub-label">手动情绪分：' + mScore + ' / 100' + (mAt ? ' · 记录于 ' + opEsc(mAt) : '') + '</div>' : '') +
-      '<div class="cap-sub-label">舆论备注（自由文本，仅本地保存）</div>' +
-      '<textarea id="manualNote_' + s.symbol + '" class="op-note-area" placeholder="例如：雪球大V看多业绩修复；机构调研反馈订单饱满；港股通减持明显…" onblur="setManualNote(\'' + s.symbol + '\', this.value)">' + opEsc(mNote) + '</textarea>' +
-      '<div class="op-note-hint">备注仅保存在本地（localStorage / user_data.json），不会上传；刷新或重启后保留。</div>' +
-    '</div>';
+  // 已移除「情绪概览(sentOverview)」「我的情绪/舆论记录(sentManual)」两张空模块卡片（2026 决策 E）：
+  // 综合情绪分已由雷达 + 多维分解卡片承载，手动研判/备注超出当前范围。保留 sentHeat / sentNews / 研报等。
 
   // 2. 情绪/热度雷达 + 多维分解
   var chips = dims.map(function (d) {
@@ -309,12 +329,13 @@ function renderSentimentPanel(s) {
     // 注意：键名须与 social_data.js 的 schema 对齐（xiaohongshu / douyin / baidu）
     var soc = { xhs: sd.social && sd.social.xiaohongshu, dy: sd.social && sd.social.douyin, bd: sd.social && sd.social.baidu };
     var socAny = !!(soc.xhs || soc.dy || soc.bd);
-    heatHTML += renderSocialPlatformCard('小红书', 'xhs', soc.xhs);
-    heatHTML += renderSocialPlatformCard('抖音', 'dy', soc.dy);
-    heatHTML += renderSocialPlatformCard('百度', 'bd', soc.bd);
-    if (!socAny) {
-      heatHTML += '<div class="placeholder-empty sm">社交平台（小红书 / 抖音 / 百度）当前均无可用数据：百度指数明确屏蔽金融类关键词，小红书 / 抖音需登录签名且反爬，已统一以「待接入」呈现；真实数据需后端抓取或官方数据合作后写入 social_data.js。</div>';
-    }
+    // 小红书 / 抖音 / 百度 社媒热度：真实快照缺失，统一「待接入」；可折叠避免误读为已接入。
+    heatHTML += '<details class="op-social-details"><summary>社媒平台（小红书 / 抖音 / 百度）热度</summary>' +
+      renderSocialPlatformCard('小红书', 'xhs', soc.xhs) +
+      renderSocialPlatformCard('抖音', 'dy', soc.dy) +
+      renderSocialPlatformCard('百度', 'bd', soc.bd) +
+      (socAny ? '' : '<div class="placeholder-empty sm">社交平台（小红书 / 抖音 / 百度）当前均无可用数据：百度指数明确屏蔽金融类关键词，小红书 / 抖音需登录签名且反爬，已统一以「待接入」呈现；真实数据需后端抓取或官方数据合作后写入 social_data.js。</div>') +
+      '</details>';
     // 社媒多空
     if (hd.socialBullBear) {
       heatHTML += '<div class="cap-sub-label">社媒多空情绪</div>' +
@@ -399,8 +420,16 @@ function renderSentimentPanel(s) {
   el.innerHTML = renderSectionNav('sentNav', SENT_NAV_ITEMS) +
     '<div class="section-title">情绪面</div>' +
     '<div class="src-note">数据来源：<b>新闻 / 研报 / 事件 / 名人言论</b> 取自样本舆论（<code>OPINION_DATA</code>·离线）· <b>热度</b> 取自真实数据（东方财富）· <b>社交平台</b> 多数待接入或快照，不构成实时舆情</div>' +
-    overviewHTML + manualHTML + radarHTML + heatHTML + newsHTML + reportHTML + eventHTML + celebHTML + mgmtHTML;
+    radarHTML + heatHTML + renderNewsModule(s) + newsHTML + reportHTML + eventHTML + celebHTML + mgmtHTML;
+  // 研报跟踪模块（新增）：情绪面末尾追加研报跟踪卡片（加法，不改既有逻辑）
+  if (typeof renderResearchTrackCard === 'function') {
+    el.innerHTML += renderResearchTrackCard(s);
+  }
   initDetailNavSpy('sentNav', SENT_NAV_ITEMS);
+  // 上下文笔记：在情绪面各卡片标题注入徽标 + 写笔记入口
+  noteDecorateDetailTab('sent');
+  // 板块说明：在情绪面各卡片标题注入「📖 说明」入口（与写笔记并排）
+  decorateSectionExplainDetailTab('sent');
 }
 
 // 公司管理层公开言论（数据：window.MANAGEMENT_SPEECHES，基于公开报道整理）
@@ -493,36 +522,6 @@ function markNewsSentiment(symbol, idx, mark) {
 }
 
 // 手动录入整体情绪研判（利好/利空/中性），纳入综合情绪评分
-
-function setManualSentiment(symbol, val) {
-  var s = null;
-  if (typeof allStocks !== 'undefined') s = allStocks.find(function (x) { return x.symbol === symbol; });
-  if (!s) return;
-  if (!s.opinion) s.opinion = {};
-  if (s.opinion.manualSentiment === val) {
-    delete s.opinion.manualSentiment;
-    delete s.opinion.manualScore;
-  } else {
-    s.opinion.manualSentiment = val;
-    s.opinion.manualScore = val === '利好' ? 80 : val === '利空' ? 20 : 50;
-    s.opinion.manualAt = new Date().toISOString().slice(0, 10);
-  }
-  if (typeof saveFullData === 'function') saveFullData(s);
-  renderSentimentPanel(s);
-}
-
-// 手动录入舆论备注（自由文本），失焦即持久化
-
-function setManualNote(symbol, val) {
-  var s = null;
-  if (typeof allStocks !== 'undefined') s = allStocks.find(function (x) { return x.symbol === symbol; });
-  if (!s) return;
-  if (!s.opinion) s.opinion = {};
-  s.opinion.manualNote = val;
-  if (!s.opinion.manualAt) s.opinion.manualAt = new Date().toISOString().slice(0, 10);
-  if (typeof saveFullData === 'function') saveFullData(s);
-  // 不重渲染：textarea 已失焦，避免跳动；备注已写入状态，下次渲染自动体现
-}
 
 // （原 renderOpinionPanel 已合并至 renderSentimentPanel —— 2026-07-19 情绪面/舆论面合并）
 

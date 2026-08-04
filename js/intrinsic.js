@@ -53,6 +53,12 @@ function getCapexRatio(s) {
   return 0.08;
 }
 
+// 构造方法的常显说明（逻辑 + 适用情景），供「大师视角」表格与「基于当前财报估值」卡片展示。
+// 说明为开发者静态写入（无用户输入），不 escape。
+function buildExplain(logic, bestFor) {
+  return '📖 方法逻辑：' + logic + '。｜ 适用情景：' + bestFor + '。';
+}
+
 function calcIntrinsicValues(s) {
   const eps = s.eps_ttm;
   const dps = s.dps_ttm;
@@ -80,7 +86,11 @@ function calcIntrinsicValues(s) {
     devPct: grahamDevPct,
     verdict: grahamVerdict,
     params: '合理PE=' + grahamPE.toFixed(1) + ', g=' + epsGrowth.toFixed(1) + '%' + growthSource,
-    reasoning: s.name + 'EPS=' + s.currency + eps.toFixed(2) + '，增长率' + epsGrowth.toFixed(1) + '%' + growthSource + '。格雷厄姆基准PE=8.5+2g=' + grahamPE.toFixed(1) + '倍，以' + grahamY + '%债息折现，内在价值' + s.currency + grahamIV.toFixed(2) + '。'
+    reasoning: s.name + 'EPS=' + s.currency + eps.toFixed(2) + '，增长率' + epsGrowth.toFixed(1) + '%' + growthSource + '。格雷厄姆基准PE=8.5+2g=' + grahamPE.toFixed(1) + '倍，以' + grahamY + '%债息折现，内在价值' + s.currency + grahamIV.toFixed(2) + '。',
+    explain: buildExplain(
+      '给盈利一个随增长抬升的"安全PE"（基准 8.5+2g 倍），再按当前债息(' + grahamY.toFixed(1) + '%)相对历史 4.4% 基准折现，属于防御型估值',
+      '盈利稳定、可预测性强的成熟蓝筹；对高成长、周期或亏损股会明显失真'
+    )
   });
   
   // 2. Lynch PEG
@@ -98,7 +108,11 @@ function calcIntrinsicValues(s) {
     devPct: lynchDevPct,
     verdict: lynchVerdict,
     params: 'PEG=' + lynchPEG.toFixed(2) + ', 合理PE=' + lynchPE.toFixed(1),
-    reasoning: s.name + 'PE=' + pe.toFixed(2) + '，增长' + epsGrowth.toFixed(1) + '%，PEG=' + lynchPEG.toFixed(2) + '。林奇规则：PEG<1=低估，≈1=合理。合理PE=g=' + lynchPE.toFixed(1) + '倍，对应' + s.currency + lynchIV.toFixed(2) + '。'
+    reasoning: s.name + 'PE=' + pe.toFixed(2) + '，增长' + epsGrowth.toFixed(1) + '%，PEG=' + lynchPEG.toFixed(2) + '。林奇规则：PEG<1=低估，≈1=合理。合理PE=g=' + lynchPE.toFixed(1) + '倍，对应' + s.currency + lynchIV.toFixed(2) + '。',
+    explain: buildExplain(
+      '把估值倍数(PE)与盈利增速(g)挂钩，用 PEG=PE/g 判断成长股"贵不贵"',
+      '盈利正增长、增速清晰可见的成长股；g 为负或接近 0 时 PEG 失效'
+    )
   });
   
   // 3. DDM (skip if low dividend)
@@ -109,7 +123,11 @@ function calcIntrinsicValues(s) {
       devPct: 0,
       verdict: {text: '不适用', cls: 'judge-invalid'},
       params: '股息率<1%，DDM不适用',
-      reasoning: s.name + '股息率仅' + (s.dividend_yield||0).toFixed(2) + '%，DDM模型依赖稳定分红，低分红股票使用DDM无意义，已跳过。'
+      reasoning: s.name + '股息率仅' + (s.dividend_yield||0).toFixed(2) + '%，DDM模型依赖稳定分红，低分红股票使用DDM无意义，已跳过。',
+      explain: buildExplain(
+        '股息永续增长模型 V=DPS/(r−g)，r=10%、g=0.7×增长率，将稳定分红折现（当前股息率<1%，不适用）',
+        '高分红、分红稳定且增长温和的成熟公司（银行、公用事业、消费龙头）；股息率<1% 的低分红股不适用'
+      )
     });
   } else {
     const ddmR = 10;
@@ -123,7 +141,11 @@ function calcIntrinsicValues(s) {
       devPct: ddmDevPct,
       verdict: ddmVerdict,
       params: 'DPS=' + dps.toFixed(2) + ', r=10%, g=' + ddmG.toFixed(1) + '%',
-      reasoning: s.name + '每股分红' + s.currency + dps.toFixed(2) + '，要求回报10%，股息增长' + ddmG.toFixed(1) + '%，DDM内在价值' + s.currency + (ddmIV > 0 ? ddmIV.toFixed(2) : '无法计算(增长过快)') + '。'
+      reasoning: s.name + '每股分红' + s.currency + dps.toFixed(2) + '，要求回报10%，股息增长' + ddmG.toFixed(1) + '%，DDM内在价值' + s.currency + (ddmIV > 0 ? ddmIV.toFixed(2) : '无法计算(增长过快)') + '。',
+      explain: buildExplain(
+        '股息永续增长模型 V=DPS/(r−g)，r=10%、g=0.7×增长率，将稳定分红折现',
+        '高分红、分红稳定且增长温和的成熟公司（银行、公用事业、消费龙头）；股息率<1% 的低分红股不适用'
+      )
     });
   }
   
@@ -146,7 +168,11 @@ function calcIntrinsicValues(s) {
     devPct: dcfDevPct,
     verdict: dcfVerdict,
     params: 'WACC=10%, g=' + dcfG.toFixed(1) + '%, 终值g=2%',
-    reasoning: s.name + 'EPS=' + s.currency + eps.toFixed(2) + '，增长率' + dcfG.toFixed(1) + '%预测10年，WACC=10%折现。10年后永续增长2%。内在价值' + s.currency + dcfIV.toFixed(2) + '。'
+    reasoning: s.name + 'EPS=' + s.currency + eps.toFixed(2) + '，增长率' + dcfG.toFixed(1) + '%预测10年，WACC=10%折现。10年后永续增长2%。内在价值' + s.currency + dcfIV.toFixed(2) + '。',
+    explain: buildExplain(
+      '未来自由现金流折现：10 年 EPS 按 WACC=10% 折现，再加 2% 永续终值',
+      '现金流可预测、生命周期长、增长可见的公司；对 g 假设高度敏感，周期/早期公司误差大'
+    )
   });
   
   // 5. Buffett Owner Earnings
@@ -164,7 +190,11 @@ function calcIntrinsicValues(s) {
     devPct: buffettDevPct,
     verdict: buffettVerdict,
     params: 'OE=' + ownerEarnings.toFixed(2) + ', capex=' + (capexRatio*100).toFixed(0) + '%(' + capexLabel + ')',
-    reasoning: s.name + 'EPS=' + s.currency + eps.toFixed(2) + '，扣除' + (capexRatio*100).toFixed(0) + '%资本支出(' + capexLabel + ')，所有者收益=' + s.currency + ownerEarnings.toFixed(2) + '。永续折现内在价值' + s.currency + (buffettIV > 0 ? buffettIV.toFixed(2) : 'N/A(增长过快)') + '。'
+    reasoning: s.name + 'EPS=' + s.currency + eps.toFixed(2) + '，扣除' + (capexRatio*100).toFixed(0) + '%资本支出(' + capexLabel + ')，所有者收益=' + s.currency + ownerEarnings.toFixed(2) + '。永续折现内在价值' + s.currency + (buffettIV > 0 ? buffettIV.toFixed(2) : 'N/A(增长过快)') + '。',
+    explain: buildExplain(
+      '在盈利中扣除维持性资本支出（按行业 capex 比率），得到"所有者真正能拿到的钱"再永续折现 V=OE×(1+g)/(r−g)，g=0.8×增长率、r=10%',
+      '资本支出结构清晰、轻到中资产、自由现金流质量高的公司；重资产/capex 难估的需谨慎'
+    )
   });
   
   // 6. PB-ROE (new): V = BVPS * (ROE/r)^2
@@ -179,7 +209,11 @@ function calcIntrinsicValues(s) {
     devPct: pbRoeDevPct,
     verdict: pbRoeVerdict,
     params: 'ROE≈' + pbRoeROE.toFixed(1) + '%, PB=' + pb.toFixed(2),
-    reasoning: s.name + 'ROE≈' + pbRoeROE.toFixed(1) + '%（PB/PE推算），BVPS=' + s.currency + bvps.toFixed(2) + '。PB-ROE: V=BVPS×(ROE/r)²，适合金融和稳定ROE公司。内在价值' + s.currency + (pbRoeIV > 0 ? pbRoeIV.toFixed(2) : 'N/A') + '。'
+    reasoning: s.name + 'ROE≈' + pbRoeROE.toFixed(1) + '%（PB/PE推算），BVPS=' + s.currency + bvps.toFixed(2) + '。PB-ROE: V=BVPS×(ROE/r)²，适合金融和稳定ROE公司。内在价值' + s.currency + (pbRoeIV > 0 ? pbRoeIV.toFixed(2) : 'N/A') + '。',
+    explain: buildExplain(
+      '用 ROE 与要求回报的关系给账面净值一个合理倍数 V=BVPS×(ROE/r)²，r=10%',
+      '金融（银行/保险）、ROE 稳定可预测的公司；ROE 波动大或为负时失效'
+    )
   });
 
   // 7. PSR 市销率（稳态 P/S 估值，对低利润/高营收公司尤为有用）
@@ -196,7 +230,11 @@ function calcIntrinsicValues(s) {
       iv: 0, devPct: 0,
       verdict: { text: '不适用', cls: 'judge-invalid' },
       params: '缺年报营收或总股本',
-      reasoning: s.name + '缺少可用的年报营收或总股本数据，PSR（市销率）估值无法计算，已跳过。'
+      reasoning: s.name + '缺少可用的年报营收或总股本数据，PSR（市销率）估值无法计算，已跳过。',
+      explain: buildExplain(
+        '对尚无利润但营收扎实的公司用营收口径估值：合理 P/S=净利率/要求回报(封顶15)，IV=合理PS×营收/股（当前缺营收或总股本，不适用）',
+        '早期成长/互联网/高营收低利润公司；净利率≤0 不适用'
+      )
     });
   } else {
     const _revPerShare = _psRev / s.total_shares_yi;            // 元/股
@@ -213,7 +251,11 @@ function calcIntrinsicValues(s) {
       params: '当前PS=' + _curPS.toFixed(2) + '倍, 净利率=' + (_netMargin * 100).toFixed(1) + '%, 合理PS=' + _fairPS.toFixed(2) + '倍',
       reasoning: s.name + '最新年报营收' + s.currency + _psRev.toFixed(0) + '亿，总股本' + s.total_shares_yi.toFixed(2) + '亿股，营收/股=' + s.currency + _revPerShare.toFixed(2) +
         '。当前市销率 PS=' + _curPS.toFixed(2) + '倍。按稳态模型（净利率/要求回报10%，封顶15倍）合理 PS=' + _fairPS.toFixed(2) + '倍，' +
-        '对应内在价值' + s.currency + (_psrIV > 0 ? _psrIV.toFixed(2) : '不适用(净利率≤0)') + '。PSR 对早期成长/互联网等低利润高营收公司尤其有参考意义；净利率为负时 PSR 估值无意义，已跳过。'
+        '对应内在价值' + s.currency + (_psrIV > 0 ? _psrIV.toFixed(2) : '不适用(净利率≤0)') + '。PSR 对早期成长/互联网等低利润高营收公司尤其有参考意义；净利率为负时 PSR 估值无意义，已跳过。',
+      explain: buildExplain(
+        '对尚无利润但营收扎实的公司用营收口径估值：合理 P/S=净利率/要求回报(封顶15)，IV=合理PS×营收/股',
+        '早期成长/互联网/高营收低利润公司；净利率≤0 不适用'
+      )
     });
   }
 
@@ -227,7 +269,11 @@ function calcIntrinsicValues(s) {
       iv: 0, devPct: 0,
       verdict: { text: '不适用', cls: 'judge-invalid' },
       params: 'EPS≤0 或自由现金流≤0',
-      reasoning: s.name + 'EPS=' + s.currency + eps.toFixed(2) + '，扣除资本支出后每股自由现金流≤0，折现率(永续年金)估值无意义，已跳过。'
+      reasoning: s.name + 'EPS=' + s.currency + eps.toFixed(2) + '，扣除资本支出后每股自由现金流≤0，折现率(永续年金)估值无意义，已跳过。',
+      explain: buildExplain(
+        '最保守的零增长永续年金：V=每股自由现金流÷折现率(10%, g=0)（当前自由现金流≤0，不适用）',
+        '极度稳健、现金流确定、几乎无增长的成熟企业，作为价值下限参考'
+      )
     });
   } else {
     const _drIV = _drFCF / _drR;
@@ -239,7 +285,11 @@ function calcIntrinsicValues(s) {
       params: '每股FCF=' + _drFCF.toFixed(2) + ', 折现率=' + (_drR*100).toFixed(0) + '%(g=0)',
       reasoning: s.name + '每股自由现金流(扣' + (capexRatio*100).toFixed(0) + '%资本支出)=' + s.currency + _drFCF.toFixed(2) +
         '。折现率估值（永续年金·零增长）：内在价值=每股自由现金流÷要求回报(10%)=' + s.currency + _drIV.toFixed(2) +
-        '。与 DCF/巴菲特OE 的区别：本模型不假设增长（g=0），是折现率法最保守的形态，适合稳定现金流成熟企业。'
+        '。与 DCF/巴菲特OE 的区别：本模型不假设增长（g=0），是折现率法最保守的形态，适合稳定现金流成熟企业。',
+      explain: buildExplain(
+        '最保守的零增长永续年金：V=每股自由现金流÷折现率(10%, g=0)',
+        '极度稳健、现金流确定、几乎无增长的成熟企业，作为价值下限参考'
+      )
     });
   }
 
@@ -255,7 +305,11 @@ function calcIntrinsicValues(s) {
       devPct: compDevPct,
       verdict: getIVJudge(compDevPct),
       params: '有效模型' + validIVs.length + '个, g=' + epsGrowth.toFixed(1) + '%' + growthSource,
-      reasoning: s.name + '综合估值取' + validIVs.length + '个有效模型的中位数=' + s.currency + medianIV.toFixed(2) + '。各模型权重均等，排除IV=0的无效模型（如DDM用于低分红股）。'
+      reasoning: s.name + '综合估值取' + validIVs.length + '个有效模型的中位数=' + s.currency + medianIV.toFixed(2) + '。各模型权重均等，排除IV=0的无效模型（如DDM用于低分红股）。',
+      explain: buildExplain(
+        '非独立方法，取各有效估值模型（IV>0）的中位数作为综合估计',
+        '它是以上各独立模型的汇总，不是独立估值方法，用于交叉验证、降低单一模型偏差'
+      )
     });
   }
   
@@ -299,6 +353,9 @@ function updateIntrinsicValue(s) {
             <tr class="iv-reasoning-row" id="ivReasoning${idx}">
               <td colspan="6"><div class="iv-reasoning">${r.reasoning}</div></td>
             </tr>
+            <tr class="iv-method-note-row">
+              <td colspan="6"><div class="iv-method-note">${r.explain}</div></td>
+            </tr>
           `;
         }).join('')}
       </tbody>
@@ -318,6 +375,71 @@ function toggleIVReasoning(idx) {
     btn.textContent = '▼理由';
   }
 }
+
+// ============= 基于当前财报估值（折现法 DCF / 市销率 PSR / 折现率） =============
+// 与「大师视角」汇总表的区别：本模块聚焦"基于当前财报"的两类估值——
+//   ① 折现法估值(DCF)：10年EPS折现+永续终值（g=2%），WACC=10%
+//   ② 市销率估值(PSR)：以最新年报营收/净利率推算合理P/S，再乘营收/股
+//   ③ 折现率估值（保守形态）：每股自由现金流÷折现率(10%, g=0)
+// 数据口径全部来自当前个股的 annual_financials / total_shares_yi / eps_ttm 等真实字段。
+function updateReportValuation(s) {
+  const el = document.getElementById('reportValuationBox');
+  if (!el) return;
+  const cur = s.currency || '¥';
+  const results = calcIntrinsicValues(s);
+
+  const pick = (name) => results.filter(r => r.name === name)[0];
+  const dcf = pick('DCF折现');
+  const psr = pick('市销率PSR');
+  const dr  = pick('折现率估值');
+  const cards = [dcf, dr, psr].filter(Boolean);
+
+  // 当前财报输入摘要（明确"基于当前财报"）
+  const fin = s.annual_financials || {};
+  const years = Object.keys(fin).map(Number).sort();
+  const lastYr = years.length ? years[years.length - 1] : null;
+  const lastFin = lastYr != null ? fin[lastYr] : null;
+  const g = estimateGrowthRate(s);
+  const hasFin = !!(lastFin);
+  const inputRows = [
+    ['最新财报年度', lastYr != null ? lastYr + ' 年' : '—'],
+    ['年度营收', lastFin && lastFin.revenue > 0 ? cur + lastFin.revenue.toFixed(0) + ' 亿' : '—'],
+    ['年度净利润', lastFin && lastFin.profit != null ? cur + lastFin.profit.toFixed(0) + ' 亿' : '—'],
+    ['EPS(TTM)', s.eps_ttm > 0 ? cur + s.eps_ttm.toFixed(2) : '—'],
+    ['总股本', s.total_shares_yi > 0 ? s.total_shares_yi.toFixed(2) + ' 亿股' : '—'],
+    ['增长率(g)', g.toFixed(1) + '%' + (hasFin ? '（财报CAGR）' : '（默认/其他口径）')],
+    ['当前价', cur + s.current_price.toFixed(2)]
+  ];
+  const inputHTML = '<div class="rv-inputs">' + inputRows.map(function (r) {
+    return '<div class="rv-input-row"><span class="rv-input-k">' + r[0] + '</span><span class="rv-input-v">' + r[1] + '</span></div>';
+  }).join('') + '</div>';
+
+  const cardHTML = cards.map(function (r) {
+    const devSign = r.devPct >= 0 ? '+' : '';
+    const devCls = r.devPct > 0 ? 'up' : r.devPct < 0 ? 'down' : 'flat';
+    return '<div class="panel-card rv-card">' +
+      '<div class="panel-card-title">' + escapeHTML(r.name) + '</div>' +
+      '<div class="rv-val-row">' +
+        '<div class="rv-val"><span class="rv-val-num">' + cur + (r.iv > 0 ? r.iv.toFixed(2) : '—') + '</span>' +
+          '<span class="rv-val-sub">内在价值</span></div>' +
+        '<div class="rv-val"><span class="rv-val-num ' + devCls + '">' + (r.iv > 0 ? (devSign + r.devPct.toFixed(1) + '%') : '不适用') + '</span>' +
+          '<span class="rv-val-sub">偏离现价</span></div>' +
+        '<div class="rv-verdict ' + (r.verdict.cls || '') + '">' + escapeHTML(r.verdict.text) + '</div>' +
+      '</div>' +
+      '<div class="cap-sub-label">' + escapeHTML(r.params) + '</div>' +
+      '<div class="rv-reason">' + escapeHTML(r.reasoning) + '</div>' +
+      '<div class="rv-method-note">' + escapeHTML(r.explain) + '</div>' +
+    '</div>';
+  }).join('');
+
+  el.innerHTML =
+    '<div class="section-title">基于当前财报估值（折现法 / 市销率）</div>' +
+    inputHTML +
+    '<div class="rv-cards">' + (cardHTML || '<div class="placeholder-empty">暂无可计算的财报估值方法</div>') + '</div>' +
+    '<div class="note">本区块方法均基于当前个股财报/行情真实字段：<b>折现法估值(DCF)</b>按10年EPS折现+2%永续终值（WACC=10%）；<b>市销率估值(PSR)</b>以最新年报营收与净利率推算合理P/S再乘营收/股；<b>折现率估值</b>为每股自由现金流÷折现率(10%, g=0)的最保守形态。与上方「大师视角」汇总表同源计算，仅视角不同。估值仅供参考。</div>';
+}
+
+function toggleRVReasoning() { /* 占位：当前为常显文本，无需折叠 */ }
 
 // ============= FOUR MASTERS INTRINSIC VALUE (AI伯克希尔 四大师框架) =============
 // 四位大师（巴菲特/芒格/段永平/李录）各自推荐的内在价值与击球区。

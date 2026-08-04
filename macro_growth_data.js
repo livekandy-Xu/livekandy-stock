@@ -7,6 +7,8 @@
 // 暴露全局：window.MACRO_GROWTH
 window.MACRO_GROWTH = {
   cpiFallback: 3.5,
+  cpiGrowthDefault: 2.0, // CPI 缺省 2%/年（仅当完全无真实序列时作兜底；越界年回落最新真实值，不编造）
+  industryGrowthDefault: 10, // 行业增速缺省 10%/年（用户指定）；缺失年份按此计算并可在图③下方手动调整
   cpiSrc: '国家统计局 居民消费价格指数(上年=100)，全国口径；2025 为初步数',
   // 全国 CPI 年度真实值（%）
   cpiAnnual: {

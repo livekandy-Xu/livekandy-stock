@@ -228,8 +228,7 @@ function init() {
       const warn = document.createElement('div');
       warn.className = 'storage-warn';
       warn.innerHTML = '⚠️ <b>本地存储不可用</b>：当前浏览器环境（常见于直接双击打开 HTML 文件、隐私/无痕模式，或浏览器设置了退出时清除站点数据）无法保存刷新后的行情，关闭后再打开会回到默认数据。' +
-        '推荐方案：① 启动本地数据服务——在项目目录运行 <code>python data_server.py 8090</code>，再访问 <code>http://localhost:8090/prototype.html</code>；行情/买卖价/笔记等会自动存到本地文件 <code>user_data.json</code>，跨重启、跨 file:// 与 localhost 都保留；' +
-        '② 或用上方「<b>导出数据</b>」按钮手动备份，重启后用「<b>导入数据</b>」恢复。';
+        '推荐方案：启动本地数据服务——在项目目录运行 <code>python data_server.py 8090</code>，再访问 <code>http://localhost:8090/prototype.html</code>；行情/买卖价/笔记等会自动存到本地文件 <code>user_data.json</code>，跨重启、跨 file:// 与 localhost 都保留。';
       mc.insertBefore(warn, mc.firstChild);
     }
   }

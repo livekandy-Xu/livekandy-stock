@@ -20,3 +20,19 @@ user_data.json
 
 # 导入脚本生成的个人数据备份
 user_data.json.bak.*
+
+# WorkBuddy 内部记忆/产物（不入仓库）
+.workbuddy/
+
+# 会话临时/调试产物（不入仓库）
+_tmp_*
+_log_*
+_rr_*
+_probe_*
+_rebuild*
+_refresh_*
+*.log
+*.tmp
+*.bak_*
+qa/_dbg*
+tmp_verify*

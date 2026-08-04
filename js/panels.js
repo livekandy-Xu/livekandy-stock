@@ -169,19 +169,21 @@ function renderSectionNav(navId, items) {
 
 
 const TECH_NAV_ITEMS = [
-  ['techGauge', '评估'], ['techKline', 'K线'], ['techCapital', '资金'], ['techSignals', '信号'],
-  ['techPriceFund', '价格vs营收'], ['techPriceInd', '价格vs通胀'], ['techGrowth', '行业增速'],
-  ['industryTrendBox', '行业景气'], ['kpiStripBox', 'KPI'], ['fundFlowBox', '资金面']
+  ['techGauge', '评估'], ['techRange', '52周区间'], ['techCapital', '资金'], ['techSignals', '信号'],
+  ['kpiStripBox', 'KPI'], ['monthlyMiniBox', '月线'], ['techPeBox', '5年PE'],
+  ['holderStructBox', '股东结构'],
+  ['techPriceFund', '价格vs营收'], ['techPriceInd', '价格vs通胀'], ['techGrowth', '行业增速'], ['techCpi', 'CPI通胀']
 ];
 
+// 基本面段序：原④「行情」已随「行情与 52 周区间」卡迁往技术面，后续各段顺序上移一位。
 const FUND_NAV_ITEMS = [
-  ['fundOverview', '①概况估值'], ['fundTrend', '②营收趋势'], ['fundMetrics', '③财务指标'],
-  ['fundQuote', '④行情资金'], ['fundIndustry', '⑤同业行业'], ['fundHighRisk', '⑥亮点风险'],
-  ['fundDeep', '⑧深度研究'], ['fundVerdict', '⑦综合评价']
+  ['fundOverview', '①概况估值'], ['fundTrend', '②营收趋势'], ['fundRegion', '②国内外'], ['fundMetrics', '③财务指标'],
+  ['fundIndustry', '④同业行业'], ['industryTrendBox', '④行业景气'],
+  ['fundHighRisk', '⑤亮点风险'], ['fundDeep', '⑦深度研究'], ['fundVerdict', '⑥综合评价']
 ];
 
 const SENT_NAV_ITEMS = [
-  ['sentOverview', '概览'], ['sentRadar', '雷达'], ['sentHeat', '热度'], ['sentNews', '新闻'],
+  ['sentRadar', '雷达'], ['sentHeat', '热度'], ['sentNews', '新闻'],
   ['sentReports', '研报'], ['sentEvents', '事件'], ['sentCeleb', '名人'], ['sentMgmt', '管理层']
 ];
 

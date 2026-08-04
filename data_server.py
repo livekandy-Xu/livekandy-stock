@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""StockInsight Data Server - serves static files + data fetch API.
+"""StockInsightNote Data Server - serves static files + data fetch API.
 Usage: python data_server.py [port]
 Default port: 8090
 """
@@ -14,6 +14,7 @@ if sys.platform == 'win32':
 import http.server
 import json
 import re
+import subprocess
 import threading
 import urllib.parse
 import urllib.request
@@ -33,6 +34,17 @@ USER_DATA_FILE = os.path.join(ROOT, "user_data.json")
 _VENV_SP = os.path.join(ROOT, "py-backend", ".venv", "Lib", "site-packages")
 if os.path.isdir(_VENV_SP) and _VENV_SP not in sys.path:
     sys.path.insert(0, _VENV_SP)
+
+# 系统 Python 3.12（已安装 akshare）。akshare 依赖的抓取脚本（fetch_margin / fetch_news_count）
+# 必须用它运行；其余（fetch_research_reports 依赖 NeoData 技能）沿用启动本进程的 python。
+SYSTEM_PYTHON = r"C:\Users\honor\AppData\Local\Programs\Python\Python312\python.exe"
+
+
+def _akshare_python():
+    """返回运行 akshare 依赖脚本所用的 python；系统 Python 缺失时回退到当前 python。"""
+    if os.path.isfile(SYSTEM_PYTHON):
+        return SYSTEM_PYTHON
+    return sys.executable or "python"
 
 
 # ============== Data Fetch Functions ==============
@@ -132,13 +144,23 @@ def fetch_prices_chunked(market, code):
             key = f"{prefix}{code}"
             if key in data.get("data", {}):
                 kline = data["data"][key].get("qfqday") or data["data"][key].get("day") or []
-                for row in kline:
+                raw   = data["data"][key].get("day") or kline
+                for i, row in enumerate(kline):
+                    # 成交量（手/股）：东财日K row[5]；缺失时置 None，前端量比降级。
+                    vol = None
+                    try:
+                        if len(row) > 5 and row[5] not in (None, ""):
+                            vol = round(float(row[5]), 2)
+                    except (ValueError, TypeError):
+                        vol = None
                     all_prices.append({
                         "date": row[0],
                         "open": round(float(row[1]), 2),
                         "close": round(float(row[2]), 2),
                         "high": round(float(row[3]), 2),
                         "low": round(float(row[4]), 2),
+                        "vol": vol,
+                        "raw_close": round(float(raw[i][2]), 2) if i < len(raw) else round(float(row[2]), 2),
                     })
             time.sleep(0.3)
         except Exception as e:
@@ -203,15 +225,20 @@ def fetch_financials(market, code, hk_ind=None, max_div_year=None):
         annual = sorted([p for p in data if p.endswith("1231")])
         if not annual:
             return None
-        years = annual[-3:]
+        years = annual[-5:]                      # 由 -3 改为 -5（匹配分红表需求）
         af = {}
         for p in years:
             yr = p[:4]
             d = data[p]
             rev = d.get("营业总收入")
             prof = d.get("归母净利润")
+            eps = d.get("基本每股收益")          # 新增：年度基本每股收益（元）
             if rev and prof:
-                af[yr] = {"revenue": round(rev / 1e8, 2), "profit": round(prof / 1e8, 2)}
+                af[yr] = {
+                    "revenue": round(rev / 1e8, 2),
+                    "profit": round(prof / 1e8, 2),
+                    "eps": round(eps, 4) if (eps is not None and not (isinstance(eps, float) and math.isnan(eps))) else None,
+                }
         lp = annual[-1]
         ld = data[lp]
 
@@ -261,15 +288,36 @@ def fetch_financials_hk(code, ind=None, max_div_year=None):
                 print(f"  HK report year error: {e}")
         if not latest_year:
             latest_year = str(datetime.now().year - 1)
-        if ind.get("revenue") and ind.get("profit"):
-            af[latest_year] = {
-                "revenue": round(ind["revenue"] / 1e8, 2),
-                "profit": round(ind["profit"] / 1e8, 2),
-            }
+        try:
+            latest_year_i = int(latest_year)
+        except Exception:
+            latest_year_i = datetime.now().year - 1
 
         def g2(name):
             v = ind.get(name)
             return round(v, 2) if isinstance(v, (int, float)) else None
+
+        if ind.get("revenue") and ind.get("profit"):
+            af[str(latest_year_i)] = {
+                "revenue": round(ind["revenue"] / 1e8, 2),
+                "profit": round(ind["profit"] / 1e8, 2),
+                "eps": g2("eps") if ind.get("eps") else None,
+            }
+        # 港股EPS回填：若只有最新一期有值，用其eps回填近5年缺失年份（用户可手动改写）
+        latest_eps = None
+        if str(latest_year_i) in af and af[str(latest_year_i)].get("eps"):
+            latest_eps = af[str(latest_year_i)]["eps"]
+        elif ind.get("eps"):
+            latest_eps = g2("eps")
+        if latest_eps and max_div_year:
+            try:
+                mdy = int(max_div_year)
+                for yr in range(max(mdy - 4, latest_year_i - 4), latest_year_i + 1):
+                    ys = str(yr)
+                    if ys not in af:
+                        af[ys] = {"revenue": None, "profit": None, "eps": latest_eps}
+            except Exception as e:
+                print(f"  HK eps backfill error: {e}")
 
         ocf_to_profit = None
         if ind.get("ocf_per_share") and ind.get("eps"):
@@ -407,7 +455,8 @@ def fetch_stock_full_data(code, market):
     print(f"    Found {len(news)} news items")
 
     # Build result
-    recent_divs = [dv for dv in dividends if dv["year"] >= 2021]
+    cutoff_year = datetime.now().year - 4     # 滚动5年：如 2026 -> 2022 起
+    recent_divs = [dv for dv in dividends if dv["year"] >= cutoff_year]
 
     result = {
         "symbol": symbol,
@@ -431,10 +480,16 @@ def fetch_stock_full_data(code, market):
             "closes": [p["close"] for p in prices],
             "highs": [p["high"] for p in prices],
             "lows": [p["low"] for p in prices],
+            "raw_closes": [p["raw_close"] for p in prices],
         },
         "annual_financials": fin["annual_financials"] if fin else None,
         "sixgate": fin["sixgate"] if fin else None,
     }
+
+    # 成交量序列：仅当存在有效值时写入 price_history.vols（T1 量比依赖；缺失则前端降级「—」）
+    _vols = [p.get("vol") for p in prices if p.get("vol") is not None]
+    if _vols:
+        result["price_history"]["vols"] = _vols
 
     print(f"  [OK] Complete! {len(prices)} days, {len(dividends)} dividends, {len(news)} news, financials={'yes' if fin else 'no'}")
     return result
@@ -528,6 +583,100 @@ def fetch_hk_indicators(code):
             print(f"  HK indicators error (attempt {attempt+1}): {e}")
             time.sleep(1.5)
     return None
+
+
+def fetch_holders(symbol, market):
+    """股东结构 + 沪深港通持股：
+    - A 股：股东户数(akshare stock_zh_a_gdhs) + 北向陆股通持股(akshare stock_hsgt_individual_em · zh_a)
+    - 港股：港股通南向持股(akshare stock_hsgt_individual_em · zh_hk)
+    - 股东户数接口只支持 A 股，港股该字段为 None。
+    任一可用即尽力返回；全部失败返回 None（前端回落演示数据）。"""
+    import re
+    code = symbol or ""
+    if not re.match(r"^\d{5,6}$", code):
+        return None
+    is_hk = (market == "hk") or (len(code) == 5)
+    holders = None
+    northbound = None
+    src_parts = []
+    # —— 股东户数（仅 A 股，交易所定期报告披露） —— #
+    if not is_hk:
+        try:
+            import akshare as ak
+            # akshare 新版接口为 stock_zh_a_gdhs_detail_em(symbol=code)，
+            # 旧 stock_zh_a_gdhs(symbol=date) 已被弃；保留 fallback 兼容老版。
+            df = None
+            try:
+                df = ak.stock_zh_a_gdhs_detail_em(symbol=code)
+            except Exception:
+                try:
+                    df = ak.stock_zh_a_gdhs(symbol=code)
+                except Exception:
+                    df = None
+            if df is not None and len(df) > 0:
+                cols = [str(c) for c in df.columns]
+                date_col = next((c for c in cols if "截止日" in c or "公告日" in c or "日期" in c), None)
+                # 新接口列名 "股东户数-本次"；旧接口 "股东户数"
+                cnt_col = next((c for c in cols if ("股东户数" in c and "本次" in c) or c == "股东户数"), None)
+                if cnt_col and date_col:
+                    recs = []
+                    for _, row in df.iterrows():
+                        try:
+                            d = str(row[date_col])[:10]
+                            c = float(row[cnt_col])
+                        except Exception:
+                            continue
+                        recs.append({"date": d, "count": c})
+                    if recs:
+                        holders = recs[-12:]  # 近 12 期
+                        src_parts.append("东方财富·股东户数")
+        except Exception as e:
+            print(f"  holders(gdhs) error: {e}")
+    # —— 沪深港通持股（A 股北向 / 港股通南向）—— 同一接口 stock_hsgt_individual_em
+    # 6 位代码自动走 zh_a；5 位港股代码自动走 zh_hk（query MUTUAL_TYPE="002"）
+    try:
+        import akshare as ak
+        df2 = ak.stock_hsgt_individual_em(symbol=code)
+        if df2 is not None and len(df2) > 0:
+            cols2 = [str(c) for c in df2.columns]
+            # A 股 zh_a: "持股数量" / "持股数量占A股百分比"
+            # 港股 zh_hk: "持股数量" / "持股数量占A股百分比"（aks 列名沿用，实际为占港股流通股）
+            sh_col = next((c for c in cols2 if "持股数量" == c or c == "持股数量"), None) \
+                or next((c for c in cols2 if "持股数" in c and "量" in c), None)
+            pct_col = next((c for c in cols2 if "持股数量占A股百分比" in c or "持股比例" in c), None) \
+                or next((c for c in cols2 if "流通股" in c and "比" in c), None)
+            date_col = next((c for c in cols2 if "持股日期" in c or "日期" in c), None)
+            if sh_col:
+                last = df2.iloc[-1].to_dict()
+                nb = {"asof": ""}
+                if date_col:
+                    try:
+                        nb["asof"] = str(last[date_col])[:10]
+                    except Exception:
+                        pass
+                try:
+                    nb["shares"] = float(last[sh_col])
+                except Exception:
+                    nb["shares"] = None
+                if pct_col:
+                    try:
+                        nb["pct"] = float(last[pct_col])
+                    except Exception:
+                        nb["pct"] = None
+                northbound = nb
+                src_parts.append("沪深港通·" + ("北向持仓" if not is_hk else "港股通南向"))
+    except Exception as e:
+        print(f"  holders(northbound) error: {e}")
+    if holders is None and northbound is None:
+        return None
+    return {
+        "holders": holders,
+        "instRatio": None,  # akshare 无稳定单股机构持仓比例口径，前端回落演示
+        "northbound": northbound,
+        "market": "hk" if is_hk else "a",
+        "source": " · ".join(src_parts) if src_parts else "akshare(部分可用)",
+        "asof": datetime.now().strftime("%Y-%m-%d"),
+    }
 
 
 # ============== LLM Proxy ==============
@@ -706,9 +855,84 @@ def fetch_macro_indicators(force=False):
     return result
 
 
+# ============== 观察指标：创新红利比 + 巴菲特指数当前值 ==============
+_OBSERVE_CACHE = None
+_OBSERVE_CACHE_AT = 0
+_OBSERVE_TTL = 6 * 3600  # 6h：A股总市值拉取较慢，缓存避免每次全市场扫描
+
+def fetch_observe_data(force=False):
+    """返回 {ok, innovation:{current,history}, buffett:{current}, fetchedAt}。失败返回 {ok:False}。"""
+    global _OBSERVE_CACHE, _OBSERVE_CACHE_AT
+    now = time.time()
+    if not force and _OBSERVE_CACHE is not None and (now - _OBSERVE_CACHE_AT) < _OBSERVE_TTL:
+        return _OBSERVE_CACHE
+    try:
+        import akshare as ak
+    except Exception as e:
+        print(f"  akshare 不可用，跳过观察指标实时拉取: {e}")
+        return {"ok": False, "error": "akshare 不可用"}
+    try:
+        # 创业板指 + 中证红利
+        cy = ak.stock_zh_index_daily_em(symbol="sz399006")
+        hl = ak.stock_zh_index_daily_em(symbol="sh000922")
+        n = min(len(cy), len(hl))
+        N = 243
+        m = min(N, n)
+        cy_s = cy["close"].iloc[-m:].reset_index(drop=True)
+        hl_s = hl["close"].iloc[-m:].reset_index(drop=True)
+        dates = [str(d)[:10] for d in cy["date"].iloc[-m:]]
+        ratio = [round(float(a) / float(b), 4) for a, b in zip(cy_s, hl_s)]
+        cy_v = [round(float(x), 2) for x in cy_s]
+        hl_v = [round(float(x), 2) for x in hl_s]
+        cur_cy = float(cy["close"].iloc[-1])
+        cur_hl = float(hl["close"].iloc[-1])
+        cur_date = str(cy["date"].iloc[-1])[:10]
+        cur_ratio = round(cur_cy / cur_hl, 4)
+
+        # A股总市值（慢，结果内缓存）
+        spot = ak.stock_zh_a_spot_em()
+        col = None
+        for c in ["总市值", "总市值(元)", "市值"]:
+            if c in spot.columns:
+                col = c
+                break
+        total_yi = round(float(spot[col].sum()) / 1e12, 1)
+        gdp2025 = 140.0
+        buffett_ratio = round(total_yi / gdp2025 * 100, 1)
+
+        out = {
+            "ok": True,
+            "fetchedAt": int(now * 1000),
+            "innovation": {
+                "current": {"chuangye": round(cur_cy, 2), "hongli": round(cur_hl, 2),
+                            "ratio": cur_ratio, "date": cur_date},
+                "history": {
+                    "window": "近1年（约243交易日)", "count": m,
+                    "dates": dates, "ratio": ratio, "chuangye": cy_v, "hongli": hl_v,
+                    "min": round(min(ratio), 4), "max": round(max(ratio), 4), "last": ratio[-1]
+                }
+            },
+            "buffett": {"current": {"ratio": buffett_ratio, "mcap": total_yi,
+                                   "gdp": gdp2025, "date": cur_date}},
+            # 美股巴菲特指数：无实时源（akshare 无 Wilshire 总市值/美国GDP 官方序列），以公开年度快照兜底。
+            "buffett_us": {
+                "current": {"ratio": 198.0, "mcap": 60.4, "gdp": 30.5, "date": "2025"},
+                "note": "美股口径静态快照（Wilshire 5000 / 美国GDP），无实时源；正式上线接 FRED（WILL5000INDCAPL ÷ GDP）"
+            }
+        }
+        _OBSERVE_CACHE = out
+        _OBSERVE_CACHE_AT = now
+        print(f"  observe: 创新红利比={cur_ratio} 巴菲特={buffett_ratio}% 市值={total_yi}万亿")
+        return out
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return {"ok": False, "error": str(e)}
+
+
 # ============== HTTP Server ==============
 
-class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
+class StockInsightNoteHandler(http.server.SimpleHTTPRequestHandler):
     """Handles static files + /api/fetch + /api/llm endpoints."""
 
     def do_POST(self):
@@ -723,8 +947,17 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
         elif parsed.path == "/api/fetch_celebrity":
             self._read_body()
             self._handle_static_source("celebrity")
+        elif parsed.path == "/api/fetch_observe":
+            self._read_body()
+            self._handle_fetch_observe()
         elif parsed.path == "/api/save_user_data":
             self._handle_save_user_data()
+        elif parsed.path == "/api/fetch_research":
+            self._handle_fetch_research()
+        elif parsed.path == "/api/fetch_news_count":
+            self._handle_fetch_news_count()
+        elif parsed.path == "/api/fetch_margin":
+            self._handle_fetch_margin()
         else:
             self.send_error(404, "Not Found")
 
@@ -735,11 +968,27 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
             self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
-            self.wfile.write(json.dumps({"status": "ok", "message": "StockInsight data server running"}).encode())
+            self.wfile.write(json.dumps({"status": "ok", "message": "StockInsightNote data server running"}).encode())
             return
         # 拉取磁盘上的用户数据（前端用 GET）
         if self.path == "/api/load_user_data":
             self._handle_load_user_data()
+            return
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/fetch_holders":
+            qs = urllib.parse.parse_qs(parsed.query)
+            symbol = qs.get("symbol", [""])[0]
+            market = qs.get("market", [""])[0]
+            try:
+                data = fetch_holders(symbol, market)
+                if data is None:
+                    self._send_json(200, {"ok": False, "real": False})
+                else:
+                    self._send_json(200, {"ok": True, "real": True, **data})
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                self._send_json(200, {"ok": False, "real": False, "error": str(e)})
             return
         super().do_GET()
 
@@ -774,6 +1023,191 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
             import traceback
             traceback.print_exc()
             self._send_json(500, {"error": str(e)})
+
+    def _handle_fetch_research(self):
+        """研报跟踪：触发 fetch_research_reports.py 抓取单只股票真实研报，回传前端。
+
+        复用运行 data_server.py 的 python（须能访问 NeoData 技能 query.py）。
+        若 NeoData 令牌过期（query.py 非零退出并打印 TOKEN_EXPIRED），明确回传 tokenExpired，
+        绝不伪造数据。失败时前端已内置 file:// 降级与 toast 提示。
+        """
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(content_length)
+            params = json.loads(body.decode("utf-8", errors="replace"))
+            symbol = (params.get("symbol") or "").strip()
+            name = (params.get("name") or "").strip()
+            if not symbol:
+                self._send_json(400, {"ok": False, "error": "Missing symbol parameter"})
+                return
+
+            script = os.path.join(ROOT, "fetch_research_reports.py")
+            if not os.path.exists(script):
+                self._send_json(200, {"ok": False, "error": "fetch_research_reports.py 不存在"})
+                return
+
+            # 复用本进程 python；若其环境无 NeoData 技能，抓取会失败并由前端优雅降级
+            py = sys.executable or "python"
+            cmd = [py, script, symbol, name] if name else [py, script, symbol, symbol]
+            proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=300)
+            out = (proc.stdout or "").strip()
+            err = (proc.stderr or "").strip()
+
+            # NeoData 令牌过期：query.py 以非零码退出并打印 TOKEN_EXPIRED
+            if proc.returncode != 0 and ("TOKEN_EXPIRED" in err or "TOKEN_EXPIRED" in out):
+                self._send_json(200, {"ok": False, "tokenExpired": True,
+                                      "error": "NeoData 令牌已过期，请重新授权后重试。"})
+                return
+
+            if proc.returncode != 0:
+                self._send_json(200, {"ok": False,
+                                      "error": "抓取失败：%s" % (err or ("exit %d" % proc.returncode))})
+                return
+
+            # 单只模式：fetch_research_reports.py 向 stdout 输出 {"symbol":..., "data":...}
+            data = None
+            try:
+                payload = json.loads(out)
+                data = payload.get("data")
+            except Exception:
+                data = None
+            if data is None:
+                self._send_json(200, {"ok": False,
+                                      "error": "抓取未返回有效数据（可能该股票暂无真实研报）。"})
+                return
+
+            self._send_json(200, {"ok": True, "symbol": symbol, "data": data})
+
+        except subprocess.TimeoutExpired:
+            self._send_json(200, {"ok": False, "error": "抓取超时（>300s）。"})
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self._send_json(200, {"ok": False, "error": str(e)})
+
+    def _handle_fetch_news_count(self):
+        """新闻量：触发 fetch_news_count.py 抓取单只/全部股票新闻量，回传前端（对齐 _handle_fetch_research）。
+
+        单只模式：fetch_news_count.py 向 stdout 输出 {"symbol":..., "data":...}。
+        全量模式：脚本直接写回 js/news_count.js。
+        """
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(content_length)
+            params = json.loads(body.decode("utf-8", errors="replace"))
+            symbol = (params.get("symbol") or "").strip()
+            name = (params.get("name") or "").strip()
+            all_mode = bool(params.get("all"))
+            if not symbol and not all_mode:
+                self._send_json(400, {"ok": False, "error": "Missing symbol parameter"})
+                return
+
+            script = os.path.join(ROOT, "fetch_news_count.py")
+            if not os.path.exists(script):
+                self._send_json(200, {"ok": False, "error": "fetch_news_count.py 不存在"})
+                return
+
+            py = _akshare_python()
+            if all_mode:
+                cmd = [py, script, "--all"]
+            else:
+                cmd = [py, script, symbol, name] if name else [py, script, symbol, symbol]
+            proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=300)
+            out = (proc.stdout or "").strip()
+            err = (proc.stderr or "").strip()
+
+            if proc.returncode != 0:
+                self._send_json(200, {"ok": False,
+                                      "error": "抓取失败：%s" % (err or ("exit %d" % proc.returncode))})
+                return
+
+            if all_mode:
+                self._send_json(200, {"ok": True, "mode": "all"})
+                return
+
+            data = None
+            try:
+                payload = json.loads(out)
+                data = payload.get("data")
+            except Exception:
+                data = None
+            if data is None:
+                self._send_json(200, {"ok": False,
+                                      "error": "抓取未返回有效数据（该股票可能无 EastMoney 新闻覆盖）。"})
+                return
+
+            self._send_json(200, {"ok": True, "symbol": symbol, "data": data})
+
+        except subprocess.TimeoutExpired:
+            self._send_json(200, {"ok": False, "error": "抓取超时（>300s）。"})
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self._send_json(200, {"ok": False, "error": str(e)})
+
+    def _handle_fetch_margin(self):
+        """融资融券：触发 fetch_margin.py 抓取单只/全部股票融资融券，回传前端（对齐 _handle_fetch_news_count）。
+
+        单只模式：fetch_margin.py 向 stdout 输出 {"symbol":..., "data":...}（data 可能为 null=已抓取但无数据）。
+        全量模式：脚本直接写回 js/margin_data.js。
+        外部数据源（东方财富数据中心 / 新浪 rzrq）不可达时，脚本返回 null，绝不伪造数据。
+        """
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(content_length)
+            params = json.loads(body.decode("utf-8", errors="replace"))
+            symbol = (params.get("symbol") or "").strip()
+            name = (params.get("name") or "").strip()
+            all_mode = bool(params.get("all"))
+            if not symbol and not all_mode:
+                self._send_json(400, {"ok": False, "error": "Missing symbol parameter"})
+                return
+
+            script = os.path.join(ROOT, "fetch_margin.py")
+            if not os.path.exists(script):
+                self._send_json(200, {"ok": False, "error": "fetch_margin.py 不存在"})
+                return
+
+            py = _akshare_python()
+            if all_mode:
+                cmd = [py, script, "--all"]
+            else:
+                cmd = [py, script, symbol, name] if name else [py, script, symbol, symbol]
+            # 单只融资融券抓取较快（一次 HTTP），超时收紧到 30s
+            proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=30)
+            out = (proc.stdout or "").strip()
+            err = (proc.stderr or "").strip()
+
+            if proc.returncode != 0:
+                self._send_json(200, {"ok": False,
+                                      "error": "抓取失败：%s" % (err or ("exit %d" % proc.returncode))})
+                return
+
+            if all_mode:
+                self._send_json(200, {"ok": True, "mode": "all"})
+                return
+
+            data = None
+            try:
+                payload = json.loads(out)
+                data = payload.get("data")
+            except Exception:
+                data = None
+            if data is None:
+                # 已抓取但无数据（外部源不可达 / 该股票无融资融券），如实回传空，绝不伪造
+                self._send_json(200, {"ok": True, "symbol": symbol, "data": None,
+                                      "empty": True,
+                                      "error": "该股票暂无融资融券数据（外部数据源不可达或无覆盖）。"})
+                return
+
+            self._send_json(200, {"ok": True, "symbol": symbol, "data": data})
+
+        except subprocess.TimeoutExpired:
+            self._send_json(200, {"ok": False, "error": "抓取超时（>30s）。"})
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self._send_json(200, {"ok": False, "error": str(e)})
 
     def _handle_llm(self):
         try:
@@ -851,6 +1285,16 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
             "message": label + "为静态快照，尚未接入实时源；重新生成数据文件后刷新本页即可更新。",
         })
 
+    def _handle_fetch_observe(self):
+        # 观察指标：创新红利比（创业板/中证红利）+ 巴菲特指数当前值，实时拉取 akshare。
+        try:
+            data = fetch_observe_data()
+            self._send_json(200, data)
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self._send_json(200, {"ok": False, "error": str(e)})
+
     def _handle_save_user_data(self):
         # 把前端传来的全部持久化键（行情/买卖价/完整数据/笔记/SOTP/宏观等）原子写入磁盘。
         # 这是 file:// 下 localStorage 跨重启丢失的根治手段：数据在服务器本地文件，不在浏览器。
@@ -913,7 +1357,7 @@ class StockInsightHandler(http.server.SimpleHTTPRequestHandler):
 
 def main():
     print("=" * 50)
-    print("  StockInsight Data Server")
+    print("  StockInsightNote Data Server")
     print("  Data Fetch + Static Files")
     print("=" * 50)
     print(f"  Root: {ROOT}")
@@ -924,7 +1368,7 @@ def main():
 
     os.chdir(ROOT)  # Change to root directory so SimpleHTTPRequestHandler serves from there
     # 多线程服务器：避免浏览器 keep-alive 单连接阻塞后续请求（单线程 HTTPServer 会导致页面偶发打不开）
-    server = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), StockInsightHandler)
+    server = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), StockInsightNoteHandler)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

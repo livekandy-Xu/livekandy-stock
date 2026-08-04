@@ -52,8 +52,8 @@ function updateCalculations(s) {
   updateIntrinsicValue(s);
   updateSixGateView(s);
   updateSOTP(s);
-  updateDividendHistory(s);
-}
+  updatePEValuation(s);
+  }
 
 // ============= UTILS =============
 function formatMarketCap(yi) {
@@ -96,6 +96,23 @@ function toggleDbHelp(el) {
   if (help) help.style.display = (help.style.display === 'none' || !help.style.display) ? 'inline' : 'none';
 }
 
+// ============= 数据更新时间戳徽标 =============
+// 读取 DATA_META.generatedAt（由 update_all_data.py 写入 js/data_meta.js），
+// 在侧边栏渲染「数据更新于 YYYY-MM-DD」；未刷新过则提示待刷新。
+function renderDataMetaBadge() {
+  var el = document.getElementById('dataMetaBadge');
+  if (!el) return;
+  if (typeof DATA_META === 'undefined' || !DATA_META || !DATA_META.generatedAt) {
+    el.innerHTML = '<span class="dmb-dot pending"></span><span class="dmb-text">数据待刷新</span>';
+    el.title = '尚未运行 update_all_data.py，财报/研报/新闻量等为离线样本或空';
+    return;
+  }
+  var d = String(DATA_META.generatedAt).slice(0, 10);
+  var src = DATA_META.source ? (' · ' + DATA_META.source) : '';
+  el.innerHTML = '<span class="dmb-dot"></span><span class="dmb-text">数据更新于 ' + d + '</span>';
+  el.title = '数据抓取时间：' + DATA_META.generatedAt + src;
+}
+
 // ============= START =============
 // bootstrap：先从本地服务器磁盘恢复用户数据（彻底解决 file:// 双击打开重启丢数据），
 // 再 init 构建内存状态；setupServerSync 拦截 localStorage 写入实时回写后端。
@@ -107,6 +124,7 @@ function bootstrap() {
     booted = true;
     if (typeof runSchemaMigrations === 'function') runSchemaMigrations();
     init();
+    renderDataMetaBadge();
     checkDataServerHealth();
   }
   // 后端拉取最多等 1.5s；超时也先进入应用，拉到后 re-init 吸收磁盘数据

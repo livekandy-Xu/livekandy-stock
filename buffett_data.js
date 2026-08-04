@@ -6,6 +6,7 @@
 window.BUFFETT_DATA = {
   meta: {
     name: '巴菲特指数（总市值 / GDP）',
+    unit: '万亿',
     note: 'A股口径：沪深股票总市值 ÷ 当年名义GDP（年度均值）。市值含当年全部A股上市公司，GDP为名义GDP。' +
           '阈值参考巴菲特原意与市场惯例：<50% 深度低估、75%–90% 合理、100%–120% 偏高/泡沫、>120% 严重泡沫。' +
           '数据源于公开报道整理（雪球年度均值表 / 交易所与统计局公开统计），用于原型演示；正式上线以官方公告为准。',
@@ -36,5 +37,8 @@ window.BUFFETT_DATA = {
     { from: 0, to: 50, cls: 'buffett-zone-low', label: '深度低估' },
     { from: 75, to: 90, cls: 'buffett-zone-fair', label: '合理区间' },
     { from: 120, to: 200, cls: 'buffett-zone-bubble', label: '严重泡沫' }
-  ]
+  ],
+  // 当前实时快照（由 /api/fetch_observe 覆盖；离线兜底为 akshare 真实值，更新于 2026-07-29）
+  // 口径与年度序列一致：A股总市值 ÷ 名义GDP。
+  current: { ratio: 88.5, mcap: 123.9, gdp: 140.0, date: '2026-07-29' }
 };

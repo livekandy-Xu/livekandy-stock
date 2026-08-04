@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """Fetch HK stock financials + dividends via westock-data and update real_data.js"""
 import sys, os, json, re, subprocess
+from datetime import datetime
 
 if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -125,9 +126,85 @@ def parse_finance_hk(code, name):
             yearly[year] = {
                 "revenue": round(op_rev / 1e8, 2),
                 "profit": round(profit / 1e8, 2),
+                "report_date": date_str,  # 财年报告期（YYYY-MM-DD）
+                "fy": year,               # 财年（Ali FY2025 结束于 2026-03-31 → fy=2025）
             }
     
     return yearly
+
+# ===== QUARTERLY_FINANCIALS 写回（港股 best-effort，与 fetch_financials.py 同契约） =====
+def _yoy(cur, prev):
+    if prev is None or prev == 0:
+        return None
+    return round((cur - prev) / prev * 100, 2)
+
+
+def build_hk_quarterly(yearly):
+    """把港股财年年度数据转为单季列表（按财年报告期填充，标注 unconfirmed）。
+
+    港股单季利润表可靠性待确认，故以财年报告期填充并标记 unconfirmed=True，
+    前端卡片会据此提示「港股单季口径待确认」。
+    """
+    rows = []
+    fy_map = {v.get("fy"): v for v in yearly.values() if v.get("fy") is not None}
+    for fy in sorted(yearly.keys(), reverse=True):
+        v = yearly[fy]
+        prev = fy_map.get(fy - 1)
+        rows.append({
+            "period": v.get("report_date") or str(fy),
+            "label": "FY" + str(fy)[2:],
+            "revenue_yi": v.get("revenue"),
+            "net_profit_yi": v.get("profit"),
+            "yoy_revenue": _yoy(v.get("revenue"), prev.get("revenue") if prev else None),
+            "yoy_profit": _yoy(v.get("profit"), prev.get("profit") if prev else None),
+            # 港股现金流/负债率：westock / akshare 港股源未稳定提供，留 None 由前端诚实降级
+            "net_cash_flow_operate_yi": None,
+            "net_cash_flow_invest_yi": None,
+            "net_cash_flow_finance_yi": None,
+            "asset_liab_ratio": None,
+            "report_date": v.get("report_date") or str(fy),
+            "unconfirmed": True,  # 港股单季口径待确认
+        })
+    return rows
+
+
+def load_existing_quarterly(path):
+    if not os.path.exists(path):
+        return {"meta": {}, "bySymbol": {}}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+        i = text.find("const QUARTERLY_FINANCIALS")
+        if i < 0:
+            return {"meta": {}, "bySymbol": {}}
+        j = text.find("{", i)
+        if j < 0:
+            return {"meta": {}, "bySymbol": {}}
+        k = text.rfind("}")
+        data = json.loads(text[j:k + 1])
+        data.setdefault("meta", {})
+        data.setdefault("bySymbol", {})
+        return data
+    except Exception as e:
+        print(f"  [warn] 解析现有 {path} 失败: {e}")
+        return {"meta": {}, "bySymbol": {}}
+
+
+def render_quarterly_js(data):
+    meta = data.setdefault("meta", {})
+    meta["generatedAt"] = datetime.now().isoformat(timespec="seconds")
+    meta.setdefault("source", "新浪单季利润表 / 港股财报")
+    return ("// ============= 财报跟踪数据层（由 fetch_financials.py / fetch_hk_financials.py 自动生成，前端只读） =============\n"
+            "// 数据来源：新浪单季利润表（A股）/ 港股财报（best-effort）。bySymbol[sym] 为降序单季列表。\n"
+            "const QUARTERLY_FINANCIALS = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n")
+
+
+def write_quarterly(data, path):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(render_quarterly_js(data))
+    os.replace(tmp, path)
+
 
 def main():
     # Read existing data
@@ -144,6 +221,7 @@ def main():
         ("01810", "小米集团-W"),
     ]
     
+    hk_quarterly_by_symbol = {}
     import time
     
     for code, name in hk_stocks:
@@ -158,6 +236,7 @@ def main():
             for s in stocks:
                 if s["symbol"] == f"{code}.HK":
                     s["annual_financials"] = yearly
+                    hk_quarterly_by_symbol[s["symbol"]] = build_hk_quarterly(yearly)
                     print(f"  Financial years: {sorted(yearly.keys(), reverse=True)}")
                     for yr in sorted(yearly.keys(), reverse=True)[:3]:
                         fin = yearly[yr]
@@ -174,7 +253,16 @@ def main():
     
     with open(real_data_path, 'w', encoding='utf-8') as f:
         f.write(js_content)
-    
+
+    # 写 QUARTERLY_FINANCIALS（保留 A股/其它 symbol，由 fetch_financials.py 维护）
+    qf_path = os.path.join(PROJECT_DIR, "js", "quarterly_financials.js")
+    qf_data = load_existing_quarterly(qf_path)
+    qf_data.setdefault("bySymbol", {})
+    for sym, rows in hk_quarterly_by_symbol.items():
+        qf_data["bySymbol"][sym] = rows
+    write_quarterly(qf_data, qf_path)
+    print(f"HK quarterly financials written for {len(hk_quarterly_by_symbol)} symbols -> js/quarterly_financials.js")
+
     size_kb = os.path.getsize(real_data_path) / 1024
     print(f"\n{'='*60}")
     print(f"Saved {len(stocks)} stocks to real_data.js ({size_kb:.0f} KB)")

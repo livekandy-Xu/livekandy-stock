@@ -1,366 +1,281 @@
-# StockInsight · 详情页三面板 v1 增量架构设计
+# StockInsight · 研报跟踪模块 — 系统架构设计 + 任务分解
 
-> 架构师：高见远（Bob）｜ 增量设计（基于 P0 基线，复用 Tab 注入基础设施）
-> 输入：PM 许清楚 `v1_panel_design.md` + 现有 `js/panels.js` / `detail.js` / `state.js` / `sixgate.js` / `intrinsic.js` + `real_data.js` 实测 + `styles.css`
-> 技术栈：原生多文件 HTML 原型（classic `<script src>` 顺序加载，共享全局作用域，函数声明即全局函数）
-
----
-
-## 0. 关键数据盘点修正（必读，已实测核实）
-
-通过 Node 脚本实测 `real_data.js`（共 14 只）确认以下与 PM 设计文档口径**不一致**的关键事实，已在 §9 列明待确认项：
-
-| 维度 | PM 文档假设（v1_panel_design.md §0.3） | 实测真实情况 | 影响 |
-|---|---|---|---|
-| `price_history` 字段 | 仅 `{dates:[], closes:[]}`，**无开高低量** | 全部 14 只实际含 `dates / closes / highs / lows`（高≥收≥低 恒成立，无 null/非正） | KDJ 应改用**真实 highs/lows**；周/月线聚合可得真实高低；主图仍按决策#1画收盘价线/面积图（不伪造 OHLC） |
-| 贵州茅台 600519.SH | 作为"带 sixgate 的 A 股"举例 | **不在数据集** | 文中 A 股示例改用"比亚迪 002594.SZ" |
-| 带 sixgate 的 A 股 | 12 只 | 实测 12 只（id 1-4,6-11,13,14；含比亚迪/中国平安/伊利/药明/恒瑞/同花顺/富安娜/三七/阳光电源等），均同时有 `price_history` | 基本面"财报质量卡"对这 12 只可全真实渲染 |
-| 港股 | 阿里/小米，sixgate 缺失、pb=0 | 实测阿里 09988.HK、小米 01810.HK：`sixgate=null`、`pb=0`、`dps_ttm=0`、`dividend_yield=0`，但**有 price_history（含 highs/lows）**、`annual_financials`、`dividends` | 技术面港股可全真实；基本面财报质量卡灰卡、PB/分红显"—" |
-| 成交量 | 无 | `price_history` 无 `volumes` 字段（实测 `has_volumes=false`） | 成交量副图灰卡"成交量·待接入"，预留 `s.price_history.volumes` |
-| 行业/政策/资金/新闻/热度 | 无字段 | 全部未定义（`industry`/`policy`/`capital_flow`/`news`/`heat` 均不存在） | 纯占位 + 预留槽位，不编估算 |
-
-**结论**：技术面（依赖 price_history）14 只均可真实渲染；基本面"财报质量/六关"仅 A 股真实、港股占位；情绪/行业/政策/资金全占位。
+> 设计师：架构师 高见远（Bob）　|　输入：PRD（许清楚）　|　日期：2026-07-31
+> 约束：原生多文件、无构建 vanilla JS；入口 `prototype.html`；数据来自 NeoData 真实抓取，严禁伪造。
 
 ---
 
-## 1. 实现方案 + 框架选型
+## Part A · 系统设计
 
-### 1.1 框架选型
-- **沿用原生栈**：无构建工具、无 npm、无打包。`prototype.html` 已按 `real_data.js → state.js → detail.js → sixgate.js → intrinsic.js → panels.js` 顺序 `<script src>` 加载；`panels.js` 在 `detail.js` 之后运行时包装 `showDetail`/`renderDetail`，注入 4 个 Tab。v1 不改动加载顺序、不引入任何依赖。
-- **无图表库**：明确不引入 echarts/d3/highcharts。K线主图与迷你趋势图一律**内联 SVG 手绘**（坐标映射 + `<path>`/`<polyline>`/`<circle>` 自生成）。
-- **复用优先（v1 不新建文件）**：所有新增逻辑落在 `js/panels.js` 内——新增计算函数 + SVG 工具 + 改造 `renderTechPanel`/`renderFundamentalPanel`/`renderSentimentPanel`；`styles.css` 仅追加少量 class；`prototype.html` 不动。
+### 1. 实现方案 + 框架选型
 
-### 1.2 复用清单（v1 必须复用，不重写）
-- **Tab 基础设施**：`_origShowDetail` / `_origRenderDetail` / `injectDetailTabs` / `showDetailPane` / `switchDetailTab` / `currentDetailTab` —— 零改动。
-- **P0 占位 helper**：`renderPlaceholderCard` / `renderPercentBar` / `renderSkeletonBars` / `renderSkeletonMini` / `renderMetricPlaceholder` —— 占位与骨架沿用。
-- **既有计算（不重算）**：`calcSixGate(s)`（返回 `gates/overall/noData/...`）、`calcIntrinsicValues(s)`（返回含"综合估值(中位数)"的 `results` 数组）。v1 仅"取数"，不重实现六关/估值逻辑。
-- **既有样式**：`.panel-card` `.detail-tab-btn` `.flow-row` `.news-*` `.stance-*` `.skel-*` `.ma-line.ma5/.ma10/.ma20` `.metric-tag` `.placeholder-empty` 等全部复用。
+**核心难点**
+1. **真实数据接入**：需从 NeoData 拉取「共识 + 单机构逐篇研报」，解析评级/目标价/估值方法/风险点，且解析失败必须标记缺失、绝不编造。
+2. **多机构 × 多季度归并**：同一机构跨期对比（评级升降、目标价涨跌、风险增删、估值方法变化）。
+3. **零构建约束**：沿用 `prototype.html` + `<script>` 顺序加载全局变量的既有范式，不能有打包/转译。
+4. **新股票自动具备研报位**：接入流程里补一步初始化。
 
-### 1.3 SVG 手绘方案（概述）
-- K线主图 = **收盘价面积/折线图**：`x` 轴映射交易日序号，`y` 轴映射收盘价，自动标出区间最高/最低点（圆点+标签）、当前价水平参考线（虚线+右标签）、区间涨跌幅摘要。
-- 周/月线由日线聚合（尾部切片或按周/月重采样），全量≈7 年（2019–2026）。
-- MA5/10/20 真实滑动均值折线叠加（色：红/绿/蓝，复用 P0 legend 语义：MA5 `#e74c3c`、MA10 `#27ae60`、MA20 `#4e9af1`）。
-- 涨跌配色沿用 A 股语义：`.up`=红(涨/高/正/低估)、`.down`=绿(跌/低/负/高估)、`.flat`=灰。
-- 详细坐标映射公式见 §3.2。
+**框架选型结论**
+- **前端：纯 vanilla JS + 内联 SVG，不引入任何框架/构建工具。** 理由：
+  - 项目硬约束明确禁止 Vite/React/构建步骤；现有 `panels_sent.js`、`research.js` 等全部是全局函数 + 全局变量模式。
+  - 卡片/徽章/时间轴/diff/估值散点全部用既有 CSS 变量 + 内联 SVG 即可实现（参考 `research.js` 的 `rsValuationHTML` 用纯 SVG/CSS，无 echarts/d3）。
+  - 新增 JS **严格沿用现有全局函数/全局变量模式**，不引入模块系统。
+- **数据层：生成式 `*_data.js` 全局对象（推荐 `RESEARCH_REPORTS`）**，匹配 `business_segments.js`/`buffett_data.js` 范式（见 OQ4）。
+- **抓取层：Python 标准库 + 子进程调用 NeoData 技能 `query.py`**，复用其鉴权与 token 缓存，不自建鉴权。
 
----
-
-## 2. 文件清单
-
-| 文件 | 动作 | v1 改动说明 |
-|---|---|---|
-| `js/panels.js` | **改（核心）** | ① 新增计算层：`aggPeriod` `calcMA` `calcRSI` `calcMACD` `calcKDJ` `findExtremes`；② 新增 SVG 工具：`renderLineChartSVG` `renderMiniTrendSVG`；③ 新增交互：`switchTechPeriod(p)`；④ 改造 `renderTechPanel`/`renderFundamentalPanel`/`renderSentimentPanel`；⑤ 内部拆分 `renderTechKline(s)`（K线+指标+周期）便于周期切换局部重绘 |
-| `styles.css` | **仅追加** | 新增少量 class：`.tech-kline-svg` 系列、`.period-bar/.period-btn/.period-btn.active`、`.indicator-card/.indicator-val/.indicator-tag/.rsi-overbought/.rsi-oversold/.macd-gold/.macd-dead`、`.ma-arrange`、`.div-mini-bar` 等（详见 §5 T5） |
-| `prototype.html` | 不改 | Tab 注入基础设施已就位 |
-| `js/detail.js` `js/state.js` `js/sixgate.js` `js/intrinsic.js` `real_data.js` | 不改 | 仅被调用，签名已对齐 |
-
-**是否新建文件**：不新建。所有 v1 逻辑集中在 `panels.js` + `styles.css` 追加，理由：(a) 维持"单文件增量、共享全局作用域"的项目约定；(b) 计算函数均为纯函数、与渲染强耦合于同一面板，拆分反而增加跨文件协调成本；(c) 若未来 SVG 工具膨胀（>150 行）可考虑抽 `js/chart.js`，但 v1 规模不需要。
+**架构模式**：前端「数据文件只读 + 渲染函数」的单向流（与 `panels_sent.js` 一致）；后端「`data_server.py` 子进程代理抓取」（`/api/fetch` 同款）。
 
 ---
 
-## 3. 数据结构 / 接口
+### 2. 文件列表（相对路径）
 
-### 3.1 计算函数签名（纯函数，入参为数组，返回对齐数组）
+| 文件 | 动作 | 说明 |
+|------|------|------|
+| `js/research_reports.js` | **新增** | 生成的数据文件。全局 `const RESEARCH_REPORTS = {...}`（按 symbol 索引 → 共识快照 + 机构×季度报告数组）。**由抓取脚本写回，前端只读。** |
+| `js/research_track.js` | **新增** | 前端渲染 + 挂载逻辑：`renderResearchTrackCard(s)`、`computeDiff()`、机构筛选、时间轴、空态、初始化触发、新股票挂载钩子。 |
+| `fetch_research_reports.py` | **新增** | 抓取 + 解析 + 归季 + 写 `js/research_reports.js`。子进程调 `query.py`。支持 `--all` 与 `symbol name` 单只。 |
+| `js/panels_sent.js` | **修改** | `renderSentimentPanel` 末尾拼接 `renderResearchTrackCard(s)`（置于现有情绪卡片之后，加法，不改既有逻辑）。 |
+| `prototype.html` | **修改** | 在 `js/research2.js` 之后、`js/app.js` 之前追加两个 `<script>`（顺序见 §4/§7）。 |
+| `app-theme.css` | **修改** | 在文件末尾追加 `.rt-*` 系列样式（卡片/徽章/时间轴/diff/低置信度），复用既有 CSS 变量。 |
+| `js/data.js` | **修改** | `addStockByCode()`（line ~767）新增股票后调用 `initResearchTrackForStock(newStock)`（R5 挂载点）。 |
+| `data_server.py` | **修改** | `do_POST` 新增 `/api/fetch_research`：子进程跑 `fetch_research_reports.py`，回传解析 JSON（参考 `_handle_fetch`）。 |
+| `import_ths_watchlist.py` | **修改（可选）** | 批量导入自选股后，对每只调用一次抓取脚本（与 R5 同源扩展，T7 可后置）。 |
+
+> 不新增任何前端依赖文件；`js/research.js`/`js/research2.js`（估值融合模块）与本模块无关，不改动。
+
+---
+
+### 3. 数据结构与接口（`RESEARCH_REPORTS`）
+
+**加载方式（OQ4 推荐方案）**：`const RESEARCH_REPORTS = {...}` 写在 `js/research_reports.js`，由 `prototype.html` 以 `<script>` 顺序加载，前端**只读**。匹配现有 `*_data.js` 范式（如 `business_segments.js` 的 `const BUSINESS_SEGMENTS`）；避免 fetch/跨域/CORS，符合 no-build；抓取脚本写回即可全员即时可见。
+
+**JSON Schema（按股票代码索引）**
 
 ```js
-// 周期聚合：返回 {dates, closes, highs?, lows?}（highs/lows 仅在源数据存在时返回，供 KDJ/周月聚合使用）
-//   period ∈ '1m'(≈近21交易日) | '1y'(≈近250) | 'all'(全量) | 'week'(按周重采样) | 'month'(按月重采样)
-//   切片类(1m/1y/all)直接尾部/全量切片并同步切 highs/lows；
-//   周线：按 ISO 周分组，取每"最后交易日"收盘，周 high=组内 highs 最大、low=组内 lows 最小；
-//   月线：按 YYYY-MM 分组，取每月最后交易日收盘，月 high/low 同理。
-function aggPeriod(dates, closes, highs, lows, period) -> {dates:[], closes:[], highs?:[], lows?:[]}
-
-// 简单移动均线：返回与 closes 等长数组，前 n-1 位为 null（warmup）
-function calcMA(closes, n) -> number[]|null[]
-
-// RSI(14)，Wilder 平滑：
-//   d[i]=closes[i]-closes[i-1]；首 avgGain/avgLoss=前 n 个 d 的正/负均值；
-//   递推 avgGain=(prev*(n-1)+max(d,0))/n；RSI=avgLoss==0?100:100-100/(1+avgGain/avgLoss)
-function calcRSI(closes, n=14) -> number[]|null[]
-
-// MACD(12,26,9)：
-//   EMA(N)：k=2/(N+1)，EMA[i]=price[i]*k+EMA[i-1]*(1-k)，EMA[0]=price[0]
-//   DIF=EMA(12)-EMA(26)；DEA=EMA(DIF,9)；BAR=2*(DIF-DEA)（标准 2×）
-function calcMACD(closes, fast=12, slow=26, signal=9) -> {dif:[], dea:[], macd:[]}
-
-// KDJ(9,3,3)：
-//   若提供 highs/lows → RSV=100*(C_i-L_n)/(H_n-L_n)，L_n/H_n=窗口[n]内 lows/highs 极值（真实，推荐）；
-//   若缺失 → 回退 RSV=100*(C_i-minC)/(maxC-minC)（窗口内 closes 极值近似，PM 文档口径，作为降级）；
-//   K[i]=(2/3)*K[i-1]+(1/3)*RSV[i]（K[0]=50）；D[i]=(2/3)*D[i-1]+(1/3)*K[i]；J[i]=3*K[i]-2*D[i]
-function calcKDJ(closes, n=9, k=3, d=3, highs?, lows?) -> {k:[], d:[], j:[]}
-
-// 极值与区间统计（供 SVG 标注 + 区间涨跌幅）
-//   返回 { max:{i,val,date}, min:{i,val,date}, latest:{i,val,date}, changePct:((末-首)/首*100) }
-function findExtremes(closes, dates) -> {max,min,latest,changePct}
+const RESEARCH_REPORTS = {
+  meta: {
+    generatedAt: "2026-07-31T12:00:00",
+    source: "NeoData",
+    generator: "fetch_research_reports.py",
+    defaultInstitutions: ["中信","中金","华泰","国泰君安","招商","国盛","天风","高盛","大摩","小摩","瑞银"],
+    coverage: { total: 16, withData: 3, empty: 2, uninitialized: 11 }
+  },
+  bySymbol: {
+    "600519.SH": {
+      initialized: true,
+      empty: false,                 // true=已抓但无数据
+      consensus: {                  // 共识快照（抓取脚本计算；渲染时缺失则前端从 reports 重算）
+        targetPrice: { value: 2100, currency: "¥", confidence: "high" },  // 综合目标价(中值)
+        upside: { value: 0.18, confidence: "high" },                       // 上涨空间=(综合目标价-现价)/现价
+        ratingDist: [ { rating:"买入", count:12 }, { rating:"增持", count:5 }, { rating:"中性", count:1 } ],
+        ratingTrend: [ { period:"25Q4", buyPct:70 }, { period:"26Q1", buyPct:72 } ], // 近6月评级分布趋势
+        lastUpdated: "2026-07-31"
+      },
+      reports: [   // 按机构×季度逐篇
+        {
+          id: "600519.SH_中信_26Q1",
+          institution: "中信",            // 归一化显示名
+          institutionRaw: "中信证券",
+          period: "26Q1",                 // 归季 YYYYQn
+          rating: "买入",                 // 归一化枚举：买入/增持/中性/减持/卖出
+          ratingRaw: "Buy",
+          targetPrice: { value: 2200, currency: "¥", confidence: "high" },
+          valuationMethod: "PE 相对估值 + DCF 绝对估值",
+          riskPoints: ["行业需求波动","原材料成本上行"],
+          highlights: ["营收超预期","毛利率提升"],
+          source: { title:"贵州茅台2025年报点评", docId:"xxx", url:"https://...", publishTime:"2026-04-12", broker:"中信证券" },
+          confidence: "high"              // 整体置信度 high/mid/low
+        }
+      ]
+    },
+    "000858.SZ": { initialized: false }   // 未初始化 → 前端空态「点击初始化」
+  }
+};
 ```
 
-### 3.2 SVG 图工具签名 + 坐标映射公式
+**对象关系图（mermaid classDiagram）**
+> 见 `docs/class-diagram.mermaid`（同仓）。要点：`ResearchReports` → `Meta` + `bySymbol{StockResearch}`；`StockResearch` → `Consensus?` + `Report[]`；`Report` → `Source` + `Money(targetPrice)`；`Consensus` → `Money` + `RatingDist[]` + `RatingTrend[]`。
 
-```js
-// 主图：收盘价面积/折线图，内联 SVG 字符串（viewBox 680×240）
-//   opts: { showMA?:{ma5,ma10,ma20}, title? }
-//   返回 <svg ...>...</svg> 字符串（含 area path + line polyline + MA polylines +
-//   最高/最低 circle+label + 当前价虚线 + y轴价格刻度 + x轴日期刻度）
-function renderLineChartSVG({dates, closes, currency, period, highs?, lows?, opts?}) -> string
-
-// 迷你趋势图（无坐标轴 sparkline），用于情绪面热度占位
-//   values:number[]；返回 <svg viewBox="0 0 120 40"> 单 polyline 字符串
-function renderMiniTrendSVG(values, opts?) -> string
-```
-
-**坐标映射公式（renderLineChartSVG 内部）**：
-```
-常量：W=680, H=240, PAD_L=48, PAD_R=56, PAD_T=16, PAD_B=28
-      PW = W-PAD_L-PAD_R = 576   (绘图区宽)
-      PH = H-PAD_T-PAD_B = 196   (绘图区高)
-N = closes.length
-x(i) = PAD_L + (N<=1 ? 0 : i/(N-1) * PW)              // 交易日→x
-vMin = min(closes); vMax = max(closes)
-pad  = (vMax - vMin) * 0.06                           // 上下留白 6%
-lo = vMin - pad; hi = vMax + pad
-y(v) = PAD_T + (1 - (v - lo)/(hi - lo)) * PH          // 价格→y（高在上）
-面积 path：M x(0) y(c0) L x(1) y(c1) … L x(N-1) y(cN-1)
-           L x(N-1) (PAD_T+PH) L x(0) (PAD_T+PH) Z   → fill="url(#areaGrad)"
-折线 polyline：points="x(0),y(c0) x(1),y(c1) …"
-最高点：idxHi=argmax(closes) → <circle cx=x(idxHi) cy=y(max) r=3> + 文本"最高 ¥max"
-最低点：idxLo=argmin(closes) → <circle …> + 文本"最低 ¥min"
-当前价参考线：yCur=y(closes[N-1]) → 水平虚线 PAD_L→PAD_L+PW，右侧标签"现价 ¥cur"
-y轴刻度：在 lo/mid/hi 三处画水平 gridline + 价格文本（保留 2 位小数，前缀 currency）
-x轴刻度：首/25%/50%/75%/尾 5 个日期文本（YYYY-MM-DD 或 MM-DD）
-MA 折线：对 ma5/ma10/ma20 分别计算 points（跳过 null），描边色 MA5=#e74c3c / MA10=#27ae60 / MA20=#4e9af1
-```
-> 注：主图严格按决策#1为"价格走势（基于收盘价）"，**不绘制 OHLC 蜡烛**；`highs/lows` 仅用于 KDJ 与周/月聚合，不在主图伪造影线（如需可二次确认增画"高-低区间带"，非必需）。
-
-### 3.3 三面板渲染函数签名（改造后）
-
-```js
-// 技术面：真实 K线(SVG) + MA叠加 + 周期切换 + RSI/MACD/KDJ卡片 + 成交量占位 + 资金占位
-function renderTechPanel(s)                       // 入口（由 showDetailPane 调用，读 currentTechPeriod）
-function renderTechKline(s)                       // 内部：K线区 + 指标卡（周期切换时仅重绘此块）
-function switchTechPeriod(period)                 // 周期按钮 onclick：置 currentTechPeriod 后 renderTechPanel(s)
-
-// 基本面：真实估值卡 + sixgate财报质量(A股真实/港股占位) + 六关联动 + 分红 + 行业/政策占位
-function renderFundamentalPanel(s)
-
-// 情绪面：结构化占位（保留专业骨架 + 数据槽位 s.news / s.heat）
-function renderSentimentPanel(s)
-```
-
-### 3.4 DOM 容器 id 与 v1 新增子区块
-
-沿用 P0 容器，v1 仅在其内新增子区块（id 以 `v1-` 前缀避免与 P0 冲突）：
-
-| 面板 | P0 容器（沿用） | v1 新增子区块 id / class | 说明 |
-|---|---|---|---|
-| 技术面 | `#tab-tech` → `#techKline` `#techCapital` | `#techKline` 内：`.kline-chart-wrap`(内嵌 `<svg>`)；`.period-bar`(5按钮，激活态 `.period-btn.active`)；`.kline-ma-legend`(复用 `.ma-line.ma5/10/20`)；`.kline-summary`(最高/最低/现价/区间涨跌%)；`.kline-indicators`(`.indicator-card`×3：RSI/MACD/KDJ)；`#techVolume`(成交量·待接入灰卡，预留 `s.price_history.volumes`) | 周期切换仅重绘 `#techKline` 内容 |
-| 基本面 | `#tab-fund` → `#fundFinancials` `#fundIndustry` `#fundPolicy` | `#fundFinancials` 内：`#fundValuation`(PE/PB/EPS/股息率/市值 + 六关阈值达标态)、`#fundSixgate`(财报质量卡 A股真实/港股灰卡)、`#fundLinkage`(六关联动：综合内在价值偏离% + 安全边际verdict + 六关综合一句话 + 悲观价偏离)、`#fundDividend`(股息率/每股分红 + 近5年分红迷你柱状 `.div-mini-bar` + 连续分红N年) | `calcSixGate`/`calcIntrinsicValues` 仅取数 |
-| 情绪面 | `#tab-sent` → `#sentNews` `#sentHeat` | `#sentNews`：保留 `news-item` 列表 + `.news-*` 分布占比条；`#sentHeat`：保留 `skel-mini` 趋势占位 + 排名占位 + 多空占比条；均加"待接入数据源"注释与槽位 `s.news`/`s.heat` | 未来接源即替换占位为真实渲染，结构不变 |
-
-### 3.5 数据结构契约（取值来源）
-
-```js
-// A) price_history（实测含 highs/lows，v1 主图只用 closes，KDJ/聚合用 highs/lows）
-s.price_history = { dates:[str], closes:[num], highs:[num], lows:[num], volumes?:[num] /*预留*/ }
-
-// B) 六关联动取数（复用 calcSixGate / calcIntrinsicValues，不重算）
-const six = calcSixGate(s);
-  six.noData            // bool：港股/未拉取 → true
-  six.overall           // {text:'通过'|'灰色地带'|'未通过', cls:'sg-pass'|'sg-warn'|'sg-fail'}
-  six.gates[4]          // 第五关安全边际：.verdict.text('便宜'|'偏贵') .verdict.cls .scenario{pP,pB,pO}(悲观/中性/乐观价偏离%)
-  six.gates[1].metrics  // 第二关：ROE/毛利率/净利率/OCF/资本开支/负债率（含 .status: pass|warn|fail|na，供财报质量卡着色）
-  six.gates[4].metrics  // 第五关：PE/PB/股息率/FCF收益率（status 供估值卡"六关阈值达标态"着色）
-const ivs = calcIntrinsicValues(s);
-  const comp = ivs.find(r => r.name.includes('综合估值'));  // { iv, devPct, verdict:{text,cls} }
-
-// C) 情绪面数据槽位（v1 全空，仅预留）
-s.news  = [{title, sentiment:'正面'|'中性'|'负面', time, url}]   // 未来 a-stock-data / westock
-s.heat  = { searchTrend:[num], discussTrend:[num], rank:num, socialBullBear:{bull:num,bear:num} }
-
-// D) 行业/政策槽位
-s.industry = { tags:[str], pePercentile?, pbPercentile?, prosperity?, comparables:[str] }  // 预留
-s.policy   = { timeline:[{date,text}], stance:'利好'|'中性'|'利空' }                        // 预留
-```
-
-### 3.6 结构图（Mermaid classDiagram，另存 `class-diagram.mermaid`）
-
-```mermaid
-classDiagram
-    class TechCompute {
-        +aggPeriod(dates, closes, highs, lows, period) dict
-        +calcMA(closes, n) num[]
-        +calcRSI(closes, n) num[]
-        +calcMACD(closes, fast, slow, signal) dict
-        +calcKDJ(closes, n, k, d, highs, lows) dict
-        +findExtremes(closes, dates) dict
-    }
-    class SVGChart {
-        +renderLineChartSVG(opts) string
-        +renderMiniTrendSVG(values, opts) string
-    }
-    class Panels {
-        +renderTechPanel(s)
-        +renderTechKline(s)
-        +switchTechPeriod(period)
-        +renderFundamentalPanel(s)
-        +renderSentimentPanel(s)
-        -currentTechPeriod: string
-    }
-    class PriceHistory {
-        dates: string[]
-        closes: number[]
-        highs: number[]
-        lows: number[]
-        volumes: number$ optional$
-    }
-    class SixGateResult {
-        noData: bool
-        overall: dict
-        gates: Gate[6]
-    }
-    class IntrinsicResult {
-        results: Model[]
-        +find(综合估值)
-    }
-    class SentimentSlots {
-        news: News[]
-        heat: Heat
-    }
-    Panels ..> TechCompute : 调用
-    Panels ..> SVGChart : 调用
-    Panels ..> SixGateResult : calcSixGate(s)
-    Panels ..> IntrinsicResult : calcIntrinsicValues(s)
-    Panels ..> SentimentSlots : 读取槽位
-    PriceHistory <.. TechCompute : 输入
-```
+**前端只读契约**：`RESEARCH_REPORTS.bySymbol[symbol]` 可能为 `undefined`（视为未初始化）或 `{initialized:false}`（未初始化）或 `{initialized:true, empty:true/false, reports:[...]}`。
 
 ---
 
-## 4. 程序调用流程（时序）
+### 4. 程序调用流程（时序）
 
-### 4.1 时序图（另存 `sequence-diagram.mermaid`）
+> 见 `docs/sequence-diagram.mermaid`（同仓）。三流程：A 后端抓取写文件 / B 前端读取归并渲染 / C 初始化按钮触发抓取。
 
-```mermaid
-sequenceDiagram
-    participant U as 用户
-    participant T as switchDetailTab
-    participant P as showDetailPane
-    participant TP as renderTechPanel/renderTechKline
-    participant C as TechCompute(aggPeriod/MA/RSI/MACD/KDJ)
-    participant S as SVGChart(renderLineChartSVG)
-    participant FP as renderFundamentalPanel
-    participant G as calcSixGate/calcIntrinsicValues
+**① 抓取脚本**（`fetch_research_reports.py`）
+- 对每只股票：子进程 `python query.py --query "{name} {code} 研报 评级 目标价 估值方法 风险提示" --data-type all`。
+- 解析返回（consensus + docData[]）：用正则/关键词抽取 评级、目标价、估值方法、风险点；`toPeriod(publishTime)` 归季；`normRating` 机构/评级归一化；`fieldConfidence` 给每条打 high/mid/low。
+- 解析失败 → 该字段置 `null` 或整体标记低置信度，**不编造**。
+- 原子写回 `js/research_reports.js`（保留其他 symbol 的数据，仅替换当前 symbol）。
 
-    U->>T: switchDetailTab('tech')
-    T->>P: showDetailPane('tech', s)
-    P->>TP: renderTechPanel(s)  %% 读 currentTechPeriod(默认'1y')
-    TP->>C: aggPeriod(dates,closes,highs,lows,'1y')
-    C-->>TP: {dates,closes,highs,lows}(切片)
-    TP->>C: calcMA(×3) / calcRSI / calcMACD / calcKDJ(highs,lows)
-    C-->>TP: MA[]/RSI[]/MACD{}/KDJ{}
-    TP->>S: renderLineChartSVG({dates,closes,currency,period,highs,lows})
-    S-->>TP: SVG字符串
-    TP-->>P: 写入 #techKline(.kline-chart-wrap/.kline-indicators)
-    P-->>U: 技术面渲染完成
+**② 前端渲染**（`research_track.js`）
+- `renderResearchTrackCard(s)` 被 `panels_sent.js` 调用；读 `RESEARCH_REPORTS.bySymbol[s.symbol]`。
+- 未初始化 → 空态卡（图标 + 「暂无研报数据」+「点击初始化」按钮）。
+- 有数据 → 按 `institution` 分组；组内按 `period` 升序；`computeDiff`（同机构最近一期，OQ1）算评级升降/目标价涨跌/风险增删/估值方法变化；渲染共识条 + 横向时间轴 + 每期卡 + diff 箭头（▲▼—）。
 
-    Note over U,TP: 周期切换（仅重算重绘 K线区，不破坏买卖测算）
-    U->>TP: switchTechPeriod('week')  %% 按钮 onclick
-    TP->>C: aggPeriod(...,'week')
-    C-->>TP: 周线聚合
-    TP->>C: 重算 MA/RSI/MACD/KDJ
-    TP->>S: renderLineChartSVG(周线)
-    TP-->>P: 重写 #techKline 内容（当前激活按钮高亮）
+**③ 初始化触发抓取（方案推荐）**
+- 点「初始化/抓取」→ `POST /api/fetch_research {symbol,name}`。
+- `data_server.py` 以子进程 `subprocess.run([sys.executable, "fetch_research_reports.py", symbol, name])` 跑抓取（**与 `_handle_fetch` 同款范式**），捕获 stdout JSON 回传前端。
+- 前端拿到数据：写入内存 `RESEARCH_REPORTS[symbol]` 并 **立即 re-render**，无需刷新页面。
+- **降级（file:// 无后端）**：直接建空结构 `RESEARCH_REPORTS[symbol]={initialized:true,empty:true,reports:[]}`，弹 toast「请运行 `python fetch_research_reports.py <code> <name>` 后刷新」。
+- 新股票接入（`addStockByCode`）：调用 `initResearchTrackForStock(newStock)` → 建空结构（使卡片显示「已初始化·暂无研报」而非「未初始化」）+ 后端可用时 best-effort 异步触发抓取，不阻塞加股流程。
 
-    U->>T: switchDetailTab('fund')
-    T->>P: showDetailPane('fund', s)
-    P->>FP: renderFundamentalPanel(s)
-    FP->>G: calcSixGate(s) → six
-    FP->>G: calcIntrinsicValues(s) → ivs
-    G-->>FP: six.overall / six.gates[4].verdict / comp.devPct
-    FP-->>P: 写入 #fundValuation/#fundSixgate/#fundLinkage/#fundDividend
+**`prototype.html` 脚本加载顺序（关键）**
+```html
+  <script src="js/research.js"></script>
+  <script src="js/research2.js"></script>
+  <script src="js/research_reports.js"></script>   <!-- 数据：先于渲染逻辑 -->
+  <script src="js/research_track.js"></script>      <!-- 渲染：定义 renderResearchTrackCard -->
+  <script src="js/tooltips.js"></script>
+  ...
+  <script src="js/app.js"></script>
+```
+理由：`research_reports.js` 必须 **在 `research_track.js` 之前**（后者读取前者，虽然在渲染时才读，但顺序保证语义清晰）；两者都必须在 `app.js` 引导之前加载完。调用点 `renderResearchTrackCard` 在 `panels_sent.js` 内，但只在 Tab 渲染时执行（晚于所有脚本加载），故 `panels_sent.js` 与 `research_track.js` 的相对顺序不影响运行。
 
-    Note over T,P: 不变量：切回 'trade' 仅 display 切换 + scrollTop=0，永不重渲染买卖测算
+---
+
+### 5. 待明确事项（OQ1–OQ4 推荐 + 需拍板点）
+
+| 项 | 推荐方案 | 说明 |
+|----|----------|------|
+| **OQ1** diff「上期」定义 | **同机构季度轴上最近一期**（按 `period` 升序的前一条） | 直觉一致；首期显示「首期暂无对比」。 |
+| **OQ2** 抓取频率/触发方 | **按需 + 可选定期** | 单只：`/api/fetch_research`（按钮触发）；全量：`python fetch_research_reports.py --all`（手动或 cron）。不在前端定时轮询。 |
+| **OQ3** 风险去重 | **P2 阶段先做文本精确去重**（strip 后全等/包含才合并）；语义级去重后置 | R12 跨机构/跨期聚合去重先走精确匹配，避免误并。 |
+| **OQ4** 数据落盘位置 | **`js/research_reports.js`（全局 `RESEARCH_REPORTS`）** | 匹配 `*_data.js` 范式；前端 `<script>` 只读，无 CORS/无构建；抓取脚本写回即全员可见。不落 `user_data.json`（那是用户编辑态，非生成研报）。 |
+
+**需 PM/用户拍板**
+- NeoData 返回的真实字段名（consensus/docData 具体 key）需在 T2 用 1–2 只样本股实拉一次后最终敲定解析路径（设计已按「共识 + docData 列表」防御式解析，字段名偏差由 T2 校准）。
+- 机构默认关注集 11 家是否扩展到全部（R9 默认集 + 可切「全部」已设计；默认集已固化在 `meta.defaultInstitutions`）。
+- 综合目标价取「中值」还是「均值」——推荐**中值**（抗极值），可在 `fetch_research_reports.py` 一行切换。
+
+---
+
+## Part B · 任务分解
+
+### 6. 依赖包
+
+**前端**：无新增依赖。纯 vanilla JS + 内联 SVG（估值散点/时间轴均 SVG，参考 `research.js` 零依赖范式）。
+
+**Python 侧**（`fetch_research_reports.py`）：
+- 仅 **标准库**：`subprocess`、`json`、`re`、`os`、`sys`、`datetime`、`argparse`。
+- **复用** NeoData 技能脚本 `C:\Users\honor\.workbuddy\skills\neodata-financial-search\scripts\query.py`（子进程调用，自带 token 缓存 12h + requests 自动安装/urllib 退化）。
+- **无需新增任何 pip 包**。若需更稳网络，`query.py` 内部已自管理 `requests`，调用方零感知。
+
+---
+
+### 7. 任务列表（有序 · 含依赖 · 优先级）
+
+| Task | 名称 | 源文件 | 依赖 | 优先级 |
+|------|------|--------|------|--------|
+| **T1** | 定义 schema + 建空 `research_reports.js` + 归一化/归季工具函数 | `js/research_reports.js`（空壳）、`js/research_track.js`（基础工具 `toPeriod`/`normRating`/`fieldConfidence`/`DEFAULT_INSTITUTIONS`） | — | P0 |
+| **T2** | 写 `fetch_research_reports.py`（共识+doc 解析+归季+写文件），在 1–2 只样本股（如 600519 / 000858）验证真实数据 | `fetch_research_reports.py`、`js/research_reports.js`（被写回） | T1 | P0 |
+| **T3** | `research_track.js` 渲染卡片 + 按机构分组 + 每期卡（机构/季度/评级徽章/目标价/估值方法/风险点/highlights）+ 共识条 | `js/research_track.js` | T1 | P0 |
+| **T4** | diff 计算（评级升降/目标价涨跌/风险增删/估值方法变化；首期 placeholder） | `js/research_track.js` | T3 | P0 |
+| **T5** | 机构筛选（11 家默认集 + 全部）+ 季度横向时间轴（可滚动）+ 空态 + 初始化引导按钮 | `js/research_track.js` | T3 | P1 |
+| **T6** | `panels_sent.js` 挂载调用 + `prototype.html` 脚本顺序 + `app-theme.css` 样式（`.rt-*`） | `js/panels_sent.js`、`prototype.html`、`app-theme.css` | T3,T4,T5 | P0 |
+| **T7** | 新股票接入初始化挂载（`addStockByCode` 钩子 + 可选 `import_ths_watchlist.py`）+ 后端 `/api/fetch_research` 接口 | `js/data.js`、`data_server.py`、`js/research_track.js` | T2,T3,T6 | P0 |
+| **T8** | QA 测试（16 只均有入口、空态可初始化、≥3 家机构逐期 + diff、数据 100% 真实、新股票自动具备研报位） | `qa/qa_research_track.*`（新增/复用） | T6,T7 | P0 |
+
+> 执行顺序建议：T1 → T2（并行校准真实数据）→ T3 → T4/T5 → T6 → T7 → T8。T4、T5 可并行（均只依赖 T3）。
+
+---
+
+### 8. 共享知识 / 跨文件约定
+
+**全局变量**
+- `RESEARCH_REPORTS`（数据文件，`const`，只读）；`DEFAULT_INSTITUTIONS` 常量放 `research_track.js` 顶部并同步进 `RESEARCH_REPORTS.meta.defaultInstitutions`。
+
+**period 归季算法**（`toPeriod`）
+```js
+function toPeriod(publishTime){
+  var d = (typeof publishTime === 'number') ? new Date(publishTime) : new Date(publishTime);
+  if (isNaN(d.getTime())) return null;
+  var y = d.getFullYear(), m = d.getMonth() + 1, q = Math.ceil(m / 3);
+  return (y % 100) + 'Q' + q;   // 2026-04 → "26Q1"
+}
 ```
 
-### 4.2 关键流程说明
-1. **技术面调用链**：`switchDetailTab('tech')` → `showDetailPane` → `renderTechPanel(s)`（读全局 `currentTechPeriod`，默认 `'1y'`）→ `aggPeriod` 切片 → `calcMA`/`calcRSI`/`calcMACD`/`calcKDJ` → `renderLineChartSVG` 生成主图 → 写 `#techKline`。
-2. **周期切换重算**：周期按钮 `onclick="switchTechPeriod('week')"` → 置 `currentTechPeriod` → 调 `renderTechPanel(s)` 整体重渲染（指标随周期变化，符合直觉；面板无状态）。**可优化**（非必需）：仅重绘 `#techKline` 子块（`renderTechKline`），资金卡不变。
-3. **基本面联动**：`renderFundamentalPanel(s)` 调 `calcSixGate(s)` 取 `overall`/`gates[4]`（安全边际 verdict + 三情景 `pP`）、`gates[1].metrics`（财报质量着色）、`gates[4].metrics`（估值阈值着色）；调 `calcIntrinsicValues(s)` 取 `comp=find('综合估值')` 的 `devPct`。**不重渲染六关全表**（决策#4）。
-4. **复用不变量**：`switchDetailTab('trade')` 只做 `display` 显隐 + `scrollTop=0`，`renderDetail` 不重跑，`buy_price/sell_price/模式/reset` 状态由 DOM 直接保留（P0 约定，v1 严守）。
+**评级归一化映射**（`normRating` → 枚举 + 序数，用于 diff 升降判定）
+```js
+var RATING_ORD = { '买入':5, '增持':4, '中性':3, '减持':2, '卖出':1 };
+function normRating(raw){
+  if(!raw) return {rating:'中性', ord:3};
+  if(/买入|buy|强推|strong ?buy|推荐/.test(raw)) return {rating:'买入',ord:5};
+  if(/增持|overweight|add|加配/.test(raw))      return {rating:'增持',ord:4};
+  if(/中性|hold|neutral|持有|equal.?weight/.test(raw)) return {rating:'中性',ord:3};
+  if(/减持|underweight|reduce/.test(raw))       return {rating:'减持',ord:2};
+  if(/卖出|sell|strong ?sell/.test(raw))        return {rating:'卖出',ord:1};
+  return {rating:'中性',ord:3};
+}
+```
+
+**置信度规则**（`fieldConfidence`，R7）
+- `high`：评级+目标价均明确解析 且 `source.docId`+`source.publishTime` 齐全。
+- `mid`：评级明确，目标价或来源缺其一。
+- `low`：仅靠模糊正则弱匹配（如「看好/谨慎」），或来源缺 `publishTime`/`url`。
+- 渲染：`low` 字段加 `.rt-low-conf`（虚线边框/斜体/「?」徽标）视觉区分。
+
+**CSS 类名前缀约定**：统一 `.rt-*`（research-track），如 `.rt-card` `.rt-badge` `.rt-timeline` `.rt-period-card` `.rt-diff-up` `.rt-diff-down` `.rt-diff-flat` `.rt-low-conf` `.rt-filter` `.rt-consensus`。**复用既有 CSS 变量**：`var(--up,#C0392B)`（看好/红）、`var(--down,#1E8E5A)`（看空/绿）、`var(--gold)`；卡片直接复用现有 `.panel-card` / `.panel-card-title` / `.src-tag` / `.placeholder-empty` 类，保证深浅主题统一。
+
+**数据真实性铁律**：解析失败一律标记缺失/低置信度，绝不补占位数字；与 `research2.js` 的「诚实待接入」原则一致。
+
+**后端接口契约**：`POST /api/fetch_research` body `{symbol, name}`；成功回 `{ok:true, data:<该 symbol 的 ResearchReports.bySymbol[symbol]>}`；失败回 `{ok:false, error}`，前端退化为空结构 + 提示。
 
 ---
 
-## 5. 任务列表（有序 + 依赖 + 优先级）
-
-> 说明：本增量方案为**单文件扩展**（仅改 `panels.js` + 追加 `styles.css`），无构建/脚手架，故通用"≤5 任务/每任务≥3 文件"的绿野规则在此**不适用**，按主理人指定的功能模块拆 T1–T7，每个任务对应一个内聚模块。
-
-| Task | 名称 | 源文件 | 依赖 | 优先级 | 交付要点 |
-|---|---|---|---|---|---|
-| **T1** | 计算层 + SVG 图工具 | `js/panels.js` | 无 | **P0** | 实现 `aggPeriod`/`calcMA`/`calcRSI`/`calcMACD`/`calcKDJ`/`findExtremes` + `renderLineChartSVG`/`renderMiniTrendSVG`；`currentTechPeriod` 全局变量；单元可在 Node 直接验证 |
-| **T2** | 技术面 `renderTechPanel` 真实化 | `js/panels.js` + `styles.css`(T5 配合) | T1 | **P0** | `renderTechKline`：SVG K线(最高/最低/现价线/区间涨跌%) + MA5/10/20叠加 + 周期5按钮(`switchTechPeriod`) + RSI/MACD/KDJ 卡片(金叉/死叉/超买超卖) + 成交量灰卡 + 资金结构占位(港股北向"—") |
-| **T3** | 基本面 `renderFundamentalPanel` 真实化 | `js/panels.js` | 无（复用 `calcSixGate`/`calcIntrinsicValues`） | **P0** | `#fundValuation`(PE/PB/EPS/股息率/市值+六关阈值达标态) + `#fundSixgate`(A股真实/港股灰卡) + `#fundLinkage`(devPct+verdict+overall+pP) + `#fundDividend`(股息率/每股分红+近5年迷你柱状+连续N年) + `#fundIndustry`/`#fundPolicy` 占位槽位 |
-| **T4** | 情绪面 `renderSentimentPanel` 结构化占位增强 | `js/panels.js` | 无 | P1 | 保留 `news-item`/`.news-*` 分布/热度骨架；加 `s.news`/`s.heat` 槽位读取（有则渲染、无则占位）；不编估算 |
-| **T5** | 样式补充 | `styles.css` | T1,T2 | P1 | 追加：SVG 图样式(`.tech-kline-svg` 及 area/line/dot/ref-line/axis)、`.period-bar/.period-btn(.active)`、`.indicator-card/.indicator-val/.indicator-tag/.rsi-overbought/.rsi-oversold/.macd-gold/.macd-dead`、`.ma-arrange`(多/空头排列)、`.div-mini-bar` |
-| **T6** | 港股 / 无数据降级验证 | `js/panels.js`(逻辑) + 手测 | T2,T3 | P1 | 阿里/小米：sixgate 缺失→财报质量灰卡；`pb=0`→PB 项"—"；`dps=0`→分红"—"+DDM不适用；北向"—"；技术面港股 K线/指标全真实；custom 股无 `price_history`→"暂无历史数据，K线无法绘制"灰卡 |
-| **T7** | 接线验证 | 浏览器/Node | T2,T3,T4,T5,T6 | **P0** | 验证 `switchDetailTab`→`renderXxxPanel` 调用链；周期切换重算；买卖测算不被破坏；全程无 console error |
-
----
-
-## 6. 任务依赖图（Mermaid graph）
+### 9. 任务依赖图
 
 ```mermaid
 graph TD
-    T1[T1 计算层+SVG工具]
-    T2[T2 技术面真实化]
-    T3[T3 基本面真实化]
-    T4[T4 情绪面占位增强]
-    T5[T5 样式补充]
-    T6[T6 港股/无数据降级]
-    T7[T7 接线验证]
+  T1[T1 schema+空数据+工具函数]
+  T2[T2 fetch脚本+样本验证]
+  T3[T3 渲染卡片+分组+共识条]
+  T4[T4 diff 计算]
+  T5[T5 筛选+时间轴+空态+初始化]
+  T6[T6 挂载+脚本顺序+CSS]
+  T7[T7 新股票挂载+/api接口]
+  T8[T8 QA 测试]
 
-    T1 --> T2
-    T1 --> T5
-    T2 --> T5
-    T2 --> T6
-    T3 --> T6
-    T4 --> T7
-    T5 --> T7
-    T6 --> T7
-    T2 --> T7
-    T3 --> T7
+  T1 --> T2
+  T1 --> T3
+  T2 -.写回数据.-> T3
+  T3 --> T4
+  T3 --> T5
+  T4 --> T6
+  T5 --> T6
+  T2 --> T7
+  T3 --> T7
+  T6 --> T7
+  T6 --> T8
+  T7 --> T8
 ```
 
 ---
 
-## 7. 依赖包列表
+## 附：抓取脚本伪代码（T2 落地参考）
 
-**无。** 纯 vanilla JS（含内联 SVG 手绘），不引入任何第三方库/构建工具。
+```python
+# fetch_research_reports.py（核心片段）
+QUERY_PY = r"C:\Users\honor\.workbuddy\skills\neodata-financial-search\scripts\query.py"
 
----
+def fetch_one(symbol, name):
+    q = f"{name} {symbol.split('.')[0]} 研报 评级 目标价 估值方法 风险提示"
+    out = subprocess.run([sys.executable, QUERY_PY, "--query", q, "--data-type", "all"],
+                         capture_output=True, text=True, timeout=60, encoding="utf-8")
+    raw = json.loads(out.stdout)  # {consensus, docData[]}
+    reports = []
+    for doc in raw.get("docData", []):
+        rp = parse_doc(doc)        # 正则抽 rating/targetPrice/valuationMethod/riskPoints
+        if rp: reports.append(rp)  # 解析失败则跳过/标 low，不编造
+    return build_stock_research(symbol, reports)
 
-## 8. 共享知识（跨文件约定）
+def build_stock_research(symbol, reports):
+    # 归季、分组、置信度、consensus（中值目标价/上涨空间/近6月评级分布）
+    return {"initialized": True, "empty": not reports, "consensus": calc_consensus(reports), "reports": reports}
 
-- **命名**：计算/渲染函数 camelCase；常量 UPPER_CASE（`PERIOD_1M='1m'` 等）；SVG 工具函数统一**返回字符串**（直接 `.innerHTML =` 注入）。
-- **港股判定**：`const isHK = String(s.market).toLowerCase()==='hk' || String(s.symbol).toUpperCase().endsWith('.HK');`（沿用 P0 `renderTechPanel` 写法）。
-- **涨跌配色（A股语义）**：`.up`=红(涨/高/正/低估) `.down`=绿(跌/低/负/高估) `.flat`=灰；MA 色 MA5=#e74c3c / MA10=#27ae60 / MA20=#4e9af1（复用 `.ma5/.ma10/.ma20`）。
-- **复用 helper**：占位/骨架一律走 `renderPlaceholderCard`/`renderPercentBar`/`renderSkeletonBars`/`renderSkeletonMini`/`renderMetricPlaceholder`；降级风格"示例数据·待接入"/"—"与 P0 一致。
-- **不编造假数字**：所有【结构化占位】项仅显示结构骨架 + "待接入"，不得填估算值（决策#7、PM §3）。
-- **联动取数不重算**：六关/内在价值一律经 `calcSixGate(s)`/`calcIntrinsicValues(s)` 取，禁止在 v1 内重新实现六关逻辑或估值模型。
-- **周期常量**：`currentTechPeriod` 合法值 `'1m'|'1y'|'all'|'week'|'month'`，默认 `'1y'`。
-- **无 price_history 降级**：`!s.price_history || !s.price_history.closes || closes.length<2` → 灰卡"暂无历史数据，K线无法绘制"（决策#2）。
+# 全量：遍历 real_data 的 16 只 → 合并写 js/research_reports.js（原子替换单 symbol）
+```
 
----
-
-## 9. 待明确事项（需 PM / 用户拍板）
-
-1. **【高优先级·数据口径冲突】`highs`/`lows` 是否启用？** PM 文档 §0.3 写"无开高低量"，但实测全部 14 只 `price_history` 均含真实 `highs`/`lows`。我的默认设计：**K线主图仍按决策#1画收盘价线/面积图（不伪造 OHLC）**，但 **KDJ 的 RSV 改用真实 highs/lows（更准）**、**周/月线聚合取真实周/月高低**，并在 `calcKDJ` 保留"closes 极值近似"作为 highs/lows 缺失时的回退。请确认是否接受此增强（推荐），还是严格坚持纯 closes（则 KDJ 用近似、周月聚合高低缺失）。
-2. **示例标的更正**：文中 A 股示例由"贵州茅台 600519.SH"（不在数据集）改为"比亚迪 002594.SZ"（带 sixgate + price_history 的真实 A 股）。
-3. **主图是否增画"高-低区间带"？** 决策#1定为收盘价线/面积图。若希望主图叠加半透明竖线表示每日高-低区间（用真实 highs/lows，非蜡烛），需确认；默认不做（保持简洁、避免与"基于收盘价"标签冲突）。
-4. **MA 多/空头排列提示口径**：默认用最后一根 MA5/MA10/MA20 大小关系（MA5>MA10>MA20→多头排列；相反→空头；其余→交织），仅作展示标签，是否需标注"粘合"待确认。
-5. **周期切换重绘范围**：默认"周期切换 → 整体重渲染技术面板"（指标随周期变化，符合直觉，面板无状态）。若希望"仅重绘 K线子块、指标固定用全量"需确认（不推荐）。
-6. **六关联动卡是否展示三情景价格**：默认仅"综合内在价值偏离% + 安全边际 verdict + 六关综合一句话 + 悲观价偏离(pP)"（决策#4，不重绘六关全表）。如需把中性/乐观价也放进联动卡需确认。
-
----
-
-## 设计结论
-
-**v1 增量方案已就绪，可进入工程师实现。** 技术面（依赖 price_history，14 只全真实）、基本面（估值/六关联动/分红真实，港股财报质量占位）、情绪面（结构化占位+槽位）三块模块设计、SVG 手绘坐标公式、技术指标核心公式、DOM 容器与子区块 id、任务分解 T1–T7 及依赖均已明确；唯一阻塞项为 §9-1（highs/lows 启用口径，建议采用真实 H/L 增强 KDJ/聚合），待 PM 拍板后即可开工。
+> 字段抽取对 NeoData 真实返回结构做防御式解析（`raw.get(...)` + 正则），T2 用样本股实拉后校准具体 key 名。

@@ -324,8 +324,11 @@ function r2Consensus(s) {
   var yrs = Object.keys(af).sort();
   var shares = s.total_shares_yi || (s.total_market_cap_yi && s.current_price ? s.total_market_cap_yi / s.current_price : null);
 
-  // 实际年份列
-  var actualCols = yrs.map(function (y) {
+  // 实际年份列：长历史个股（年份多）限展示最近 MAX_ACTUAL_YEARS 年，
+  // 避免列过多被父容器挤压导致文字叠加；年数 ≤ 阈值的个股展示全部年份，视觉不变。
+  var MAX_ACTUAL_YEARS = 8;
+  var shownYears = yrs.slice(Math.max(0, yrs.length - MAX_ACTUAL_YEARS));
+  var actualCols = shownYears.map(function (y) {
     var d = af[y];
     var eps = (shares && d.profit != null) ? d.profit / shares : null;
     var prev = af[String(Number(y) - 1)];
@@ -554,21 +557,29 @@ function r2Sellside(s) {
 }
 
 // 模块子集分发：把研究融合模块按维度归位到各 Tab（去重，每模块仅一份）
-// 基本面：商业模式 / 财报体检 / 同业对比 / 一致预期 / 卖方观点
+// 基本面：商业模式 / 财报体检 / 同业对比 / 一致预期 / 卖方观点 / 行业赛道&景气
 var FUND_MODULES = {
   bizModelBox: r2BizModel,
   earningsCheckBox: r2EarningsCheck,
   peerCompareBox: r2PeerCompare,
   consensusBox: r2Consensus,
-  sellsideBox: r2Sellside
+  sellsideBox: r2Sellside,
+  industryTrendBox: r2IndustryTrend
 };
-// 技术面：KPI快照 / 月线 / 行业景气 / 资金面
+// 技术面：KPI快照 / 月线 / 5年PE走势+平均（行业赛道&景气已归位基本面；资金面/主力北向已删除）
 var TECH_MODULES = {
   kpiStripBox: r2KpiStrip,
   monthlyMiniBox: r2MonthlyMini,
-  industryTrendBox: r2IndustryTrend,
-  fundFlowBox: r2FundFlow
+  techPeBox: r2TechPE
 };
+// 5 年 PE 走势图模块：直接复用 pe_history.js 的 renderTechPE5y 输出完整 HTML
+function r2TechPE(s) {
+  if (typeof renderTechPE5y !== 'function') {
+    return '<div class="placeholder-empty">5年PE走势图模块未加载（pe_history.js 缺失 renderTechPE5y）</div>';
+  }
+  try { return renderTechPE5y(s); }
+  catch (e) { return '<div class="note">5年PE走势渲染失败：' + r2esc(e.message) + '</div>'; }
+}
 function rsRenderSubset(s, map) {
   if (!s || !map) return;
   for (var id in map) {
@@ -585,11 +596,11 @@ function rsRenderSubset(s, map) {
 var SECTION_TITLES = {
   kpiStripBox: 'KPI 快照',
   monthlyMiniBox: '股价月线涨跌（近 30 月）',
+  techPeBox: '5 年 PE 走势 + 平均 PE',
   peerCompareBox: '同业对比（样本分位）',
   bizModelBox: '商业模式 & 护城河',
   industryTrendBox: '行业赛道 & 景气',
   consensusBox: '盈利一致预期',
   earningsCheckBox: '财报体检（BEAT / MISS）',
-  fundFlowBox: '资金面',
   sellsideBox: '卖方观点汇总'
 };
