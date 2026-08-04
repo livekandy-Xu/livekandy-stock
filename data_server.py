@@ -1342,9 +1342,15 @@ class StockInsightNoteHandler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(json.dumps(data, ensure_ascii=False).encode())
 
     def log_message(self, format, *args):
-        # Suppress default log, use custom
-        if "/api/" in (args[0] if args else ""):
-            print(f"  API: {args[0]}")
+        # Suppress default log, use custom.
+        # 注意：本方法也被 log_error 复用，而 send_error() 走的是
+        # log_error("code %d, message %s", code, message)，此时 args[0] 是
+        # HTTPStatus 枚举而非 str（如 404 请求 /favicon.ico）。旧写法直接对
+        # args[0] 做 in 判断会抛 TypeError 打断请求线程，浏览器侧表现为
+        # ERR_EMPTY_RESPONSE。这里先做类型判定再匹配。
+        msg = args[0] if args else ""
+        if isinstance(msg, str) and "/api/" in msg:
+            print(f"  API: {msg}")
         else:
             pass  # Suppress static file logs
 
