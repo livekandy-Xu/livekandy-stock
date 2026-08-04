@@ -1346,13 +1346,20 @@ body{ font-kerning:normal; text-rendering:optimizeLegibility; font-optical-sizin
    .panel-card-title 本身已是 flex，视觉正常；而研究模块外壳 r2section 使用的
    .section-title 是普通块级元素（且带金色左边框），inline-block 的
    「📝 徽标 / 📝 写笔记 / 📖 说明」在其中会基线错位、换行时与边框错开，
-   看起来像游离在卡片外（「盈利一致预期」卡即此情形）。统一为 flex 行修正。 */
+   看起来像游离在卡片外（「盈利一致预期」卡即此情形）。
+   修复：统一为 flex 行 + 强制内联子元素 inline-flex 居中对齐 + 统一高度。 */
 .section-title.has-inline-entries{
-  display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
 }
+/* 内联入口统一 inline-flex + 居中内容 + 固定高度 22px（容纳 emoji 图标），
+   覆盖各自原有的 margin-left / 默认 display，确保与标题文字严格垂直居中、间距均匀 */
 .section-title.has-inline-entries > .note-card-badge,
 .section-title.has-inline-entries > .note-card-write,
-.section-title.has-inline-entries > .section-explain-btn{ margin-left:0; }
+.section-title.has-inline-entries > .section-explain-btn{
+  margin-left:0;
+  display:inline-flex !important; align-items:center; justify-content:center;
+  height:22px; box-sizing:border-box;
+}
 /* 面板卡标题已是 flex，仅补换行，避免长标题把入口挤出卡片 */
 .panel-card-title.has-inline-entries{ flex-wrap:wrap; }
 

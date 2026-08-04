@@ -320,6 +320,31 @@ const iTech = htmlTxt.indexOf('js/panels_tech.js');
 check('prototype.html 中 panels.js 先于 panels_tech.js（tipAttr 可用）', iPanels > 0 && iTech > iPanels, iPanels + '/' + iTech);
 
 // ============================================================================
+// [3b] .section-title.has-inline-entries 对齐修复回归（CSS 规则静态检查）
+// ============================================================================
+console.log('\n[3b] 标题内联入口对齐 — .has-inline-entries CSS 修复');
+const cssSrc = fs.readFileSync(path.join(ROOT, 'app-theme.css'), 'utf8');
+const alignBlock = cssSrc.match(/\/\*[\s\S]*?标题内联入口对齐[\s\S]*?\*\/([\s\S]*?)\.panel-card-title\.has-inline-entries/);
+check('.has-inline-entries 对齐规则块存在', !!alignBlock && alignBlock[1].length > 50,
+  'len=' + (alignBlock ? alignBlock[1].length : 0));
+if (alignBlock) {
+  const rule = alignBlock[1];
+  check('section-title.has-inline-entries 使用 display:flex',
+    /display\s*:\s*flex/.test(rule), 'missing display:flex');
+  check('section-title.has-inline-entries 使用 align-items:center',
+    /align-items\s*:\s*center/.test(rule), 'missing align-items:center');
+  check('gap >= 8px（间距舒适）',
+    /gap\s*:\s*(\d+)px/.exec(rule) && parseInt(RegExp.$1) >= 8,
+    'gap=' + (/gap\s*:\s*(\d+)px/.exec(rule) ? RegExp.$1 : '?'));
+  check('子元素强制 inline-flex（含 !important）',
+    /inline-flex\s*!important/.test(rule), 'missing inline-flex !important');
+  check('子元素统一 height:22px',
+    /height\s*:\s*22px/.test(rule), 'missing height:22px');
+  check('子元素 box-sizing:border-box',
+    /box-sizing\s*:\s*border-box/.test(rule), 'missing box-sizing:border-box');
+}
+
+// ============================================================================
 // [4] 真实 margin_data.js 全量回归（不只合成样本）
 // ============================================================================
 console.log('\n[4] 真实 MARGIN_DATA 全量渲染回归');
