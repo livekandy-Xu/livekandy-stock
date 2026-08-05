@@ -266,8 +266,251 @@ function bsgRenderTable(products) {
     '</div>';
 }
 
-// 业务特点与增长驱动（公司级，取自最新一条研报）
+// ============= 业务特点与增长驱动（T02 试点改造） =============
+// 改造要点（对照《调整优化方案》方向 1 / 9.5 / 9.6）：
+//   · 数据来源由「reports[0] 单份研报」升级为 hxFacts(symbol) 全量事实包（12 份研报 + 季报 + 新闻）；
+//   · 四步骨架：① 完整性守卫 → ② 原始展示 → ③ 派生指标 → ④ 叙事结论；
+//   · 每条结论必须携带来源（hxProvTags / hxProvTag），无源结论在 L3 已被拦截；
+//   · 统一空态：任一来源缺失都出「数据待补充（缺：XXX）」，绝不静默消失。
+// 降级策略：L0/L2/L3 未加载（或 hxFacts 抛错）时回退到旧版单研报渲染 bsgRenderDriverLegacy，不白屏。
+
+// 本区块声明依赖的源类（第①步完整性守卫用）
+const BSG_DRIVER_SOURCES = ['reports', 'quarters', 'news'];
+// 第②步「原始展示」最多直接列出的研报条数（其余仍参与下方合成）
+const BSG_REPORT_PREVIEW = 4;
+// 第④步研报观点最多取几条
+const BSG_DRIVER_RESEARCH_MAX = 3;
+// 第④步风险清单最多展示条数
+const BSG_RISK_MAX = 12;
+// 研报标题在原始展示行内的截断长度
+const BSG_REP_TITLE_MAX = 42;
+// 趋势方向 → 中文措辞 / 涨跌配色类（复用既有 bs-pos / bs-neg / bs-flat）
+const BSG_DIR_WORD = { up: '走高', down: '回落', flat: '基本持平', volatile: '震荡', unknown: '趋势不明' };
+const BSG_DIR_CLASS = { up: 'bs-pos', down: 'bs-neg', flat: 'bs-flat', volatile: 'bs-flat', unknown: 'bs-flat' };
+
+// ---------- L1 桥接（L1 缺席时静默降级，不影响主流程） ----------
+
+// 多来源折叠 chip；开关关闭或无源时返回空串
+function bsgProv(basedOn) {
+  if (typeof hxProvTags !== 'function') return '';
+  return hxProvTags(basedOn);
+}
+
+// 单来源标签
+function bsgProvOne(source, prefix) {
+  if (typeof hxProvTag !== 'function') return '';
+  return hxProvTag(source, { prefix: (prefix == null ? '来源：' : prefix) });
+}
+
+// 统一「数据待补充」空态；L1 缺席时用同文案的本地实现兜底
+function bsgGap(missing, note) {
+  if (typeof hxRenderGap === 'function') return hxRenderGap(missing, note ? { note: note } : null);
+  const labels = (Array.isArray(missing) ? missing : []).map(function (k) {
+    return (typeof HX_KEY_LABEL !== 'undefined' && HX_KEY_LABEL && HX_KEY_LABEL[k]) ? HX_KEY_LABEL[k] : k;
+  }).filter(function (x) { return !!x; });
+  if (!labels.length) return '';
+  return '<div class="hx-gap"><span class="hx-gap-ic" aria-hidden="true">◍</span>' +
+    '<span class="hx-gap-t">数据待补充（缺：' + bsgEsc(labels.join('、')) + '）</span>' +
+    (note ? '<span class="hx-gap-note">' + bsgEsc(note) + '</span>' : '') + '</div>';
+}
+
+// 事实信封拆包（L0 缺席时按裸值处理）
+function bsgUnwrap(fact) {
+  if (typeof hxValueOf === 'function') return hxValueOf(fact);
+  return (fact && typeof fact === 'object' && 'value' in fact) ? fact.value : fact;
+}
+
+// ---------- 第②步：原始展示（研报原文口径，每条注明来源） ----------
+
+function bsgRenderRepOverview(facts) {
+  const h = '<div class="bs-hx-h">机构研报（原始口径）</div>';
+  const reps = Array.isArray(facts.reports) ? facts.reports : [];
+  if (!reps.length) return '<div class="bs-hx-block">' + h + bsgGap(['reports']) + '</div>';
+
+  // 汇总：份数 / 机构数 / 发布日期区间
+  const insts = [];
+  let latest = '', earliest = '';
+  for (let i = 0; i < reps.length; i++) {
+    const r = bsgUnwrap(reps[i]) || {};
+    if (r.institution && insts.indexOf(r.institution) < 0) insts.push(r.institution);
+    const pt = String(r.publishTime || '');
+    if (pt) {
+      if (!latest || pt > latest) latest = pt;
+      if (!earliest || pt < earliest) earliest = pt;
+    }
+  }
+  const range = (earliest && latest)
+    ? (earliest === latest ? latest : earliest + ' ~ ' + latest)
+    : '发布日期缺失';
+  const summary = '<div class="bs-hx-sum">共 ' + reps.length + ' 份 · ' + insts.length + ' 家机构 · ' +
+    bsgEsc(range) + '</div>';
+
+  // 明细行：评级 / 报告期 / 标题，来源信息交给 provenance chip（避免与机构名重复）
+  const rows = reps.slice(0, BSG_REPORT_PREVIEW).map(function (f) {
+    const r = bsgUnwrap(f) || {};
+    const rating = r.rating
+      ? '<span class="bs-hx-rep-rt">' + bsgEsc(r.rating) + '</span>'
+      : '<span class="bs-hx-rep-rt bs-hx-na">评级未披露</span>';
+    const period = r.period ? '<span class="bs-hx-rep-pd">' + bsgEsc(r.period) + '</span>' : '';
+    const title = r.title
+      ? bsgEsc(bsgTruncate(String(r.title), BSG_REP_TITLE_MAX))
+      : bsgEsc(r.institution || '未署名机构') + ' 研报';
+    return '<li class="bs-hx-rep">' +
+      rating + period +
+      '<span class="bs-hx-rep-tt">' + title + '</span>' +
+      bsgProvOne(f.source) +
+      '</li>';
+  }).join('');
+
+  const rest = reps.length - Math.min(reps.length, BSG_REPORT_PREVIEW);
+  const more = rest > 0
+    ? '<div class="bs-hx-more">另有 ' + rest + ' 份已纳入下方风险与驱动合成</div>'
+    : '';
+  return '<div class="bs-hx-block">' + h + summary +
+    '<ul class="bs-hx-rep-list">' + rows + '</ul>' + more + '</div>';
+}
+
+// ---------- 第③步：派生指标（本地计算，营收 / 归母净利近 8 季趋势） ----------
+
+function bsgRenderTrendMetrics(facts) {
+  const h = '<div class="bs-hx-h">财报派生指标（本地计算）</div>';
+  if (typeof hxTrendOf !== 'function') return '';
+  if (!Array.isArray(facts.quarters) || !facts.quarters.length) {
+    return '<div class="bs-hx-block">' + h + bsgGap(['quarters']) + '</div>';
+  }
+  const metrics = ['revenue', 'profit'];
+  const rows = [];
+  for (let i = 0; i < metrics.length; i++) {
+    const tr = hxTrendOf(facts, metrics[i]);
+    if (!tr || !tr.available) continue;
+    const cls = BSG_DIR_CLASS[tr.direction] || 'bs-flat';
+    const val = (tr.latest === null) ? '—' : bsgSignedPct(tr.latest);
+    const dirWord = BSG_DIR_WORD[tr.direction] || '';
+    const dir = ((tr.direction === 'up' || tr.direction === 'down') && tr.streak >= 2)
+      ? ('连续 ' + tr.streak + ' 季' + dirWord)
+      : dirWord;
+    rows.push('<li class="bs-hx-metric">' +
+      '<span class="bs-hx-m-k">' + bsgEsc(tr.label) + '同比</span>' +
+      '<span class="bs-hx-m-v bs-mono ' + cls + '">' + bsgEsc(val) + '</span>' +
+      '<span class="bs-hx-m-x">' + bsgEsc(tr.latestLabel || '') + '</span>' +
+      '<span class="bs-hx-m-d">' + bsgEsc(dir) + '（近 ' + tr.span + ' 季）</span>' +
+      bsgProv(tr.basedOn) +
+      '</li>');
+  }
+  if (!rows.length) {
+    return '<div class="bs-hx-block">' + h + bsgGap(['quarters'], '季报缺少同比字段，无法计算趋势') + '</div>';
+  }
+  return '<div class="bs-hx-block">' + h + '<ul class="bs-hx-metric-list">' + rows.join('') + '</ul></div>';
+}
+
+// ---------- 第④步之一：增长驱动（三路合成，每条带来源） ----------
+
+function bsgRenderDriverList(facts) {
+  const h = '<div class="bs-hx-h">增长驱动（研报观点 / 财报趋势 / 新闻关注度）</div>';
+  if (typeof hxSummarizeDrivers !== 'function') return '';
+  const list = hxSummarizeDrivers(facts, { maxResearch: BSG_DRIVER_RESEARCH_MAX });
+  if (!list.length) {
+    // 三路全空：明说缺哪些源，而不是静默消失
+    const miss = [];
+    if (!(Array.isArray(facts.reports) && facts.reports.length)) miss.push('reports');
+    if (!(Array.isArray(facts.quarters) && facts.quarters.length)) miss.push('quarters');
+    if (!facts.news) miss.push('news');
+    return '<div class="bs-hx-block">' + h + bsgGap(miss.length ? miss : ['coreView']) + '</div>';
+  }
+  const items = list.map(function (c) {
+    const route = String(c.route || 'other');
+    return '<li class="bs-hx-drive-li">' +
+      '<span class="bs-hx-route bs-hx-route-' + bsgEsc(route) + '">' + bsgEsc(c.routeLabel || '') + '</span>' +
+      '<span class="bs-hx-drive-t">' + bsgEsc(c.text) + '</span>' +
+      bsgProv(c.basedOn) +
+      '</li>';
+  }).join('');
+
+  // 明示未覆盖的路径（方向 4：缺什么要说出来）
+  const got = {};
+  for (let i = 0; i < list.length; i++) got[String(list[i].route || '')] = true;
+  const lack = [];
+  if (!got.research) lack.push('研报观点');
+  if (!got.financial) lack.push('财报趋势');
+  if (!got.news) lack.push('新闻关注度');
+  const lackHtml = lack.length
+    ? '<div class="bs-hx-more">未覆盖路径：' + bsgEsc(lack.join('、')) + '（对应来源暂缺）</div>'
+    : '';
+  return '<div class="bs-hx-block">' + h +
+    '<ul class="bs-hx-drive-list">' + items + '</ul>' + lackHtml + '</div>';
+}
+
+// ---------- 第④步之二：风险合成（多研报去重 + 提及次数 + 排序） ----------
+
+function bsgRenderRiskList(facts) {
+  const h = '<div class="bs-risk-h">关注风险 / 特点（多研报合成）</div>';
+  if (typeof hxSynthesizeRisks !== 'function') return '';
+  const list = hxSynthesizeRisks(facts, { window: '12m', minWeight: 1 });
+  if (!list.length) {
+    // 统一空态：固定文案「数据待补充（缺：研报风险点）」
+    return '<div class="bs-risk">' + h + bsgGap(['riskPoints']) + '</div>';
+  }
+  const shown = list.slice(0, BSG_RISK_MAX);
+  const items = shown.map(function (c) {
+    const w = bsgNum(c.weight) || 1;
+    const wCls = w > 1 ? 'bs-hx-w bs-hx-w-hot' : 'bs-hx-w';
+    const stale = c.stale ? '<span class="bs-hx-stale" title="全部提及均早于近 12 个月窗口">较早</span>' : '';
+    return '<li>' +
+      '<span class="bs-hx-risk-t">' + bsgEsc(c.text) + '</span>' +
+      '<span class="' + wCls + '">提及 ' + w + ' 次</span>' +
+      stale +
+      bsgProv(c.basedOn) +
+      '</li>';
+  }).join('');
+  const rest = list.length - shown.length;
+  const more = rest > 0 ? '<div class="bs-hx-more">另有 ' + rest + ' 条低频风险未展开</div>' : '';
+  return '<div class="bs-risk">' + h +
+    '<ul class="bs-risk-list bs-hx-risk-list">' + items + '</ul>' + more + '</div>';
+}
+
+// ---------- 主体：四步骨架编排 ----------
+
 function bsgRenderDriver(symbol) {
+  const head = '<div class="bs-sub-h">业务特点与增长驱动</div>';
+  // 依赖守卫：L0 未加载则回退旧版渲染
+  if (typeof hxFacts !== 'function') return bsgRenderDriverLegacy(symbol);
+  let facts = null;
+  try { facts = hxFacts(symbol); } catch (e) { facts = null; }
+  if (!facts) return bsgRenderDriverLegacy(symbol);
+
+  const body = [];
+
+  // ① 完整性守卫
+  const guardNote = { note: '以下各分块会逐项标明缺口' };
+  let guard = { ok: true, missing: [], html: '' };
+  if (typeof hxRenderStageGuard === 'function') {
+    guard = hxRenderStageGuard(facts, BSG_DRIVER_SOURCES, guardNote);
+  } else if (typeof hxStageGuard === 'function') {
+    const g = hxStageGuard(facts, BSG_DRIVER_SOURCES);
+    guard = { ok: g.ok, missing: g.missing, html: g.ok ? '' : bsgGap(g.missing, guardNote.note) };
+  }
+  if (!guard.ok && guard.html) body.push(guard.html);
+  if (typeof hxCompleteness === 'function' && typeof hxRenderCompleteness === 'function') {
+    const badge = hxRenderCompleteness(hxCompleteness(facts));
+    if (badge) body.push('<div class="bs-hx-badge">' + badge + '</div>');
+  }
+
+  // ② 原始展示 → ③ 派生指标 → ④ 叙事结论
+  body.push(bsgRenderRepOverview(facts));
+  body.push(bsgRenderTrendMetrics(facts));
+  body.push(bsgRenderDriverList(facts));
+  body.push(bsgRenderRiskList(facts));
+
+  const inner = body.filter(function (x) { return !!x; }).join('');
+  return '<div class="bs-subsection">' + head +
+    (inner || '<div class="bs-empty-sm">暂无可展示内容</div>') +
+    '</div>';
+}
+
+// ---------- 旧版渲染（降级路径，保持 T01 之前的行为不变） ----------
+
+// 业务特点与增长驱动（公司级，取自最新一条研报）
+function bsgRenderDriverLegacy(symbol) {
   const head = '<div class="bs-sub-h">业务特点与增长驱动</div>';
   const rep = bsgLatestReport(symbol);
   if (!rep) {
