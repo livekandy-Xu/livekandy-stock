@@ -1438,3 +1438,89 @@ app.get('/api/models', async (req, res) => {
 ## License
 
 MIT
+
+---
+
+## 整体化数据约定（四步次序 + 来源标注）
+
+> 适用范围：`StockInsight` 前端（`js/*.js`，纯 vanilla、全局脚本按 `prototype.html` 顺序加载）。
+> 完整规范与可复制模板见 **[`docs/holistic-data-checklist.md`](docs/holistic-data-checklist.md)**；
+> 设计依据与模块台账见 **[`docs/stockinsight-holistic-data-plan.md`](docs/stockinsight-holistic-data-plan.md)**。
+> 落地范本：`js/business_structure.js` → `bsgRenderDriver()`。
+
+### 一、分层与地基
+
+个股的行情、财报、研报、新闻被视为**一个整体**，统一由三层地基提供，加载序为 `data_holistic.js` → `analysis.js` → `provenance_ui.js`（`prototype.html:76-78`），消费方必须排在其后。
+
+| 层 | 文件 | 职责 | 核心 API |
+|---|---|---|---|
+| **L0 数据层** | `js/data_holistic.js` | 唯一允许读全局数据对象的层；惰性组装个股事实包 | `hxFacts(symbol)` · `hxCompleteness` · `hxStageGuard` · `hxInvalidate` |
+| **L2/L3 分析层** | `js/analysis.js` | 只读 facts，产出带 `basedOn` 的结论 | `hxTrendOf` · `hxDerive` · `hxNewsSentiment` · `hxSynthesizeRisks` · `hxSummarizeDrivers` |
+| **L1 标注层** | `js/provenance_ui.js` | 只出 HTML | `hxProvTag` · `hxProvTags` · `hxRenderGap` · `hxRenderStageGuard` |
+
+事实信封是全站唯一数据形态：
+
+```js
+{ value: <任意值>, source: { type, ref, date, url, confidence } }
+// type: financial_report | research | news | market | derived | user
+```
+
+来源标注默认全局开启，开关持久化在 localStorage 键 `stockinsight_provenance`（`hxIsProvEnabled` / `hxSetProvEnabled`）。
+
+### 二、四步次序（不可跳级、不可换序）
+
+任何「分析 / 判断 / 结论」类渲染块都按此骨架编排：
+
+```
+① 取全量事实 + 完整性守卫   hxFacts(symbol) → hxRenderStageGuard(facts, XXX_SOURCES)
+                            缺口先亮出来，但不 return —— 已有的部分照常展示
+② 原样展示                  有什么显示什么，不加工，逐条挂 hxProvTag(f.source)
+③ 派生指标                  hxDerive / hxTrendOf，口径收口到 analysis.js
+④ 叙事结论                  hxSynthesizeRisks 等合成，逐条 hxProvTags(c.basedOn)
+```
+
+可直接复制的骨架代码见检查清单 [A.2 节](docs/holistic-data-checklist.md#a2-可直接复制的骨架代码)，每一步的「该做 / 不该做」见 A.3 节。
+
+### 三、三项硬规则（Code Review 一票否决）
+
+| # | 规则 | 一句话 | 检测入口 |
+|---|---|---|---|
+| 1 | **无源结论** | 判断性文案必须带非空 `basedOn`；`basedOn` 为空的条目直接不输出，禁止编兜底句 | 清单 B.1 |
+| 2 | **裸读全局** | L2/L3 分析层禁止出现 `RESEARCH_REPORTS` / `QUARTERLY_FINANCIALS` / `allStocks` 等全局名，一律经 `hxFacts` | 清单 B.2 |
+| 3 | **静默降级** | 数据缺失必须走 `hxRenderGap` 明示「数据待补充（缺：XXX）」，禁止 `return ''`、裸「暂无数据」、`0`/`--` 占位 | 清单 B.3 |
+
+提交前跑一遍一键自查（完整脚本见清单 B.4）：
+
+```bash
+cd "D:/WorkBuddy/StockInsight"
+HX_SRC=$(ls js/*.js | grep -vE "(research_reports|news_count|quarterly_financials|margin_data|market_margin_data|roe_history|live_financials|fundamental_live|data_meta)\.js$")
+# R2 必须为 0
+grep -nE "\b(RESEARCH_REPORTS|NEWS_COUNT|QUARTERLY_FINANCIALS|BUSINESS_SEGMENTS|ROE_HISTORY|REAL_STOCK_DATA|allStocks)\b" js/analysis.js | grep -vcE "^[0-9]+:\s*(//|\*|/\*)"
+# R3 有空态但未接 hxRenderGap 的文件
+for f in $HX_SRC; do grep -qE "placeholder-empty|>暂无|无数据|待接入" "$f" && ! grep -q "hxRenderGap" "$f" && echo "$f"; done
+```
+
+基线（2026-08-05，`ddf3fea` 之后）：`R1-A = 35（真命中 2）`｜`R1-B = 2`｜`R2 = 0`｜`R3 = 23 个文件`｜
+含 `hxFacts` 调用的文件 9 个（+ `provenance_ui.js` 为 L1 本体，台账计 10 个已改造）｜渲染层部分改造 0。
+**新提交不得让 R2 从 0 变正，不得让 R1/R3 的真命中数增加。**
+
+### 四、必须遵守的工程约束
+
+- **纯 vanilla**：不引入模块系统 / 框架 / 打包；新增函数一律 `function xxx(){}` 全局声明。
+- **显式探针**：全局 `const` 不挂 `window`，跨文件访问一律 `typeof XXX !== 'undefined'`，禁止 `window['XXX']` 动态查表。
+- **惰性构建**：L0 绝不在脚本加载时预热 facts，`hxFacts` 首次调用才组装（否则读不到后加载的数据源）。
+- **降级不白屏**：所有地基 API 调用前置 `typeof` 探针 + `try/catch`，地基缺席时回退旧渲染。
+- **转义基线**：所有动态文本经 `hxEsc` / `bsgEsc` / `noteEscape` 后再拼接。
+- **数据文件只读**：`js/research_reports.js`、`js/news_count.js` 等 9 个抓取产物不得手改。
+- **并发在途**：本仓库常有他人未提交改动，`git add` 禁止 `-A` / `.`，逐文件 add；改 `prototype.html` 只加自己那一行。
+
+### 五、新增功能落地流程（摘要）
+
+1. 控制台跑 `hxFacts('002594.SZ')` 确认所需源类在 `completeness.present` 中；缺则先扩 L0。
+2. 复制清单 A.2 骨架，确定 `XXX_SOURCES`（只列真正依赖的源类）。
+3. 可复用推导写进 `js/analysis.js`，渲染层只拼 HTML。
+4. 跑 B.4 自查 + 真渲染核对（含一只缺数据的港股）。
+5. 参照 `qa/qa_holistic_t01t02.cjs` / `qa/qa_holistic_t03t04.cjs` 补回归断言。
+6. 提交后把改造状态同步到方案文档第 12 节「模块改造台账」。
+
+完整流程与逐项自查清单见 [C 节](docs/holistic-data-checklist.md#c-新增功能落地流程)。
