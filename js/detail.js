@@ -218,6 +218,8 @@ function renderDetail() {
 
     <!-- 基于当前财报估值（折现法 DCF / 市销率 PSR / 折现率） -->
     <div class="section-box" id="reportValuationBox" style="margin-bottom:12px"></div>
+      <!-- 核心业务结构与增长概览（js/business_structure.js，只读展示） -->
+      <div class="section-box" id="bizStructureBox" style="margin-bottom:12px"></div>
 
     <!-- PEG 与历史估值（推算） -->
     <div id="peValuationBox" class="section-box" style="margin-bottom:12px"></div>
@@ -239,6 +241,8 @@ function renderDetail() {
 
   updateCalculations(s);
   updateReportValuation(s);
+  // 核心业务结构与增长概览（js/business_structure.js，只读展示）
+  if (typeof renderBusinessStructure === 'function') renderBusinessStructure(s);
   rsRenderModules(s);
   renderDetailTags(s.symbol);
   wrapDetailTabs(s); // 把买卖测算/内在估值内容包进 Tab 框架（trade/intrinsic 静态；tech/fund/sent 惰性渲染）
