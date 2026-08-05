@@ -1116,7 +1116,7 @@ function renderProfitQualityCard(s, cur, isHK) {
   const rows = [
     { label: '毛利率', val: sg.gross_margin, unit: '%', good: sg.gross_margin >= 30, warn: sg.gross_margin >= 15 },
     { label: '净利率', val: sg.net_margin, unit: '%', good: sg.net_margin >= 10, warn: sg.net_margin >= 5 },
-    { label: 'ROE', val: sg.roe, unit: '%', good: sg.roe >= 12, warn: sg.roe >= 8 },
+    { label: 'ROE', val: roeC, unit: '%', good: roeC >= 12, warn: roeC >= 8 },
     { label: '资产负债率', val: sg.debt_ratio, unit: '%', good: sg.debt_ratio <= 50, warn: sg.debt_ratio <= 65, lowerBetter: true },
     { label: '营收增速', val: sg.revenue_growth, unit: '%', good: sg.revenue_growth >= 10, warn: sg.revenue_growth >= 0 },
     { label: '利润增速', val: sg.profit_growth, unit: '%', good: sg.profit_growth >= 10, warn: sg.profit_growth >= 0 },
@@ -1149,7 +1149,7 @@ function renderProfitQualityCard(s, cur, isHK) {
   if (sg.debt_ratio != null && sg.debt_ratio > 70) notes.push('高杠杆：资产负债率 ' + sg.debt_ratio + '%，财务结构偏激进。');
   if (sg.profit_growth != null && sg.profit_growth < 0) notes.push('利润负增长（' + sg.profit_growth + '%），关注降本与需求。');
   if (sg.revenue_growth != null && sg.revenue_growth < 0) notes.push('营收负增长（' + sg.revenue_growth + '%）。');
-  if (sg.roe != null && sg.roe >= 15) notes.push('ROE 优秀（' + sg.roe + '%），股东回报能力强。');
+  if (roeC != null && roeC >= 15) notes.push('ROE 优秀（' + roeC + '%），股东回报能力强。');
   if (sg.gross_margin != null && sg.gross_margin >= 40) notes.push('毛利率突出（' + sg.gross_margin + '%），生意属性好。');
 
   let noteHtml = '';
@@ -1243,7 +1243,7 @@ function renderIndustryCard(s) {
   const roeC = fundRoe(s);
   const metrics = [
     { key: 'pe', label: 'PE(TTM)', val: s.pe_ttm, dist: stats.pe, lowerBetter: true },
-    { key: 'roe', label: 'ROE', val: (s.sixgate ? s.sixgate.roe : null), dist: stats.roe, lowerBetter: false },
+    { key: 'roe', label: 'ROE', val: roeC, dist: stats.roe, lowerBetter: false },
     { key: 'rg', label: '营收增速', val: (s.sixgate ? s.sixgate.revenue_growth : null), dist: stats.rg, lowerBetter: false },
     { key: 'dr', label: '负债率', val: (s.sixgate ? s.sixgate.debt_ratio : null), dist: stats.dr, lowerBetter: true }
   ];
