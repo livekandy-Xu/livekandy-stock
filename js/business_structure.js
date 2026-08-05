@@ -98,7 +98,27 @@ function bsgQuarterList(symbol) {
 }
 
 // 公司整体营收同比：按 report_date 降序取第一条 yoy_revenue 非 null 的季度；全 null 返回 null
+// T04 取数收口：改由 L0 hxFacts + L2 hxTrendOf(facts,'revenue') 供数（排序与形态兼容都在 L0/L2 完成），
+// 本函数只做「挑第一条同比非空」并把结果还原成调用方期望的原始行形态（yoy_revenue / label / report_date）。
+// ★ 纯重构：返回值语义与改造前逐字一致，bsgRenderGrowthRow 的渲染结果零变化。
+// span 传 facts.quarters.length 是为了与旧实现「扫描全部季度」对齐（hxTrendOf 默认只看近 8 季）。
 function bsgLatestQuarterWithYoy(symbol) {
+  if (typeof hxFacts === 'function' && typeof hxTrendOf === 'function') {
+    let facts = null;
+    try { facts = hxFacts(symbol); } catch (e) { facts = null; }
+    if (facts && Array.isArray(facts.quarters) && facts.quarters.length) {
+      const trend = hxTrendOf(facts, 'revenue', { span: facts.quarters.length });
+      const pts = (trend && Array.isArray(trend.series)) ? trend.series : [];
+      for (let i = 0; i < pts.length; i++) {
+        if (bsgNum(pts[i].yoy) !== null) {
+          return { yoy_revenue: pts[i].yoy, label: pts[i].label, report_date: pts[i].date };
+        }
+      }
+      return null;
+    }
+    if (facts) return null;   // facts 可用但无季报 → 与旧实现的「空列表」同义
+  }
+  // 降级：L0/L2 未加载时沿用原实现，行为不变
   const list = bsgQuarterList(symbol).filter(function (r) { return r && typeof r === 'object'; });
   if (!list.length) return null;
   const sorted = list.slice().sort(function (a, b) {

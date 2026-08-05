@@ -6,12 +6,39 @@ function sgOverall(pass, fail) {
   return { text: '灰色地带', cls: 'sg-warn' };
 }
 
+// ★ ROE 单一口径收口（T04 · 方案 3.4 / 痛点 A）
+// 六关此前直接读 s.sixgate.roe（六关财务快照口径，如 BYD 13.7%），与 research2 / intrinsic
+// 已收口的 hxDerive('roe')（ROE_HISTORY 东财年报口径，如 BYD 13.24%）并存，导致同一页面
+// 出现两个 ROE 值。现统一走 L2 的 hxDerive(hxFacts(symbol),'roe')。
+// ⚠️ 惰性取数：仅在 calcSixGate / buildNarrContext / buildRuleBasedNarratives 等渲染期函数
+//    内部调用，绝不在脚本加载时执行。
+// ⚠️ 优雅降级：hxFacts / hxDerive 缺席、抛错或该股无 ROE 历史时，回退 sg.roe（改造前的值），
+//    保证不报错、不空白。
+// 返回 number|null（保留 2 位小数，与 hxDerive 代理口径的取整方式一致）
+function sgRoe(s) {
+  const sg = (s && s.sixgate) ? s.sixgate : null;
+  const fallback = (sg && sg.roe != null) ? sg.roe : null;
+  const sym = (s && s.symbol) ? String(s.symbol) : '';
+  if (sym && typeof hxFacts === 'function' && typeof hxDerive === 'function') {
+    try {
+      const facts = hxFacts(sym);
+      if (facts) {
+        const d = hxDerive(facts, 'roe');
+        if (d && d.value != null && isFinite(d.value)) return Math.round(d.value * 100) / 100;
+      }
+    } catch (e) { /* L0/L2 异常 → 落回退链 */ }
+  }
+  return fallback;
+}
+
 function calcSixGate(s) {
   const sg = s.sixgate || null, cur = s.currency || '¥', price = s.current_price || 0;
   const pe = s.pe_ttm || 0, pb = s.pb || 0, dy = s.dividend_yield || 0, eps = s.eps_ttm || 0;
   const shares = s.total_shares_yi || 0, mcap = s.total_market_cap_yi || 0;
   const profit_yi = eps * shares, financial = !!(s.is_financial || (sg && sg.gross_margin == null));
-  const roe = sg ? sg.roe : null, gm = sg ? sg.gross_margin : null, nm = sg ? sg.net_margin : null;
+  // roe 走统一口径 sgRoe（hxDerive 优先 → sg.roe 回退）；同时驱动第2关/第3关展示值、
+  // roeSt 阈值判定与护城河 moat/mStars 判定。
+  const roe = sgRoe(s), gm = sg ? sg.gross_margin : null, nm = sg ? sg.net_margin : null;
   const ocfp = sg ? sg.ocf_to_profit : null, capex = sg ? sg.capex_to_revenue : null, dr = sg ? sg.debt_ratio : null;
   const profG = sg ? sg.profit_growth : null;
   const ocf = (ocfp != null && profit_yi) ? ocfp * profit_yi : null;
@@ -319,7 +346,8 @@ function buildNarrContext(s, d) {
   lines.push(`名称：${s.name}（${s.symbol}）`);
   lines.push(`现价：${d.cur}${d.price}  市值：${d.mcap ? d.mcap + '亿' : '—'}  PE：${d.pe || '—'}  PB：${d.pb || '—'}  股息率：${d.dy ? d.dy + '%' : '—'}`);
   if (sg) {
-    lines.push(`六关财务（年报期 ${sg.fetched_period || '—'}）：ROE=${sg.roe != null ? sg.roe + '%' : '—'}  毛利率=${sg.gross_margin != null ? sg.gross_margin + '%' : '—'}  净利率=${sg.net_margin != null ? sg.net_margin + '%' : '—'}  资产负债率=${sg.debt_ratio != null ? sg.debt_ratio + '%' : '—'}  经营现金流/净利润=${sg.ocf_to_profit != null ? sg.ocf_to_profit + 'x' : '—'}  资本开支/营收=${sg.capex_to_revenue != null ? sg.capex_to_revenue + '%' : '—'}  净利增速=${sg.profit_growth != null ? sg.profit_growth + '%' : '—'}`);
+    const roeC = sgRoe(s);   // ROE 统一口径（hxDerive 优先），与页面展示值一致
+    lines.push(`六关财务（年报期 ${sg.fetched_period || '—'}）：ROE=${roeC != null ? roeC + '%' : '—'}  毛利率=${sg.gross_margin != null ? sg.gross_margin + '%' : '—'}  净利率=${sg.net_margin != null ? sg.net_margin + '%' : '—'}  资产负债率=${sg.debt_ratio != null ? sg.debt_ratio + '%' : '—'}  经营现金流/净利润=${sg.ocf_to_profit != null ? sg.ocf_to_profit + 'x' : '—'}  资本开支/营收=${sg.capex_to_revenue != null ? sg.capex_to_revenue + '%' : '—'}  净利增速=${sg.profit_growth != null ? sg.profit_growth + '%' : '—'}`);
     lines.push(`程序化判定：第二关=${d.gates[1].verdict.text}  第三关=${d.gates[2].verdict.text}  第五关=${d.gates[4].verdict.text}  第六关=${d.gates[5].verdict.text}`);
   } else {
     lines.push(`六关财务数据缺失（港股或未拉取），请基于公开行业认知与价格指标做定性判断，并提示数据局限。`);
@@ -344,7 +372,7 @@ function buildRuleBasedNarratives(s, d) {
   const sg = s.sixgate || null;
   const pct = function (v) { return v != null ? v + '%' : '—'; };
   const gm = sg ? sg.gross_margin : null;
-  const roe = sg ? sg.roe : null;
+  const roe = sgRoe(s);   // ROE 统一口径（hxDerive 优先），与第2关/第3关展示值一致
   const capex = sg ? sg.capex_to_revenue : null;
   const ocfp = sg ? sg.ocf_to_profit : null;
   const g = d.gates;

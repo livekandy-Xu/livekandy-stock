@@ -1,4 +1,53 @@
 // ============= INTRINSIC VALUE (6 Masters + Composite) =============
+
+// ---------- ROE 单一口径收口（T04 · 方案 3.4 / 痛点 A） ----------
+// 本文件原有两处各自推算 ROE（estimateGrowthRate 的 Priority-2、PB-ROE 模型），
+// 与 research2.js 的 r2Roe 并存 → 同一个股会出现两个 ROE 值。现全部改走 L2 的
+// hxDerive(hxFacts(symbol),'roe')：优先真实年报 ROE（ROE_HISTORY 东财口径），
+// 无年报数据才回退 PB/PE 代理值（低置信）。
+// ⚠️ 惰性取数：只在计算函数内部调用 hxFacts，绝不在脚本加载时执行。
+// 返回 { value:number|null, source:object|null, available:boolean, isReal:boolean }
+function ivRoe(s) {
+  const sym = (s && s.symbol) ? String(s.symbol) : '';
+  if (sym && typeof hxFacts === 'function' && typeof hxDerive === 'function') {
+    let facts = null;
+    try { facts = hxFacts(sym); } catch (e) { facts = null; }
+    if (facts) {
+      const d = hxDerive(facts, 'roe');
+      if (d && d.value != null && isFinite(d.value)) {
+        return {
+          value: d.value,
+          source: d.source || null,
+          available: true,
+          isReal: !!(d.source && d.source.type === 'financial_report')
+        };
+      }
+    }
+  }
+  // 降级链（L0/L2 缺席或个股无 ROE 历史与 PB/PE 时）：沿用改造前的 PB/PE 代理口径，行为不变
+  const pb = Number(s && s.pb);
+  const pe = Number(s && s.pe_ttm);
+  if (isFinite(pb) && isFinite(pe) && pb > 0 && pe > 0) {
+    return { value: pb / pe * 100, source: null, available: true, isReal: false };
+  }
+  return { value: null, source: null, available: false, isReal: false };
+}
+
+// ROE 口径的中文短标（写进 reasoning / params 纯文本，供无 provenance 的消费方阅读）
+function ivRoeCaliber(u) {
+  if (!u || !u.available) return '';
+  return u.isReal ? '真实年报口径' : 'PB/PE推算';
+}
+
+// ROE 口径的来源 chip（provenance）。L1 缺席、开关关闭或无 source 时返回空串。
+// 注意：仅用于 updateIntrinsicValue 的「参数」列（该列按原样注入 HTML）；
+// updateReportValuation 会对 params 做 escapeHTML，但其只渲染 DCF/PSR/折现率三卡，不含 PB-ROE。
+function ivRoeProvTag(u) {
+  if (!u || !u.source || typeof hxProvTag !== 'function') return '';
+  const tag = hxProvTag(u.source, { prefix: 'ROE来源：' });
+  return tag ? ' ' + tag : '';
+}
+
 function estimateGrowthRate(s) {
   // Priority 1: Financial data (annual_financials profit growth)
   const fin = s.annual_financials || {};
@@ -17,9 +66,12 @@ function estimateGrowthRate(s) {
     }
   }
   
-  // Priority 2: ROE × retention ratio (if PB and PE available)
-  if (s.pb > 0 && s.pe_ttm > 0) {
-    const roe = s.pb / s.pe_ttm * 100; // approximate ROE
+  // Priority 2: ROE × retention ratio
+  // ROE 走 ivRoe → hxDerive 单一口径（真实年报优先，无年报才回退 PB/PE 代理），
+  // 不再在此处二次推算，避免与 PB-ROE 模型 / research2 出现第三个 ROE 值。
+  const roeU = ivRoe(s);
+  if (roeU.available && roeU.value > 0) {
+    const roe = roeU.value;
     const payoutRatio = s.dps_ttm > 0 && s.eps_ttm > 0 ? s.dps_ttm / s.eps_ttm : 0.3;
     const rr = (1 - payoutRatio);
     const impliedGrowth = roe * rr;
@@ -198,7 +250,11 @@ function calcIntrinsicValues(s) {
   });
   
   // 6. PB-ROE (new): V = BVPS * (ROE/r)^2
-  const pbRoeROE = pe > 0 && pb > 0 ? pb / pe * 100 : 0;
+  // ROE 口径收口到 ivRoe → hxDerive（真实年报优先 → PB/PE 代理兜底），与「深入商业分析 / 六关」同源。
+  // ⚠️ 口径修正提示：改用真实年报 ROE 后，本模型 IV 与「综合估值(中位数)」会较旧代理口径发生变化，属预期内。
+  const pbRoeU = ivRoe(s);
+  const pbRoeROE = (pbRoeU.available && pbRoeU.value > 0) ? pbRoeU.value : 0;
+  const pbRoeCaliber = ivRoeCaliber(pbRoeU);
   const pbRoeR = 10;
   const pbRoeIV = pbRoeROE > 0 ? bvps * Math.pow(pbRoeROE / pbRoeR, 2) : 0;
   const pbRoeDevPct = pbRoeIV > 0 && curr > 0 ? (pbRoeIV - curr) / curr * 100 : 0;
@@ -208,10 +264,12 @@ function calcIntrinsicValues(s) {
     iv: pbRoeIV,
     devPct: pbRoeDevPct,
     verdict: pbRoeVerdict,
-    params: 'ROE≈' + pbRoeROE.toFixed(1) + '%, PB=' + pb.toFixed(2),
-    reasoning: s.name + 'ROE≈' + pbRoeROE.toFixed(1) + '%（PB/PE推算），BVPS=' + s.currency + bvps.toFixed(2) + '。PB-ROE: V=BVPS×(ROE/r)²，适合金融和稳定ROE公司。内在价值' + s.currency + (pbRoeIV > 0 ? pbRoeIV.toFixed(2) : 'N/A') + '。',
+    params: 'ROE≈' + pbRoeROE.toFixed(1) + '%' + (pbRoeCaliber ? '（' + pbRoeCaliber + '）' : '') +
+      ', PB=' + pb.toFixed(2) + ivRoeProvTag(pbRoeU),
+    reasoning: s.name + 'ROE≈' + pbRoeROE.toFixed(1) + '%（' + (pbRoeCaliber || 'ROE不可用') + '），BVPS=' + s.currency + bvps.toFixed(2) + '。PB-ROE: V=BVPS×(ROE/r)²，适合金融和稳定ROE公司。内在价值' + s.currency + (pbRoeIV > 0 ? pbRoeIV.toFixed(2) : 'N/A') + '。' +
+      (pbRoeU.isReal ? 'ROE 已统一为真实年报口径（东财 ROE_HISTORY），与旧版 PB/PE 代理推算不同，估值结果随之变化。' : ''),
     explain: buildExplain(
-      '用 ROE 与要求回报的关系给账面净值一个合理倍数 V=BVPS×(ROE/r)²，r=10%',
+      '用 ROE 与要求回报的关系给账面净值一个合理倍数 V=BVPS×(ROE/r)²，r=10%；ROE 全站单一口径：真实年报优先，缺年报才用 PB/PE 代理',
       '金融（银行/保险）、ROE 稳定可预测的公司；ROE 波动大或为负时失效'
     )
   });

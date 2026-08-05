@@ -243,6 +243,24 @@ function rtConsensusHTML(c, reports) {
     avgTp = cur + (sum / tpVals.length).toFixed(2);
   }
   var upd = c.lastUpdated || "—";
+  // 来源链：惰性取 hxFacts，逐篇研报标源（避免裸读全局，满足无源结论禁令）
+  var provHtml = "";
+  if (typeof hxFacts === "function" && sym) {
+    try {
+      var f = hxFacts(sym);
+      var basedOn = [];
+      if (f && f.reports) {
+        f.reports.forEach(function (rp) {
+          var src = rp && rp.source;
+          if (src && src.ref) basedOn.push(src);
+        });
+      }
+      if (!basedOn.length && f && f.consensus && f.consensus.lastUpdated) {
+        basedOn.push({ type: "research_report", ref: "研报一致预期聚合", date: f.consensus.lastUpdated, confidence: "medium" });
+      }
+      if (basedOn.length && typeof hxProvTags === "function") provHtml = hxProvTags(basedOn);
+    } catch (e) {}
+  }
   var html = '<div class="rt-consensus rt-cv3">'
     + '<span class="rt-cv3-cell">近 6 月 <b>' + n6 + "</b> 篇研报</span>"
     + '<span class="rt-cv3-sep">·</span>'
@@ -255,6 +273,14 @@ function rtConsensusHTML(c, reports) {
     + '<span class="rt-cv3-cell">更新 ' + rtEsc(upd) + "</span>"
     + "</div>";
   return html;
+}
+
+// 由单篇研报构造 provenance 信封（raw entry.reports 的 source 含 broker/publishTime）
+function rtReportSrc(r) {
+  if (!r) return null;
+  var s = r.source || {};
+  var ref = (s.broker || r.institution || "研报") + (s.publishTime ? " " + s.publishTime : "");
+  return { type: "research_report", ref: ref.trim() || "研报", date: s.publishTime || null, url: s.url || null, confidence: r.confidence || "medium" };
 }
 
 // 机构筛选器（v3：默认仅显示有数据的机构 + 「全部」；右侧展开按钮切换 11 家，localStorage 记忆）
@@ -619,7 +645,8 @@ function rtTableHTML(sym, inst, list) {
     var summ = cv ? cv.slice(0, 60) + (cv.length > 60 ? "…" : "") : "—";
     html += '<td class="rt-td-cv" data-col="' + (i + 1) + '">' + rtEsc(summ)
       + " " + rtTextKindLabel(r.textKind)
-      + '<a class="rt-cv-expand" onclick="openResearchDrawer(\'' + rtEsc(r.id) + "','coreView')\">▾ 展开摘要</a></td>";
+      + '<a class="rt-cv-expand" onclick="openResearchDrawer(\'' + rtEsc(r.id) + "','coreView')\">▾ 展开摘要</a>"
+      + (typeof hxProvTag === "function" ? hxProvTag(rtReportSrc(r), { prefix: "来源：" }) : "") + "</td>";
   });
   html += "</tr>";
 
@@ -672,7 +699,8 @@ function openResearchDrawer(reportOrId, field) {
   var cv = (r.coreView && r.coreView.text) ? r.coreView.text : "";
   var html = '<div class="rt-drawer-sec"><h4>核心观点 '
     + ((r.coreView && r.coreView.confidence === "low") ? '<span class="rt-cv-note">AI 抽取·仅供参考</span>' : "")
-    + "</h4><div class=\"rt-drawer-cv\">" + rtEsc(cv || "暂无核心观点") + "</div></div>";
+    + "</h4><div class=\"rt-drawer-cv\">" + rtEsc(cv || "暂无核心观点") + "</div>"
+    + (typeof hxProvTag === "function" ? hxProvTag(rtReportSrc(r), { prefix: "来源：" }) : "") + "</div>";
 
   html += '<div class="rt-drawer-sec"><h4>估值方法</h4><div class="rt-drawer-vm">'
     + (r.valuationMethod ? rtEsc(r.valuationMethod) : "—")

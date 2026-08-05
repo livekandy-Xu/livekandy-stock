@@ -244,6 +244,21 @@ function renderNewsModule(s) {
     listHTML = '<div class="placeholder-empty sm">近 7 / 30 / 90 / 365 天均有报道量，但无具体标题明细</div>';
   }
 
+  // 新闻关注结论：复用 hxNewsSentiment（仅关注度/热度趋势，无极性数据时低置信；绝不写利好/利空）
+  var sentHtml = '';
+  if (typeof hxFacts === 'function' && typeof hxNewsSentiment === 'function') {
+    try {
+      var f = hxFacts(sym);
+      var sent = hxNewsSentiment(f);
+      if (sent && sent.available && sent.text) {
+        var sProv = (sent.basedOn && sent.basedOn.length && typeof hxProvTags === 'function') ? hxProvTags(sent.basedOn) : '';
+        sentHtml = '<div class="cap-sub-label">新闻关注结论（程序化 · 仅聚合报道量）</div>' +
+          '<div class="src-note">关注度结论：' + opEsc(sent.text) + '（置信度：' + (sent.confidence || 'low') +
+          '）。数据未含正负面极性，仅作关注度描述，不作多空方向判定。</div>' + sProv;
+      }
+    } catch (e) {}
+  }
+
   return '<div class="panel-card" id="sentNewsModule">' + title +
     '<div class="nc-pills">' + pills + '</div>' +
     listHTML +
@@ -419,12 +434,9 @@ function renderSentimentPanel(s) {
 
   el.innerHTML = renderSectionNav('sentNav', SENT_NAV_ITEMS) +
     '<div class="section-title">情绪面</div>' +
-    '<div class="src-note">数据来源：<b>新闻 / 研报 / 事件 / 名人言论</b> 取自样本舆论（<code>OPINION_DATA</code>·离线）· <b>热度</b> 取自真实数据（东方财富）· <b>社交平台</b> 多数待接入或快照，不构成实时舆情</div>' +
-    radarHTML + heatHTML + renderNewsModule(s) + newsHTML + reportHTML + eventHTML + celebHTML + mgmtHTML;
-  // 研报跟踪模块（新增）：情绪面末尾追加研报跟踪卡片（加法，不改既有逻辑）
-  if (typeof renderResearchTrackCard === 'function') {
-    el.innerHTML += renderResearchTrackCard(s);
-  }
+    '<div class="src-note">数据来源：<b>新闻（部分实时·东财）/ 名人言论</b> 取自样本舆论（<code>OPINION_DATA</code>·离线）· <b>热度</b> 取自真实数据（东方财富·换手率/成交量/人气榜）· <b>研报</b> 见「研报跟踪」（真实）</div>' +
+    '<div class="detail-group"><div class="detail-group-h">概览 <span class="gh-sub">情绪雷达</span></div>' + radarHTML + '</div>' +
+    realGroupHTML + sampleGroupHTML;
   initDetailNavSpy('sentNav', SENT_NAV_ITEMS);
   // 上下文笔记：在情绪面各卡片标题注入徽标 + 写笔记入口
   noteDecorateDetailTab('sent');

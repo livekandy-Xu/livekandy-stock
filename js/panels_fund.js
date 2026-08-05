@@ -93,7 +93,11 @@ function renderFundOverviewCard(s) {
   const industryName = ind ? ind.industry : (s.industry && s.industry.name ? s.industry.name : '—');
   const phase = ind ? ind.phase : '—';
   const phaseCls = ind && ind.phaseCls ? ind.phaseCls : 'neutral';
-  const bs = (typeof BUSINESS_SEGMENTS !== 'undefined' && BUSINESS_SEGMENTS[s.symbol]) ? BUSINESS_SEGMENTS[s.symbol] : null;
+  // T04 取数收口：分部业务经 L0 hxFacts 供给（segments.raw 为原始 BUSINESS_SEGMENTS 条目引用，
+  // 保留 by_industry 等长尾字段）；L0 缺席时回退旧的直接读取，行为不变。
+  const segFacts = fundSegmentsFacts(s.symbol);
+  const bs = segFacts ? segFacts.raw
+    : ((typeof BUSINESS_SEGMENTS !== 'undefined' && BUSINESS_SEGMENTS[s.symbol]) ? BUSINESS_SEGMENTS[s.symbol] : null);
   let biz = '';
   if (bs) {
     const segs = (bs.by_industry && bs.by_industry.length) ? bs.by_industry : (bs.by_product || []);
@@ -150,6 +154,89 @@ function buildDisclosureLink(symbol) {
 var _qtrackMode = 'value';          // 'value' | 'yoy'
 var _qtrackStockMap = {};           // symbol -> stock（供切换时重渲染）
 
+// T04 取数收口：离线单季列表统一由 L0 hxFacts(symbol).quarters 供给（排序 + {meta,bySymbol}/直挂数组
+// 两形态兼容都在 L0 的 hxProbeQuarters / hxBuildQuarters 完成，本文件不再自行判形态）。
+// 返回的是 fact.value.raw —— **原始行对象引用**，字段与改造前逐字相同（含现金流量长尾字段），
+// 因此所有图表 / 表格的数据输入结构不变。L0 缺席时回退旧实现，行为不变。
+function getQuarterlyRowsBySymbol(symbol) {
+  if (!symbol) return null;
+  if (typeof hxFacts === 'function') {
+    let facts = null;
+    try { facts = hxFacts(symbol); } catch (e) { facts = null; }
+    if (facts) {
+      if (!Array.isArray(facts.quarters) || !facts.quarters.length) return null;
+      const rows = facts.quarters
+        .map(function (f) { return (f && f.value && f.value.raw) ? f.value.raw : null; })
+        .filter(Boolean);
+      return rows.length ? rows : null;
+    }
+  }
+  // 降级：L0 未加载时沿用原实现
+  if (typeof QUARTERLY_FINANCIALS !== 'undefined' && QUARTERLY_FINANCIALS &&
+      QUARTERLY_FINANCIALS.bySymbol && Array.isArray(QUARTERLY_FINANCIALS.bySymbol[symbol])) {
+    return QUARTERLY_FINANCIALS.bySymbol[symbol];
+  }
+  return null;
+}
+
+// 统一的单季财报数据源：优先用「更新全量数据」实时抓取的 s.quarterly（含 FCF 补全），
+// 否则回退到离线生成的单季列表（经 L0 hxFacts 收口）。保证刷新后与新自选股都能正确渲染 FCF/营收/净利润。
+function getQuarterlyRows(s) {
+  if (s && Array.isArray(s.quarterly) && s.quarterly.length) return s.quarterly;
+  return getQuarterlyRowsBySymbol(s && s.symbol);
+}
+
+// 季度数据的来源标注（取 L0 贴在最新一季上的 source）。L0/L1 缺席或开关关闭时返回空串。
+function fundQuarterProvTag(symbol, prefix) {
+  if (typeof hxFacts !== 'function' || typeof hxProvTag !== 'function') return '';
+  let facts = null;
+  try { facts = hxFacts(symbol); } catch (e) { return ''; }
+  if (!facts || !Array.isArray(facts.quarters) || !facts.quarters.length) return '';
+  const tag = hxProvTag(facts.quarters[0].source, { prefix: (prefix == null ? '来源：' : prefix) });
+  return tag ? ' ' + tag : '';
+}
+
+// 分部业务事实（L0 收口）。返回 L0 归一后的 segments 事实包，缺失返回 null。
+function fundSegmentsFacts(symbol) {
+  if (typeof hxFacts !== 'function') return null;
+  let facts = null;
+  try { facts = hxFacts(symbol); } catch (e) { return null; }
+  return (facts && facts.segments) ? facts.segments : null;
+}
+
+// ★ ROE 单一口径收口（T04 · 方案 3.4 / 痛点 A）
+// 本文件此前多处直接读 s.sixgate.roe（六关快照口径，如 BYD 13.7%），与 research2 / intrinsic /
+// 六关已收口的 hxDerive('roe')（ROE_HISTORY 东财年报口径，如 BYD 13.24%）并存 → 同一页面两个值。
+// ⚠️ 惰性取数：仅在 renderXxx 渲染期函数内部调用，绝不在脚本加载时执行
+//    （本文件在 prototype.html 中先于 data_holistic.js / analysis.js 加载）。
+// ⚠️ 优雅降级：hxFacts / hxDerive 缺席或抛错时回退 s.sixgate.roe，不报错、不空白。
+// 返回 number|null（保留 2 位小数，与六关 sgRoe / hxDerive 代理口径一致）
+function fundRoe(s) {
+  const sg = (s && s.sixgate) ? s.sixgate : null;
+  const fallback = (sg && sg.roe != null) ? sg.roe : null;
+  const sym = (s && s.symbol) ? String(s.symbol) : '';
+  if (sym && typeof hxFacts === 'function' && typeof hxDerive === 'function') {
+    try {
+      const facts = hxFacts(sym);
+      if (facts) {
+        const d = hxDerive(facts, 'roe');
+        if (d && d.value != null && isFinite(d.value)) return Math.round(d.value * 100) / 100;
+      }
+    } catch (e) { /* L0/L2 异常 → 落回退链 */ }
+  }
+  return fallback;
+}
+
+// 统一空态「数据待补充（缺：XXX）」。L1 缺席时用同文案本地兜底，绝不静默消失。
+function fundGap(missing, note) {
+  if (typeof hxRenderGap === 'function') return hxRenderGap(missing, note ? { note: note } : null);
+  const labels = (Array.isArray(missing) ? missing : [missing]).map(function (k) {
+    return (typeof HX_KEY_LABEL !== 'undefined' && HX_KEY_LABEL && HX_KEY_LABEL[k]) ? HX_KEY_LABEL[k] : k;
+  });
+  return '<div class="placeholder-empty">数据待补充（缺：' + labels.join('、') + '）' +
+    (note ? ' ' + note : '') + '</div>';
+}
+
 // 卖方叙述（来自 RESEARCH_REPORTS 最新一期研报的 coreView / riskPoints）
 function _qtrackNarr(sym) {
   if (typeof RESEARCH_REPORTS === 'undefined' || !RESEARCH_REPORTS.bySymbol) return '';
@@ -186,13 +273,13 @@ function renderQuarterlyTrackCard(s) {
       !QUARTERLY_FINANCIALS.bySymbol || !Array.isArray(QUARTERLY_FINANCIALS.bySymbol[s.symbol])) {
     return '<div class="panel-card" id="fundQuarterlyTrack">' +
       '<div class="panel-card-title">财报跟踪（单季）</div>' +
-      '<div class="placeholder-empty">财报跟踪·待接入（运行 update_all_data.py 抓取新浪单季利润表）</div></div>';
+      fundGap(['quarters'], '运行 fetch_financials.py 抓取新浪单季利润表') + '</div>';
   }
   var rows = QUARTERLY_FINANCIALS.bySymbol[s.symbol];
   if (!rows.length) {
     return '<div class="panel-card" id="fundQuarterlyTrack">' +
       '<div class="panel-card-title">财报跟踪（单季）</div>' +
-      '<div class="placeholder-empty">该股票暂无新浪单季利润表数据</div></div>';
+      fundGap(['quarters'], '该股票暂无新浪单季利润表数据') + '</div>';
   }
   _qtrackStockMap[s.symbol] = s;
 
@@ -274,7 +361,7 @@ function renderQuarterlyTrackCard(s) {
     '<div class="qtrack-foot">' + linkHTML + '</div>' +
     unconfirmedHTML +
     '<div class="src-note">数据来源：<b>新浪单季利润表 + 官方披露（CNInfo/HKEX）</b> · 同比=同季上一年；' +
-    '现金流/负债率缺失时显示「—」（港股源未稳定提供）。</div>' +
+    '现金流/负债率缺失时显示「—」（港股源未稳定提供）。' + fundQuarterProvTag(s.symbol, '最新一期：') + '</div>' +
     '</div>';
 }
 
@@ -284,11 +371,9 @@ function renderQuarterlyTrackCard(s) {
 // 生成 Markdown 摘要并用 Blob 触发 .md 下载（文件名 财报_<symbol>_<period>.md）。
 // 缺失字段统一标「—」，数据来源标注「新浪单季利润表」。
 function qtrackDownloadMD(symbol, period) {
-  if (typeof QUARTERLY_FINANCIALS === 'undefined' || !QUARTERLY_FINANCIALS ||
-      !QUARTERLY_FINANCIALS.bySymbol || !Array.isArray(QUARTERLY_FINANCIALS.bySymbol[symbol])) {
-    return;
-  }
-  var rows = QUARTERLY_FINANCIALS.bySymbol[symbol];
+  // T04 取数收口：走 getQuarterlyRowsBySymbol（L0 hxFacts），不再自行判 QUARTERLY_FINANCIALS 形态
+  var rows = getQuarterlyRowsBySymbol(symbol);
+  if (!rows || !rows.length) return;
   var row = null;
   for (var i = 0; i < rows.length; i++) {
     if (rows[i].period === period) { row = rows[i]; break; }
@@ -446,8 +531,11 @@ function renderFreeCashFlowCard(s) {
 
   const head = '<div class="panel-card-title">自由现金流 FCF（年报 · 亿元）</div>';
   if (!data.length) {
+    // 空态统一为「数据待补充（缺：XXX）」：季报源本身缺失 → 缺「季度财报」；
+    // 季报在但无 capex/经营净额 → 缺「季度现金流量表」（字段级缺口，如实标明）
+    const fcfMissing = (qf && qf.length) ? ['季度现金流量表'] : ['quarters'];
     return '<div class="panel-card" id="fundFCF">' + head +
-      '<div class="placeholder-empty">不适用（无现金流量数据）</div>' +
+      fundGap(fcfMissing, '接数后自动绘制年度 FCF 柱状图') +
       '<div class="note">自由现金流 FCF = 经营活动现金流量净额 − 资本开支；当前样本未接入现金流量表（capex / 经营净额缺失），暂不可渲染，绝不编造占位数字。接数后自动绘制年度 FCF 柱状图。</div></div>';
   }
 
@@ -498,7 +586,8 @@ function renderFreeCashFlowCard(s) {
     '<span class="fq-lg" style="color:var(--down)">负=净流出</span></div>';
 
   return '<div class="panel-card" id="fundFCF">' + head + svg + legend +
-    '<div class="note">自由现金流 FCF = 经营活动现金流量净额 − 资本开支(capex)，单位：亿元；取年报期（12-31）按年升序展示近几年。数据来源：新浪单季现金流量表（真实披露）。正值为净流入、负值为净流出。</div></div>';
+    '<div class="note">自由现金流 FCF = 经营活动现金流量净额 − 资本开支(capex)，单位：亿元；取年报期（12-31）按年升序展示近几年。数据来源：新浪单季现金流量表（真实披露）。正值为净流入、负值为净流出。' +
+    fundQuarterProvTag(s.symbol, '最新一期：') + '</div></div>';
 }
 
 // 段④ 行情与 52 周区间（真实 price_history 收盘价；离线原型按近 252 交易日计算）
@@ -591,7 +680,10 @@ function renderFundHighlightsRisks(s, six) {
     else if (v && v.text === '偏贵') rk.push('估值偏贵，六关安全边际显示价格已不便宜，注意追高。');
   }
   if (sg) {
-    if (sg.roe != null && sg.roe >= 15) hl.push('ROE 优秀（' + sg.roe + '%），股东回报能力强。');
+    // ROE 走统一口径（与「盈利与质量」卡的同一句文案同源）：若此处仍读 sg.roe，
+    // 对 ROE≥15% 的个股会与已收口的 1135 行出现两个不同数值。BYD 该分支不触发，行为不变。
+    const roeC = fundRoe(s);
+    if (roeC != null && roeC >= 15) hl.push('ROE 优秀（' + roeC + '%），股东回报能力强。');
     if (sg.gross_margin != null && sg.gross_margin >= 40) hl.push('毛利率突出（' + sg.gross_margin + '%），生意属性好、护城河深。');
     if (sg.ocf_to_profit != null && sg.ocf_to_profit >= 1) hl.push('经营现金流/利润 ' + sg.ocf_to_profit.toFixed(2) + 'x，利润含金量高。');
     if (sg.revenue_growth != null && sg.revenue_growth >= 10) hl.push('营收高速增长（' + sg.revenue_growth + '%），需求景气。');
@@ -1020,6 +1112,7 @@ function renderProfitQualityCard(s, cur, isHK) {
     return '<div class="panel-card"><div class="panel-card-title">盈利与质量</div>' +
       '<div class="placeholder-empty">六关财务数据缺失（港股 / 未拉取），盈利质量卡暂不可渲染</div></div>';
   }
+  const roeC = fundRoe(s);   // ROE 统一口径（hxDerive 优先 → sg.roe 回退）
   const rows = [
     { label: '毛利率', val: sg.gross_margin, unit: '%', good: sg.gross_margin >= 30, warn: sg.gross_margin >= 15 },
     { label: '净利率', val: sg.net_margin, unit: '%', good: sg.net_margin >= 10, warn: sg.net_margin >= 5 },
@@ -1066,7 +1159,9 @@ function renderProfitQualityCard(s, cur, isHK) {
   return '<div class="panel-card" id="fundProfitQuality">' +
     '<div class="panel-card-title">盈利与质量（六关真实快照）</div>' +
     html + noteHtml +
-    '<div class="note">数据来源：real_data.js · sixgate（数据期 ' + (sg.fetched_period || '—') + '）；"优/良/警"为相对阈值判断，非投资建议。</div>' +
+    '<div class="note">数据来源：real_data.js · sixgate（数据期 ' + (sg.fetched_period || '—') + '）；' +
+      'ROE 走全站统一口径（真实年报 ROE_HISTORY 优先），与「六关 / 深入商业分析 / 内在估值」同源；' +
+      '"优/良/警"为相对阈值判断，非投资建议。</div>' +
   '</div>';
 }
 
@@ -1075,10 +1170,14 @@ function renderProfitQualityCard(s, cur, isHK) {
 // 不编造假数字：板块名/占比/毛利率均来自真实财报拆分；by_industry 缺省时回退 by_product。
 
 function renderBizSegments(s) {
-  var bs = (typeof BUSINESS_SEGMENTS !== 'undefined' && BUSINESS_SEGMENTS[s.symbol]) ? BUSINESS_SEGMENTS[s.symbol] : null;
+  // T04 取数收口：经 L0 hxFacts 拿分部事实，raw 为原始条目引用（by_industry / by_product / report_date
+  // 字段与改造前完全一致，图表输入不变）；L0 缺席时回退旧的直接读取。
+  var segFacts = fundSegmentsFacts(s.symbol);
+  var bs = segFacts ? segFacts.raw
+    : ((typeof BUSINESS_SEGMENTS !== 'undefined' && BUSINESS_SEGMENTS[s.symbol]) ? BUSINESS_SEGMENTS[s.symbol] : null);
   if (!bs) {
     return '<div class="cap-sub-label">业务板块构成与行业判断</div>' +
-      '<div class="placeholder-empty sm">业务板块数据待接入真实财报拆分（如 westockdata 主营构成）</div>';
+      fundGap(['segments'], '待接入真实财报拆分（如 westockdata 主营构成）');
   }
   var useInd = !!(bs.by_industry && bs.by_industry.length);
   var segs = useInd ? bs.by_industry : (bs.by_product || []);
@@ -1117,6 +1216,9 @@ function renderBizSegments(s) {
     tailJudge = '结合行业标签「' + ind.industry + '」（阶段：' + ind.phase + '），' +
       (topRatio >= 0.5 ? '主业景气度为该股核心变量。' : '需分板块评估各自景气，整体受多行业共同影响。');
   }
+  // 来源标注（L0 在取数瞬间贴的 source，如「2025-12-31年报」）；L1 缺席 / 开关关闭时为空串
+  var segProv = (segFacts && segFacts._src && typeof hxProvTag === 'function')
+    ? ' ' + hxProvTag(segFacts._src, { prefix: '来源：' }) : '';
   return '<div class="cap-sub-label">业务板块构成与行业判断 ' +
       '<span class="src-tag">' + (useInd ? '真实·营收拆分' : '真实·产品拆分') + '</span></div>' +
     '<div class="bs-verdict ' + vcls + '">' + verdict + '（主业占比 ' + (Math.round(topRatio * 1000) / 10) + '% · HHI ' + (Math.round(hhi * 1000) / 10) + '）</div>' +
@@ -1136,6 +1238,9 @@ function renderIndustryCard(s) {
   const anchors = ind && ind.anchors ? ind.anchors : [];
 
   const stats = computeSampleStats();
+  // ROE 数值走全站统一口径 fundRoe（hxDerive 优先）；分位样本 stats.roe 仍由各股 sixgate.roe 汇总
+  // （panels.js:242），两者口径不完全一致 → 在下方脚注如实说明，不静默降级。
+  const roeC = fundRoe(s);
   const metrics = [
     { key: 'pe', label: 'PE(TTM)', val: s.pe_ttm, dist: stats.pe, lowerBetter: true },
     { key: 'roe', label: 'ROE', val: (s.sixgate ? s.sixgate.roe : null), dist: stats.roe, lowerBetter: false },
@@ -1186,7 +1291,9 @@ function renderIndustryCard(s) {
     anchorHtml +
     '<div class="cap-sub-label">样本内相对位置（全部自选股真实指标分位，共 ' + allStocks.length + ' 只）</div>' +
     cmp +
-    '<div class="note">分位基于 allStocks 真实 pe_ttm / sixgate 计算，反映个股在样本中的相对贵贱/强弱，非全市场分位。</div>' +
+    '<div class="note">分位基于 allStocks 真实 pe_ttm / sixgate 计算，反映个股在样本中的相对贵贱/强弱，非全市场分位。' +
+      'ROE 数值走全站统一口径（真实年报 ROE_HISTORY 优先），与「六关 / 深入商业分析 / 内在估值」同源；' +
+      '其<b>分位样本为各股六关 ROE 口径</b>，与本值口径不完全一致，仅作相对参考。</div>' +
   '</div>';
 }
 

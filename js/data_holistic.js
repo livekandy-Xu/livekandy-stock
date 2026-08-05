@@ -341,7 +341,8 @@ function hxBuildQuarters(raw) {
       yoyProfit: hxNum(q.yoy_profit),
       freeCashFlowYi: hxNum(q.free_cash_flow_yi),
       assetLiabRatio: hxNum(q.asset_liab_ratio),
-      unconfirmed: q.unconfirmed === true
+      unconfirmed: q.unconfirmed === true,
+      raw: q
     }, src);
   });
 }

@@ -59,6 +59,91 @@ function r2MedianOf(sorted) {
   return n % 2 ? sorted[m] : (sorted[m - 1] + sorted[m]) / 2;
 }
 
+// ---------- T03 · 整体化数据层桥接（L0/L2/L3 → L1） ----------
+// 「关键风险」最多展示条数（其余低频风险不展开，避免叙事块过长）
+var R2_RISK_MAX = 8;
+// 纪律（见 docs/stockinsight-holistic-data-plan.md 方向 1/3/5）：
+//   · 惰性取数：hxFacts 只在渲染函数内部调用，绝不在脚本加载时执行；
+//   · 只读 facts：新增的分析逻辑一律走 facts，不裸读 RESEARCH_REPORTS / ROE_HISTORY 等全局；
+//   · 无源结论禁令：判断性文字必须携带 basedOn，否则改出「数据待补充」。
+// 地基未加载时全部静默回退，保证页面不白屏（旧行为不变）。
+
+// 惰性取事实包；L0 缺席或抛错返回 null
+function r2Facts(s) {
+  if (!s || !s.symbol || typeof hxFacts !== 'function') return null;
+  try { return hxFacts(s.symbol); } catch (e) { return null; }
+}
+
+// 多来源折叠 chip
+function r2Prov(basedOn) {
+  if (typeof hxProvTags !== 'function') return '';
+  return hxProvTags(basedOn);
+}
+
+// 单来源标签
+function r2ProvOne(source, prefix) {
+  if (typeof hxProvTag !== 'function') return '';
+  return hxProvTag(source, { prefix: (prefix == null ? '来源：' : prefix) });
+}
+
+// 统一「数据待补充（缺：XXX）」空态
+function r2Gap(missing, note) {
+  if (typeof hxRenderGap === 'function') return hxRenderGap(missing, note ? { note: note } : null);
+  var labels = (Array.isArray(missing) ? missing : [missing]).map(function (k) {
+    return (typeof HX_KEY_LABEL !== 'undefined' && HX_KEY_LABEL && HX_KEY_LABEL[k]) ? HX_KEY_LABEL[k] : k;
+  }).filter(Boolean);
+  if (!labels.length) return '';
+  return '<div class="hx-gap"><span class="hx-gap-ic" aria-hidden="true">◍</span>' +
+    '<span class="hx-gap-t">数据待补充（缺：' + r2esc(labels.join('、')) + '）</span></div>';
+}
+
+// 事实信封拆包
+function r2Unwrap(fact) {
+  if (typeof hxValueOf === 'function') return hxValueOf(fact);
+  return (fact && typeof fact === 'object' && 'value' in fact) ? fact.value : fact;
+}
+
+// 构造一条来源对象（L0 缺席时退化为普通对象，供 provenance 渲染消费）
+function r2Src(type, ref, date, url, confidence) {
+  if (typeof hxSrc === 'function') return hxSrc(type, ref, date, url, confidence);
+  return { type: type, ref: ref, date: date || null, url: url || null, confidence: confidence || 'medium' };
+}
+
+// 年报口径来源：s.annual_financials 尚未纳入 hxFacts（见文件末「已知限制」），
+// 此处显式声明其真实出处，避免「盈利画像 / 增长画像」成为无源结论。
+function r2AnnualSrc(year) {
+  return r2Src('financial_report', (year ? year + ' ' : '') + '年报（annual_financials）',
+    year ? (year + '-12-31') : null, null, 'high');
+}
+
+// ★ ROE 单一口径收口（方案 3.4 / 痛点 A）
+// 优先 hxDerive('roe')：真实年报 ROE（ROE_HISTORY 东财口径）→ 无则 PB/PE 代理值（低置信）。
+// 回退链仅在 L2 缺席时启用，保证「同一页面只出现一个 ROE 值」。
+// 返回 {value, source, available}
+function r2Roe(s, facts) {
+  var f = facts || r2Facts(s);
+  if (f && typeof hxDerive === 'function') {
+    var d = hxDerive(f, 'roe');
+    if (d && d.value != null) return { value: d.value, source: d.source, available: true };
+  }
+  // L2 缺席时的降级：六关 ROE → PB/PE 代理值
+  if (s && s.sixgate && s.sixgate.roe != null) {
+    return {
+      value: s.sixgate.roe,
+      source: r2Src('financial_report', '六关财务 ROE' + (s.sixgate.fetched_period ? '（' + s.sixgate.fetched_period + '）' : ''), null, null, 'high'),
+      available: true
+    };
+  }
+  if (s && s.pe_ttm > 0 && s.pb > 0) {
+    return {
+      value: Math.round(s.pb / s.pe_ttm * 100 * 100) / 100,
+      source: r2Src('derived', '本地代理值 PB/PE（非年报口径）', null, null, 'low'),
+      available: true
+    };
+  }
+  return { value: null, source: null, available: false };
+}
+
 // =====================================================================
 // 模块1：KPI 快照条（阶段3 — 真实字段 + 年报）
 // =====================================================================
@@ -147,9 +232,11 @@ function r2PeerCompare(s) {
   if (s.pe_ttm != null && s.pe_ttm > 0) {
     rows.push(r2HBar('PE(TTM)', r2f2(s.pe_ttm), percentileRank(stats.pe.sorted, s.pe_ttm), false));
   }
-  // ROE：越高越好
-  if (s.sixgate && s.sixgate.roe != null) {
-    rows.push(r2HBar('ROE', r2f2(s.sixgate.roe) + '%', percentileRank(stats.roe.sorted, s.sixgate.roe), true));
+  // ROE：越高越好。★ 单一口径——与「深入商业分析」同走 r2Roe（hxDerive），
+  // 避免同一页面出现两个不同的 ROE 值（方案 3.4 口径分歧）。
+  var roeU = r2Roe(s);
+  if (roeU.available) {
+    rows.push(r2HBar('ROE', r2f2(roeU.value) + '%', percentileRank(stats.roe.sorted, roeU.value), true));
   }
   // 营收增速：越高越好
   if (s.sixgate && s.sixgate.revenue_growth != null) {
@@ -165,7 +252,12 @@ function r2PeerCompare(s) {
     peersHtml = '<div class="r2-peer-list"><span class="r2-peer-h">同业对标：</span>' +
       ind.peers.map(function (p) { return '<span class="r2-peer-tag">' + r2esc(p) + '</span>'; }).join('') + '</div>';
   }
-  return '<div class="r2-hbar-list">' + rows.join('') + '</div>' + peersHtml +
+  // ROE 口径标注：数值走统一口径，分位样本仍为 sixgate 口径，此处如实说明差异（不静默降级）
+  var roeSrcHtml = roeU.available
+    ? '<div class="note">ROE 口径：' + r2ProvOne(roeU.source) +
+      '（全站统一口径，与下方「深入商业分析」同源）；其分位样本为各股 sixgate ROE，口径与本值不完全一致，仅作相对参考。</div>'
+    : '';
+  return '<div class="r2-hbar-list">' + rows.join('') + '</div>' + peersHtml + roeSrcHtml +
     '<div class="note">分位基于当前全部自选股（共 ' + (stats.pe.n || 0) + ' 只含有效指标）真实 pe_ttm / sixgate 指标实时计算，反映个股在样本中的相对贵贱/强弱，<b>非全市场分位</b>。同业对标公司名来自 INDUSTRY_DATA（真实公开信息）。</div>';
 }
 
@@ -226,7 +318,10 @@ function r2BizNarrative(s, seg, moatStars) {
     }
     if (lastY.revenue > 0) netMargin = lastY.profit / lastY.revenue * 100;
   }
-  var roe = (s.pe_ttm > 0 && s.pb > 0) ? s.pb / s.pe_ttm * 100 : null;
+  // ★ ROE 改走单一口径 hxDerive（真实年报优先 / 代理值兜底），不再就地推导 pb/pe（方案 3.4）
+  var facts = r2Facts(s);
+  var roeU = r2Roe(s, facts);
+  var roe = roeU.value;
   // 业务结构集中度（真实分部）
   var topRatio = 0, topName = '';
   if (seg && seg.by_product && seg.by_product.length) {
@@ -269,6 +364,75 @@ function r2BizNarrative(s, seg, moatStars) {
   if (revCagr != null && revCagr < 0) risks.push('营收承压：近 ' + years.length + '年 CAGR ' + revCagr.toFixed(1) + '%');
   if (risks.length === 0) risks.push('未见显著结构性风险（基于当前分部与盈利结构）');
 
+  // ---------- 关键风险：多研报综合提取（方向 2） ----------
+  // 原实现为「分部/净利率阈值硬编码 + 无源兜底句」，现改为：
+  //   ① 机构风险：hxSynthesizeRisks 归一→白名单→去重→计次→排序，每条自带 basedOn；
+  //   ② 结构风险：一律从 facts 派生（分部集中度 / 营收趋势），同样携带来源；
+  //   ③ 二者皆空：出统一「数据待补充（缺：研报风险点）」，**不再输出任何无源断言**。
+  var riskItems = [];   // {text, prov, weight}
+
+  // ① 机构风险（多研报合成）
+  if (facts && typeof hxSynthesizeRisks === 'function') {
+    var synth = hxSynthesizeRisks(facts, { window: '12m', minWeight: 1, maxItems: R2_RISK_MAX });
+    for (var ri = 0; ri < synth.length; ri++) {
+      var c = synth[ri];
+      if (!c.basedOn || !c.basedOn.length) continue;   // 无源结论禁令（双保险）
+      riskItems.push({
+        text: c.text,
+        weight: c.weight || 1,
+        prov: r2Prov(c.basedOn)
+      });
+    }
+  }
+
+  // ② 结构性风险（只从 facts 派生，保证可回溯）
+  if (facts && typeof hxDerive === 'function') {
+    var topD = hxDerive(facts, 'top_segment_ratio');
+    if (topD && topD.value != null && topD.value >= 0.7) {
+      var segTop = (facts.segments && facts.segments.items && facts.segments.items.length)
+        ? (r2Unwrap(facts.segments.items[0]) || {}) : {};
+      riskItems.push({
+        text: '业务集中：' + (segTop.name || topName || '核心主业') + ' 占营收 ' +
+          (topD.value * 100).toFixed(0) + '%，单一行业/客户波动敏感',
+        weight: 1,
+        prov: r2Prov([topD.source])
+      });
+    }
+  }
+  if (facts && typeof hxTrendOf === 'function') {
+    var trR = hxTrendOf(facts, 'revenue');
+    if (trR && trR.available && trR.direction === 'down' && trR.basedOn && trR.basedOn.length) {
+      riskItems.push({ text: '营收承压：' + trR.text, weight: 1, prov: r2Prov(trR.basedOn) });
+    }
+    var trP = hxTrendOf(facts, 'profit');
+    if (trP && trP.available && trP.direction === 'down' && trP.basedOn && trP.basedOn.length) {
+      riskItems.push({ text: '盈利承压：' + trP.text, weight: 1, prov: r2Prov(trP.basedOn) });
+    }
+  }
+
+  // ③ 渲染：有则逐条挂来源，无则统一待补充（绝不输出「未见显著结构性风险」这类无源断言）
+  var riskHtml;
+  if (riskItems.length) {
+    riskHtml = '<ul class="r2-biz-risk-list">' + riskItems.map(function (it) {
+      var w = (it.weight > 1) ? '<span class="r2-biz-risk-w">提及 ' + it.weight + ' 次</span>' : '';
+      return '<li class="r2-biz-risk-li">' +
+        '<span class="r2-biz-risk-t">' + r2esc(it.text) + '</span>' + w + it.prov +
+        '</li>';
+    }).join('') + '</ul>';
+  } else {
+    riskHtml = r2Gap(['riskPoints'], '该股研报未解析出风险点，且分部/季报未触发结构性风险信号');
+  }
+
+  // ---------- 其余画像行：逐行挂来源（无源不得进 UI） ----------
+  var lastYear = years.length ? years[years.length - 1] : null;
+  var annSrc = r2AnnualSrc(lastYear);
+  var segSrcHtml = (facts && facts.segments && facts.segments._src)
+    ? r2Prov([facts.segments._src])
+    : (seg && seg.report_date ? r2Prov([r2Src('financial_report', seg.report_date + '分部披露', seg.report_date, null, 'high')]) : '');
+  var annProvHtml = (lastYear != null) ? r2Prov([annSrc]) : '';
+  var roeProvHtml = roeU.available ? r2Prov([roeU.source]) : '';
+
+  // [标签, 文本, 来源HTML]；来源为空的行说明其依赖数据缺失，文本本身已是「数据缺失」提示
   var rows = [
     ['商业模式', archetype],
     ['盈利画像', profTxt],
@@ -280,9 +444,13 @@ function r2BizNarrative(s, seg, moatStars) {
     '<div class="r2-biz-narr-h">深入商业分析（程序化定性 · 真实数据驱动）</div>' +
     '<div class="r2-biz-narr-grid">' + rows.map(function (r) {
       return '<div class="r2-biz-narr-row"><span class="r2-biz-narr-k">' + r2esc(r[0]) + '</span>' +
-        '<span class="r2-biz-narr-v">' + r2esc(r[1]) + '</span></div>';
-    }).join('') + '</div>' +
-    '<div class="note">以上为基于真实财报分部、净利率、营收 CAGR、ROE 与六关护城河星的程序化推断（非 LLM 生成），不构成投资建议。' +
+        '<span class="r2-biz-narr-v">' + r2esc(r[1]) + (r[2] || '') + '</span></div>';
+    }).join('') +
+      '<div class="r2-biz-narr-row"><span class="r2-biz-narr-k">关键风险</span>' +
+      '<span class="r2-biz-narr-v">' + riskHtml + '</span></div>' +
+    '</div>' +
+    '<div class="note">商业模式 / 盈利画像 / 增长画像 / 护城河为基于真实财报分部、净利率、营收 CAGR 与统一口径 ROE 的程序化推断（非 LLM 生成），不构成投资建议。' +
+    '关键风险来自多份机构研报的风险点合成（归一去重后按被提及次数排序）与财报派生信号，每条均可点击来源回溯。' +
     '护城河具体类型（品牌/网络/转换成本/规模）与战略趋势建议接入 LLM 或人工深度研判。</div>' +
     '</div>';
 }
@@ -362,9 +530,36 @@ function r2Consensus(s) {
     return c.actual ? cell(c.yoy, true, '%') : cell(null, false);
   }).join('') + '</tr>';
 
+  // 一致预期摘要：从 hxFacts 研报源探测真实一致预期字段（目标价 / 空间 / 评级），逐条标来源；
+  // 逐年营收/净利/EPS 预测不在当前数据集中，保留「待接入」（绝不编造）。
+  var consHtml = '';
+  if (facts && facts.consensus) {
+    var c0 = facts.consensus;
+    var repN = (facts.reports && facts.reports.length) ? facts.reports.length : 0;
+    var cConf = (c0.targetPrice && c0.targetPrice.confidence) ? c0.targetPrice.confidence : 'medium';
+    var cSrc = r2Src('research_report', '研报一致预期（聚合 ' + repN + ' 份机构研报）', c0.lastUpdated || null, null, cConf);
+    var tp = (c0.targetPrice && c0.targetPrice.value != null)
+      ? '<span class="r2-consensus-kv"><b>一致目标价</b>' + s.currency + r2f2(c0.targetPrice.value) + '</span>'
+      : '';
+    var up = (c0.upside && c0.upside.value != null)
+      ? '<span class="r2-consensus-kv"><b>预期空间</b>' + r2pct(c0.upside.value * 100) + '</span>'
+      : '';
+    var rating = (c0.ratingDist && c0.ratingDist.length)
+      ? '<span class="r2-consensus-kv"><b>评级分布</b>' + c0.ratingDist.map(function (r) { return r.label + ' ' + r.weight + '%'; }).join(' / ') + '</span>'
+      : '<span class="r2-consensus-kv"><b>评级分布</b>暂无</span>';
+    var updated = c0.lastUpdated ? ('，截至 ' + c0.lastUpdated) : '';
+    consHtml = '<div class="r2-consensus-summary">' +
+      '<div class="r2-consensus-h">一致预期摘要（真实研报聚合）</div>' +
+      '<div class="r2-consensus-kvs">' + tp + up + rating + '</div>' +
+      '<div class="note">目标价 / 预期空间来自研报一致预期聚合（' + repN + ' 份机构研报' + updated + '），评级分布为空时标注「暂无」。前瞻逐年的营收/净利/EPS 预测不在当前数据集中，保留「待接入」。</div>' +
+      r2Prov([cSrc]) +
+      '</div>';
+  }
+
   return '<div class="r2-table-wrap"><table class="r2-table"><thead><tr><th>指标</th>' + headCells + '</tr></thead>' +
     '<tbody>' + revRow + profRow + epsRow + yoyRow + '</tbody></table></div>' +
-    '<div class="note">实际列（A）来自年报真实营收/净利，EPS=净利/总股本，YoY 为同比。前瞻列（E）为分析师一致预期，<b>当前未接入一致预期数据源，标注「待接入」</b>，绝不编造预测值。接数后由真实预期填充。</div>';
+    '<div class="note">实际列（A）来自年报真实营收/净利，EPS=净利/总股本，YoY 为同比。前瞻列（E）为分析师逐年营收/净利/EPS 预测，<b>当前数据集未含逐年一致预期，保留「待接入」</b>，绝不编造预测值。接数后由真实预期填充。</div>' +
+    consHtml;
 }
 
 // =====================================================================
@@ -400,14 +595,17 @@ function r2EarningsCheck(s) {
   var qualRows = [];
   if (six.gross_margin != null) qualRows.push(['毛利率', r2f2(six.gross_margin) + '%']);
   if (six.net_margin != null) qualRows.push(['净利率', r2f2(six.net_margin) + '%']);
-  if (six.roe != null) qualRows.push(['ROE', r2f2(six.roe) + '%']);
+  // ROE 统一口径（方案 3.4）：走 r2Roe → hxDerive，与「同业对比 / 深入商业分析」同源，
+  // 保证同一基本面页面只出现一个 ROE 值（不再与 sixgate.roe 并存两个口径）
+  var roeU2 = r2Roe(s);
+  if (roeU2.available) qualRows.push(['ROE', r2f2(roeU2.value) + '%']);
   if (six.ocf_to_profit != null) qualRows.push(['经营现金流/净利', r2f2(six.ocf_to_profit)]);
   var qualHtml = qualRows.length ? '<div class="r2-ec-qual">' + qualRows.map(function (q) {
     return '<span class="r2-ec-q"><b>' + q[0] + '</b>' + q[1] + '</span>';
   }).join('') + '</div>' : '';
 
   return '<div class="r2-ec-cards">' + card1 + card2 + '</div>' + qualHtml +
-    '<div class="note">「超预期/不及预期」为<b>实际增速 vs allStocks 样本中位数</b>的程序化代理（阈值 ±2pct），<b>非 vs 分析师一致预期</b>（一致预期数据源待接入）。毛利率/净利率/ROE/现金流为年报真实指标。判定仅供横向比较，不构成买卖建议。</div>';
+    '<div class="note">「超预期/不及预期」为<b>实际增速 vs allStocks 样本中位数</b>的程序化代理（阈值 ±2pct），<b>非 vs 分析师一致预期</b>：卖方一致预期目前<b>已接入目标价与预期空间</b>（见「一致预期」卡，来自真实研报汇总），但<b>逐年营收 / 净利 / EPS 预测值</b>暂无可用数据源，因此无法据此做真正的「超/不及预期」判定。毛利率/净利率/ROE/现金流为年报真实指标。判定仅供横向比较，不构成买卖建议。</div>';
 }
 
 // =====================================================================
