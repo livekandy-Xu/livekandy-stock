@@ -1,4 +1,4 @@
-// Auto-generated real stock data - 2026-08-03 01:22
+// Auto-generated real stock data - 2026-08-05 00:06
 const REAL_STOCK_DATA = [
   {
     "id": "1",
@@ -43384,10 +43384,6 @@ const REAL_STOCK_DATA = [
       "2024": {
         "revenue": 392.41,
         "profit": 95.68
-      },
-      "2023": {
-        "revenue": 403.41,
-        "profit": 97.0
       }
     },
     "sixgate": {
