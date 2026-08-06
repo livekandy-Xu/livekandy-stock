@@ -316,7 +316,13 @@ function hxBuildSegments(raw) {
   return { reportDate: reportDate, kind: kind, items: items, raw: raw, _src: src };
 }
 
-/** 单季财报 → 按 report_date 降序 + 贴源 */
+/**
+ * 单季财报 → 按 report_date 降序 + 贴源。
+ * 形态兼容（{meta,bySymbol} / 直挂数组）已在 hxProbeQuarters 收口，调用方一律不再自行判形态。
+ * ⚠️ value.raw 为**原始行对象的引用**（T04 追加，只增不改）：归一化字段只覆盖常用项，
+ *    现金流量（net_cash_flow_*_yi / capex_yi / free_cash_flow_yi）等长尾字段不逐个搬运，
+ *    图表类消费方（panels_fund）经 raw 读原始行即可，避免 L1 回到裸读全局。
+ */
 function hxBuildQuarters(raw) {
   if (!raw) return null;
   const list = raw.filter(function (r) { return r && typeof r === 'object'; });
