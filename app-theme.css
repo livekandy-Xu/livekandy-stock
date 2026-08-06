@@ -284,8 +284,38 @@ body{ background:var(--bg); color:var(--text); font-family:var(--sans); font-siz
 .skel-chart-label,.skel-cap,.skel-volume{ color:var(--faint); }
 .placeholder-empty,.placeholder-empty.sm{ background:var(--surface-tint); border:1px dashed var(--border); color:var(--faint); }
 .note{ color:var(--faint); }
+
+/* ---------- 统一「数据缺失 / 数据不足」诚实标注 ---------- */
+.data-note{ display:flex; gap:9px; align-items:flex-start; padding:10px 12px; margin:9px 0;
+  border-radius:var(--radius-sm); border:1px solid var(--border-strong);
+  font-size:12.5px; line-height:1.55; box-sizing:border-box; }
+.data-note .dn-ic{ flex:0 0 auto; font-size:14px; line-height:1.4; margin-top:.5px; }
+.data-note .dn-body{ min-width:0; }
+.data-note .dn-t{ font-weight:700; color:var(--ink); margin-bottom:2px; }
+.data-note .dn-b{ color:var(--ink-soft); }
+.data-note .dn-b b, .data-note .dn-b strong{ color:var(--ink); font-weight:700; }
+/* warn：橙色，需主动告知（某维度确无数据 / 年份不足） */
+.data-note-warn{ background:var(--tint-gold-2); border-color:#E9C79A; }
+.data-note-warn .dn-ic{ color:#9A5B12; }
+/* info：暖金，说明性补充 */
+.data-note-info{ background:var(--surface-tint-2); border-color:var(--border-strong); }
+.data-note-info .dn-ic{ color:var(--gold); }
+/* missing：灰，缺数据（已查询但无返回） */
+.data-note-missing{ background:var(--surface-tint); border-color:var(--border); }
+.data-note-missing .dn-ic{ color:var(--faint); }
 .src-note{ color:var(--muted); padding:6px 10px; margin:6px 0; word-break:break-word; box-sizing:border-box; }
 .src-note b{ color:var(--ink); }
+/* ===== 详情页 Tab 分组容器（按规划框架：综合/分项、价格/指标/资金/基本面映射、真实/样本） ===== */
+.detail-group{ margin:14px 0; }
+.detail-group-h{ display:flex; align-items:baseline; gap:8px; margin:2px 0 9px; padding-left:11px;
+  border-left:4px solid #B8893A; font-size:14.5px; font-weight:700; color:#1B2A4A; }
+.detail-group-h .gh-sub{ font-size:11px; font-weight:400; color:#8A8276; }
+/* 真实组（实时/有源）：墨蓝竖条 */
+.detail-group.real > .detail-group-h{ border-left-color:#1B2A4A; }
+/* 样本组（样本·非实时）：暖橙竖条 + 浅暖底 */
+.detail-group.sample{ background:#FBF6EC; border:1px solid #EFE2CC; border-radius:10px; padding:12px 12px 4px; margin:14px 0; }
+.detail-group.sample > .detail-group-h{ border-left-color:#B8893A; color:#B0894A; }
+.detail-group.sample .panel-card{ background:#FFFDF8; }
 
 /* ===== 融资融券卡（T4） ===== */
 .margin-card{ box-sizing:border-box; }
@@ -1508,6 +1538,34 @@ body{ font-kerning:normal; text-rendering:optimizeLegibility; font-optical-sizin
 }
 .rt-init-btn:hover{ background:var(--gold-strong); border-color:var(--gold-strong); }
 
+/* 研报跟踪：最后抓取时间 + 单股抓取按钮 + 全局补齐 */
+.rt-meta-row{ display:flex; align-items:center; gap:10px; margin:0 0 10px; flex-wrap:wrap; }
+.rt-lastfetch{ font-size:12px; color:var(--muted); }
+.rt-lastfetch .rt-lf-label{ color:var(--faint); }
+.rt-lastfetch b{ color:var(--ink-soft); font-family:var(--mono); font-weight:600; }
+.rt-fetch-btn{
+  font-size:12px; font-weight:600; color:var(--gold-strong);
+  background:var(--surface-tint); border:1px solid rgba(176,125,30,.35);
+  border-radius:8px; padding:4px 12px; cursor:pointer; transition:all .14s ease; margin-left:auto;
+}
+.rt-fetch-btn:hover:not(:disabled){ background:var(--gold-soft); border-color:var(--gold); }
+.rt-fetch-btn:disabled{ opacity:.6; cursor:default; }
+.rt-global-row{ margin-top:12px; padding-top:10px; border-top:1px dashed var(--border); }
+.rt-update-all-btn{
+  width:100%; font-size:12.5px; font-weight:600; color:var(--gold-strong);
+  background:var(--gold-soft); border:1px solid rgba(176,125,30,.3);
+  border-radius:8px; padding:8px 12px; cursor:pointer; transition:all .14s ease;
+}
+.rt-update-all-btn:hover{ background:var(--gold); color:#fff; border-color:var(--gold); }
+
+/* 卖方一致预期卡（目标价 / 预期空间） */
+.ss-consensus{ display:flex; flex-direction:column; gap:6px; margin:4px 0 2px; }
+.ss-row{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.ss-k{ font-size:12.5px; color:var(--muted); }
+.ss-v{ font-size:14px; font-weight:600; color:var(--ink-soft); font-family:var(--mono); }
+.ss-v.up{ color:var(--up); }
+.ss-v.down{ color:var(--down); }
+
 /* 共识汇总条（CSS Grid 3 列：左=目标价+上涨空间 / 中=评级分布+趋势 / 右=数据源+说明） */
 .rt-consensus{
   background:var(--surface-tint); border:1px solid var(--border);
@@ -2006,93 +2064,6 @@ body{ font-kerning:normal; text-rendering:optimizeLegibility; font-optical-sizin
 
 @media (max-width:900px){
   .rn-form{ grid-template-columns:1fr; }
-}
-
-/* ============================================================
-   核心业务结构与增长概览 (.bs-*) —— 内在估值 Tab · 只读模块
-   配套 js/business_structure.js，渲染容器 #bizStructureBox。
-   视觉密度对齐 .rn-* / .rt-table：暖白浅底 + 琥珀金描边。
-   ============================================================ */
-#bizStructureBox .bs-sub{
-  font-size:11.5px; color:var(--muted); font-family:var(--mono);
-  margin:-2px 0 10px; letter-spacing:.2px;
-}
-
-/* —— 增长概览行 —— */
-#bizStructureBox .bs-growth-row{
-  display:flex; align-items:baseline; flex-wrap:wrap; gap:8px;
-  padding:8px 12px; margin-bottom:10px;
-  background:var(--surface-warm); border:1px solid var(--gold-soft);
-  border-left:3px solid var(--gold); border-radius:var(--radius-sm);
-}
-#bizStructureBox .bs-growth-k{ font-size:12px; font-weight:600; color:var(--muted); }
-#bizStructureBox .bs-growth-v{ font-size:16px; font-weight:700; font-family:var(--mono); line-height:1.2; }
-/* 语义色：正增长绿 / 负增长红（复用主题涨跌色变量；
-   如需改回本项目 A股「红涨绿跌」口径，互换下面两行的颜色即可） */
-#bizStructureBox .bs-pos{ color:var(--down); }
-#bizStructureBox .bs-neg{ color:var(--up); }
-#bizStructureBox .bs-flat{ color:var(--faint); }
-#bizStructureBox .bs-growth-meta{ font-size:11px; color:var(--faint); font-family:var(--mono); }
-
-/* —— 业务结构表 —— */
-#bizStructureBox .bs-table-wrap{ width:100%; overflow-x:auto; }
-#bizStructureBox .bs-table{ width:100%; border-collapse:collapse; font-size:12px; }
-#bizStructureBox .bs-table th, #bizStructureBox .bs-table td{
-  padding:6px 10px; text-align:left; vertical-align:middle;
-  border-bottom:1px solid var(--table-line);
-}
-#bizStructureBox .bs-table thead th{
-  font-size:11px; font-weight:700; color:var(--muted); white-space:nowrap;
-  background:var(--surface-tint-2); border-bottom:1px solid var(--border-strong);
-}
-#bizStructureBox .bs-table tbody tr:last-child td{ border-bottom:none; }
-#bizStructureBox .bs-table tbody tr:hover{ background:var(--row-hover); }
-#bizStructureBox .bs-table .bs-num{ text-align:right; white-space:nowrap; }
-#bizStructureBox .bs-table .bs-name{
-  color:var(--ink); font-weight:600; min-width:120px;
-  word-break:break-word; overflow-wrap:anywhere;
-}
-#bizStructureBox .bs-mono{ font-family:var(--mono); }
-
-/* 占比内联条 */
-#bizStructureBox .bs-ratio-cell{ display:inline-flex; align-items:center; gap:8px; justify-content:flex-end; }
-#bizStructureBox .bs-bar{
-  display:inline-block; width:56px; height:5px; flex:0 0 auto;
-  background:var(--tint-muted); border-radius:3px; overflow:hidden;
-}
-#bizStructureBox .bs-bar-in{ display:block; height:100%; background:var(--gold); border-radius:3px; }
-
-/* —— 业务特点与增长驱动 —— */
-#bizStructureBox .bs-subsection{ margin-top:12px; padding-top:10px; border-top:1px dashed var(--border); }
-#bizStructureBox .bs-sub-h{ font-size:12.5px; font-weight:700; color:var(--gold-strong); margin-bottom:4px; }
-#bizStructureBox .bs-src{ font-size:11px; color:var(--faint); font-family:var(--mono); margin-bottom:6px; }
-#bizStructureBox .bs-drive-text{
-  font-size:12.5px; color:var(--ink); line-height:1.75;
-  padding:8px 10px; background:var(--surface-tint); border:1px solid var(--border);
-  border-radius:var(--radius-sm); word-break:break-word; overflow-wrap:anywhere;
-}
-#bizStructureBox .bs-risk{ margin-top:8px; }
-#bizStructureBox .bs-risk-h{
-  font-size:10.5px; font-weight:700; letter-spacing:.5px;
-  color:var(--muted); margin-bottom:4px;
-}
-#bizStructureBox .bs-risk-list{ margin:0; padding-left:18px; }
-#bizStructureBox .bs-risk-list li{
-  font-size:12px; color:var(--ink-soft); line-height:1.7;
-  word-break:break-word; overflow-wrap:anywhere;
-}
-
-/* —— 空态 —— */
-#bizStructureBox .bs-empty{
-  font-size:12px; color:var(--faint); text-align:center;
-  padding:16px 10px; background:var(--surface-tint);
-  border:1px dashed var(--border-strong); border-radius:var(--radius-sm);
-}
-#bizStructureBox .bs-empty-sm{ font-size:12px; color:var(--faint); padding:6px 0; }
-
-@media (max-width:900px){
-  #bizStructureBox .bs-bar{ display:none; }
-  #bizStructureBox .bs-table th, #bizStructureBox .bs-table td{ padding:6px 6px; }
 }
 
 /* ============================================================

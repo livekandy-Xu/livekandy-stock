@@ -29,7 +29,6 @@ const NOTE_MODULE_JUMP = {
   sixgate:      { fn: 'showDetail', tab: 'fund', section: 'fundSixgate' },
   sotp:         { fn: 'showDetail', tab: 'intrinsic', section: 'sotpBox' },
   sentiment:    { fn: 'showDetail', tab: 'sent' },
-  policy:       { fn: 'showDetail', tab: 'fund', section: 'fundPolicyCard' },
   us_policy:    { fn: 'showUSPolicy' },
   macro:        { fn: 'showMacro' },
   macro_growth: { fn: 'showMacro', arg: 'china' },

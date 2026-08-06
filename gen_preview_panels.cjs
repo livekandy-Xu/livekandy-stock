@@ -58,7 +58,7 @@ function renderStock(s) {
   let fund = els['tab-fund']._html;
   let sent = els['tab-sent']._html;
   tech = inlineSubs(tech, ['kpiStripBox','monthlyMiniBox','industryTrendBox','fundFlowBox']);
-  fund = inlineSubs(fund, ['bizModelBox','earningsCheckBox','peerCompareBox','consensusBox','sellsideBox']);
+  fund = inlineSubs(fund, ['bizModelBox','earningsCheckBox','peerCompareBox','consensusBox']);
   return { intrinsic, tech, fund, sent };
 }
 

@@ -1370,13 +1370,41 @@ function renderTechPanel(s) {
     : '';
   el.innerHTML =
     renderSectionNav('techNav', TECH_NAV_ITEMS) +
-    '<div id="techGauge">' + gaugeHTML + '</div>' +
     '<div class="section-title">技术面</div>' +
-    momentumHTML +
-    rangeHTML +
-    '<div id="marginBox">' + renderMarginCard(s) + '</div>' +
-    '<div id="techCapital">' + capitalHTML + '</div>' +
-    '<div id="techSignals">' + signalsHTML + '</div>' + techTail;
+    // 评估层
+    '<div class="detail-group">' +
+      '<div class="detail-group-h">评估 <span class="gh-sub">总体技术评估</span></div>' +
+      '<div id="techGauge">' + gaugeHTML + '</div>' +
+      '<div id="kpiStripBox" class="section-box" style="margin-bottom:12px"></div>' +
+    '</div>' +
+    // 价格层
+    '<div class="detail-group">' +
+      '<div class="detail-group-h">价格层 <span class="gh-sub">52周区间 · 月线 · 5年PE</span></div>' +
+      rangeHTML +
+      '<div id="monthlyMiniBox" class="section-box" style="margin-bottom:12px"></div>' +
+      '<div id="techPeBox" class="section-box" style="margin-bottom:12px"></div>' +
+    '</div>' +
+    // 指标层
+    '<div class="detail-group">' +
+      '<div class="detail-group-h">指标层 <span class="gh-sub">动量 · 技术方向信号</span></div>' +
+      momentumHTML +
+      '<div id="techSignals">' + signalsHTML + '</div>' +
+    '</div>' +
+    // 资金层
+    '<div class="detail-group">' +
+      '<div class="detail-group-h">资金层 <span class="gh-sub">融资融券 · 买卖资金 · 股东结构</span></div>' +
+      '<div id="marginBox">' + renderMarginCard(s) + '</div>' +
+      '<div id="techCapital">' + capitalHTML + '</div>' +
+      '<div id="holderStructBox" class="section-box" style="margin-bottom:12px"></div>' +
+    '</div>' +
+    // 基本面映射层
+    '<div class="detail-group">' +
+      '<div class="detail-group-h">基本面映射 <span class="gh-sub">价格vs营收净利 · 价格vs行业增长/通胀 · 行业增长 · CPI</span></div>' +
+      '<div id="techPriceFund">' + renderTechPriceFundChart(s) + '</div>' +
+      '<div id="techPriceInd">' + renderTechPriceIndustryChart(s) + '</div>' +
+      '<div id="techGrowth">' + renderIndustryGrowthCard(s) + '</div>' +
+      '<div id="techCpi">' + ((typeof renderCPICard === 'function') ? renderCPICard(s) : '') + '</div>' +
+    '</div>';
   rsRenderSubset(s, TECH_MODULES);
   // 股东结构卡（技术面新增）：演示数据先同步渲染，再异步尝试真实 akshare 回填
   var hsBox = document.getElementById('holderStructBox');

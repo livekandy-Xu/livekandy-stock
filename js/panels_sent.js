@@ -263,6 +263,7 @@ function renderNewsModule(s) {
     '<div class="nc-pills">' + pills + '</div>' +
     listHTML +
     '<div class="src-note">数据来源：<b>新闻聚合（EastMoney），非百度官方指数</b> · 仅聚合报道量，不区分正负面。</div>' +
+    sentHtml +
     '</div>';
 }
 
@@ -337,20 +338,6 @@ function renderSentimentPanel(s) {
     } else {
       heatHTML += '<div class="placeholder-empty sm">未进入东财人气榜 TOP（非数据缺失，该榜仅覆盖高关注个股）</div>';
     }
-    // 雪球/股吧帖子量（样本数据，非真实源，明确标注）
-    if (hd.xueqiu) { heatHTML += '<div class="cap-sub-label">雪球帖子量（近30天·样本） <span class="src-tag sample">样本</span></div>' + renderOpinionTrendSVG(hd.xueqiu); }
-    if (hd.guba) { heatHTML += '<div class="cap-sub-label">东方财富股吧帖子量（近30天·样本） <span class="src-tag sample">样本</span></div>' + renderOpinionTrendSVG(hd.guba); }
-    // 小红书 / 抖音 / 百度 社媒平台热度（真实快照·非实时；无免费接口则待接入，见 social_data.js）
-    // 注意：键名须与 social_data.js 的 schema 对齐（xiaohongshu / douyin / baidu）
-    var soc = { xhs: sd.social && sd.social.xiaohongshu, dy: sd.social && sd.social.douyin, bd: sd.social && sd.social.baidu };
-    var socAny = !!(soc.xhs || soc.dy || soc.bd);
-    // 小红书 / 抖音 / 百度 社媒热度：真实快照缺失，统一「待接入」；可折叠避免误读为已接入。
-    heatHTML += '<details class="op-social-details"><summary>社媒平台（小红书 / 抖音 / 百度）热度</summary>' +
-      renderSocialPlatformCard('小红书', 'xhs', soc.xhs) +
-      renderSocialPlatformCard('抖音', 'dy', soc.dy) +
-      renderSocialPlatformCard('百度', 'bd', soc.bd) +
-      (socAny ? '' : '<div class="placeholder-empty sm">社交平台（小红书 / 抖音 / 百度）当前均无可用数据：百度指数明确屏蔽金融类关键词，小红书 / 抖音需登录签名且反爬，已统一以「待接入」呈现；真实数据需后端抓取或官方数据合作后写入 social_data.js。</div>') +
-      '</details>';
     // 社媒多空
     if (hd.socialBullBear) {
       heatHTML += '<div class="cap-sub-label">社媒多空情绪</div>' +
@@ -383,27 +370,7 @@ function renderSentimentPanel(s) {
   var newsHTML = '<div class="panel-card" id="sentNews"><div class="panel-card-title">相关新闻' + (newsIsLive ? '' : sampleBadge) + '</div>' +
     (newsItems || '<div class="placeholder-empty sm">待接入新闻源</div>') + '</div>';
 
-  // 5. 研报摘要
-  var reportItems = (sd.reports || []).slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); }).map(function (r) {
-    return '<div class="op-report-item"><div class="op-report-head"><span class="op-rating ' + opRatingClass(r.rating) + '">' + opEsc(r.rating) + '</span>' +
-      '<span class="op-report-title">' + opEsc(r.title) + '</span></div>' +
-      '<div class="op-report-meta">机构：' + opEsc(r.broker) + ' · 目标价：' + (r.target_price != null ? '¥' + r.target_price : '—') + ' · ' + opEsc(r.date) + '</div>' +
-      '<div class="op-report-sum">' + opEsc(r.summary || '') + '</div></div>';
-  }).join('');
-  var reportHTML = '<div class="panel-card" id="sentReports"><div class="panel-card-title">研报摘要（近 30 天）' + sampleBadge + '</div>' +
-    (reportItems || '<div class="placeholder-empty sm">待接入券商研报</div>') + '</div>';
-
-  // 6. 舆论事件标注
-  var eventItems = (sd.events || []).slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); }).map(function (e) {
-    var sev = e.severity === 'high' ? 'op-ev-high' : 'op-ev-mid';
-    return '<div class="op-event-item ' + sev + '"><span class="op-event-date">' + opEsc(e.date) + '</span>' +
-      '<span class="op-event-type">' + opEsc(e.type) + '</span>' +
-      '<span class="op-event-title">' + opEsc(e.title) + '</span></div>';
-  }).join('');
-  var eventHTML = '<div class="panel-card" id="sentEvents"><div class="panel-card-title">舆论事件标注' + sampleBadge + '</div>' +
-    (eventItems || '<div class="placeholder-empty sm">暂无重大舆论事件</div>') + '</div>';
-
-  // 7. 关联名人言论（样本 + 名人模块关联）
+  // 5. 关联名人言论（样本 + 名人模块关联）
   var agg = ss.agg; var celebMerged = ss.celebMerged || [];
   var vclsShort = agg ? agg.vcls.replace('cel-agg-', '') : 'none';
   var aggHTML = '';
@@ -429,9 +396,20 @@ function renderSentimentPanel(s) {
   var celebHTML = '<div class="panel-card" id="sentCeleb"><div class="panel-card-title">关联名人言论<span class="example-badge">来自名人模块</span>' + sampleBadge + '</div>' +
     aggHTML + (celebItems || '<div class="placeholder-empty sm">暂无关联到该股票的名人观点</div>') + '</div>';
 
-  // 8. 公司管理层公开言论（数据：window.MANAGEMENT_SPEECHES）
+  // 6. 公司管理层公开言论（数据：window.MANAGEMENT_SPEECHES）
   var mgmtHTML = renderManagementSpeeches(s, mgmtList);
 
+  var realGroupHTML =
+    '<div class="detail-group real">' +
+      '<div class="detail-group-h">真实组 <span class="gh-sub">实时 / 有源数据</span></div>' +
+      heatHTML + renderNewsModule(s) + newsHTML +
+      (typeof renderResearchTrackCard === 'function' ? renderResearchTrackCard(s) : '') +
+    '</div>';
+  var sampleGroupHTML =
+    '<div class="detail-group sample">' +
+      '<div class="detail-group-h">样本组 <span class="gh-sub">样本 · 非实时（公开报道整理）</span></div>' +
+      celebHTML + mgmtHTML +
+    '</div>';
   el.innerHTML = renderSectionNav('sentNav', SENT_NAV_ITEMS) +
     '<div class="section-title">情绪面</div>' +
     '<div class="src-note">数据来源：<b>新闻（部分实时·东财）/ 名人言论</b> 取自样本舆论（<code>OPINION_DATA</code>·离线）· <b>热度</b> 取自真实数据（东方财富·换手率/成交量/人气榜）· <b>研报</b> 见「研报跟踪」（真实）</div>' +

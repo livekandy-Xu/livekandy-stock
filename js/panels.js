@@ -98,6 +98,23 @@ function fmtNum(v) {
   return (Math.round(v * 100) / 100).toString();
 }
 
+// ============= 统一「数据缺失 / 数据不足」诚实标注组件 =============
+// 用于把"取不到数据 / 年份不够"明确告知用户，而非干巴巴的"缺失"。
+// level: 'warn'   橙色，需主动告知（如某维度确无数据 / 年份不足）
+//        'info'   暖金，说明性补充（如口径提示）
+//        'missing' 灰，缺数据（已查询但无返回，区别于未加载）
+// title 可选小标题；body 说明文案（可含 HTML）。
+function dataNote(body, level, title) {
+  level = level || 'warn';
+  var ic = level === 'missing' ? '⊘' : (level === 'info' ? 'ⓘ' : '⚠');
+  var html = '<div class="data-note data-note-' + level + '">' +
+    '<span class="dn-ic" aria-hidden="true">' + ic + '</span>' +
+    '<div class="dn-body">';
+  if (title) html += '<div class="dn-t">' + title + '</div>';
+  html += '<div class="dn-b">' + body + '</div></div></div>';
+  return html;
+}
+
 // 六关状态 → 中文
 
 function statusText(st) {
@@ -169,23 +186,24 @@ function renderSectionNav(navId, items) {
 
 
 const TECH_NAV_ITEMS = [
-  ['techGauge', '评估'], ['techRange', '52周区间'], ['techCapital', '资金'], ['techSignals', '信号'],
-  ['kpiStripBox', 'KPI'], ['monthlyMiniBox', '月线'], ['techPeBox', '5年PE'],
-  ['holderStructBox', '股东结构'],
+  ['techGauge', '评估'], ['kpiStripBox', 'KPI'],
+  ['techRange', '52周区间'], ['monthlyMiniBox', '月线'], ['techPeBox', '5年PE'],
+  ['momentumCard', '动量'], ['techSignals', '信号'],
+  ['marginBox', '融资融券'], ['techCapital', '资金'], ['holderStructBox', '股东结构'],
   ['techPriceFund', '价格vs营收'], ['techPriceInd', '价格vs通胀'], ['techGrowth', '行业增速'], ['techCpi', 'CPI通胀']
 ];
 
 // 基本面段序：原④「行情」已随「行情与 52 周区间」卡迁往技术面，后续各段顺序上移一位。
 const FUND_NAV_ITEMS = [
-  ['fundOverview', '①概况估值'], ['fundTrend', '②营收趋势'], ['fundRegion', '②国内外'], ['fundMetrics', '③财务指标'],
-  ['fundIndustry', '④同业行业'], ['industryTrendBox', '④行业景气'],
-  ['fundHighRisk', '⑤亮点风险'], ['fundDeep', '⑦深度研究'], ['fundVerdict', '⑥综合评价'],
-  ['fundReportNotes', '⑧财报点评']
+  ['fundOverview', '①概览'], ['fundTrend', '②趋势'], ['fundRegion', '②国内外'], ['fundMetrics', '③指标'],
+  ['fundDeep', '④深度研究'], ['peerCompareBox', '④同业对比'], ['earningsCheckBox', '④财报体检'],
+  ['fundIndustry', '⑤行业赛道'], ['industryTrendBox', '⑤行业景气'],
+  ['fundHighRisk', '⑥亮点风险'], ['fundVerdict', '⑦综合评价'], ['fundReportNotes', '⑧点评']
 ];
 
 const SENT_NAV_ITEMS = [
   ['sentRadar', '雷达'], ['sentHeat', '热度'], ['sentNews', '新闻'],
-  ['sentReports', '研报'], ['sentEvents', '事件'], ['sentCeleb', '名人'], ['sentMgmt', '管理层']
+  ['sentCeleb', '名人'], ['sentMgmt', '管理层']
 ];
 
 

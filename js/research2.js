@@ -357,12 +357,6 @@ function r2BizNarrative(s, seg, moatStars) {
     else moatType = '壁垒较弱（低 ROE / 低净利）';
   }
   var moatStarTxt = moatStars != null ? ('（六关护城河 ' + moatStars + '★）') : '';
-  // 关键风险（基于真实结构 + 盈利）
-  var risks = [];
-  if (topRatio >= 0.7) risks.push('业务集中：' + (topName || '核心主业') + ' 占 ' + (topRatio * 100).toFixed(0) + '%，单一行业/客户波动敏感');
-  if (netMargin != null && netMargin < 5) risks.push('盈利薄：净利率 ' + netMargin.toFixed(1) + '%，成本/价格敏感');
-  if (revCagr != null && revCagr < 0) risks.push('营收承压：近 ' + years.length + '年 CAGR ' + revCagr.toFixed(1) + '%');
-  if (risks.length === 0) risks.push('未见显著结构性风险（基于当前分部与盈利结构）');
 
   // ---------- 关键风险：多研报综合提取（方向 2） ----------
   // 原实现为「分部/净利率阈值硬编码 + 无源兜底句」，现改为：
@@ -434,11 +428,10 @@ function r2BizNarrative(s, seg, moatStars) {
 
   // [标签, 文本, 来源HTML]；来源为空的行说明其依赖数据缺失，文本本身已是「数据缺失」提示
   var rows = [
-    ['商业模式', archetype],
-    ['盈利画像', profTxt],
-    ['增长画像', growTxt],
-    ['护城河推断', moatType + moatStarTxt],
-    ['关键风险', risks.join('；')]
+    ['商业模式', archetype, segSrcHtml],
+    ['盈利画像', profTxt, (netMargin != null ? annProvHtml : '')],
+    ['增长画像', growTxt, (revCagr != null ? annProvHtml : '')],
+    ['护城河推断', moatType + moatStarTxt, roeProvHtml]
   ];
   return '<div class="r2-biz-narr">' +
     '<div class="r2-biz-narr-h">深入商业分析（程序化定性 · 真实数据驱动）</div>' +
@@ -489,6 +482,8 @@ function r2IndustryTrend(s) {
 function r2Consensus(s) {
   var af = s.annual_financials;
   if (!af) return '<div class="note">暂无年报数据，无法生成一致预期表。</div>';
+  // 惰性事实包（仅渲染期调用，不裸读全局）；一致预期来自研报聚合，需逐条标来源
+  var facts = r2Facts(s);
   var yrs = Object.keys(af).sort();
   var shares = s.total_shares_yi || (s.total_market_cap_yi && s.current_price ? s.total_market_cap_yi / s.current_price : null);
 
@@ -738,30 +733,15 @@ function r2FundFlow(s) {
   return mainHtml + sideCards + note;
 }
 
-// =====================================================================
-// 模块9：卖方观点汇总（阶段2 — 无数据源，诚实待接入框架）
-// =====================================================================
-function r2Sellside(s) {
-  return '<div class="r2-sellside">' +
-    '<div class="r2-ss-rating"><span class="r2-ss-tag r2-ss-buy">买入</span><span class="r2-ss-tag r2-ss-add">增持</span><span class="r2-ss-tag r2-ss-hold">持有</span><span class="r2-ss-tag r2-ss-reduce">减持</span>' +
-    '<span class="r2-ss-pending">📡 评级分布待接入真实卖方研报数据</span></div>' +
-    '<div class="r2-ss-two">' +
-    '<div class="r2-ss-col"><div class="r2-ss-h r2-ss-h-bull">利好</div><div class="r2-ss-pending">待接入</div></div>' +
-    '<div class="r2-ss-col"><div class="r2-ss-h r2-ss-h-bear">风险</div><div class="r2-ss-pending">待接入</div></div>' +
-    '</div>' +
-    '<div class="r2-ss-tldr"><span class="r2-ss-tldr-h">TL;DR</span><span class="r2-ss-pending">待接入卖方共识结论</span></div>' +
-    '</div>' +
-    '<div class="note">卖方观点汇总（评级分布 / 利好风险 / 共识结论）为阶段2 规划模块，当前<b>无真实卖方数据源</b>，仅搭建视觉框架。接入前不展示任何数字。</div>';
-}
+// [已移除] r2Sellside（卖方观点汇总）：无真实卖方数据源，2026-08-04 按用户决定删除。
 
 // 模块子集分发：把研究融合模块按维度归位到各 Tab（去重，每模块仅一份）
-// 基本面：商业模式 / 财报体检 / 同业对比 / 一致预期 / 卖方观点 / 行业赛道&景气
+// 基本面：商业模式 / 财报体检 / 同业对比 / 一致预期 / 行业赛道&景气
 var FUND_MODULES = {
   bizModelBox: r2BizModel,
   earningsCheckBox: r2EarningsCheck,
   peerCompareBox: r2PeerCompare,
   consensusBox: r2Consensus,
-  sellsideBox: r2Sellside,
   industryTrendBox: r2IndustryTrend
 };
 // 技术面：KPI快照 / 月线 / 5年PE走势+平均（行业赛道&景气已归位基本面；资金面/主力北向已删除）
@@ -799,6 +779,5 @@ var SECTION_TITLES = {
   bizModelBox: '商业模式 & 护城河',
   industryTrendBox: '行业赛道 & 景气',
   consensusBox: '盈利一致预期',
-  earningsCheckBox: '财报体检（BEAT / MISS）',
-  sellsideBox: '卖方观点汇总'
+  earningsCheckBox: '财报体检（BEAT / MISS）'
 };

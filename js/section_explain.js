@@ -289,7 +289,7 @@ function decorateSectionExplainDetailTab(tab) {
   const overrides = (tab === 'tech')
     ? { holderStructBox: 'holders', techGrowth: 'macro_growth', techCpi: 'macro_growth', indGrowthCard_: 'macro_growth' }
     : (tab === 'fund')
-      ? { fundSixgate: 'sixgate', fundPolicyCard: 'policy', consensusBox: 'consensus' }
+      ? { fundSixgate: 'sixgate', consensusBox: 'consensus' }
       : {};
   const cards = pane.querySelectorAll('.panel-card, .section-box');
   if (!cards) return;

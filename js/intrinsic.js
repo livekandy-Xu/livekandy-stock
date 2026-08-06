@@ -490,10 +490,16 @@ function updateReportValuation(s) {
     '</div>';
   }).join('');
 
+  const finYears = years.length;
+  const finInsufficient = (finYears > 0 && finYears < 5)
+    ? dataNote('财报仅覆盖 <b>' + finYears + ' 年</b>（' + years[0] + '–' + years[finYears - 1] + '）。DCF/PSR 估值与增长率(g)均基于现有年数推算，样本偏少、结论仅供参考；完整估值建议至少 5 年财报。', 'warn')
+    : '';
+
   el.innerHTML =
     '<div class="section-title">基于当前财报估值（折现法 / 市销率）</div>' +
     inputHTML +
     '<div class="rv-cards">' + (cardHTML || '<div class="placeholder-empty">暂无可计算的财报估值方法</div>') + '</div>' +
+    finInsufficient +
     '<div class="note">本区块方法均基于当前个股财报/行情真实字段：<b>折现法估值(DCF)</b>按10年EPS折现+2%永续终值（WACC=10%）；<b>市销率估值(PSR)</b>以最新年报营收与净利率推算合理P/S再乘营收/股；<b>折现率估值</b>为每股自由现金流÷折现率(10%, g=0)的最保守形态。与上方「大师视角」汇总表同源计算，仅视角不同。估值仅供参考。</div>';
 }
 

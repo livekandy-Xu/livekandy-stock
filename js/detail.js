@@ -9,10 +9,11 @@ const tradeNavItems = [
   ['arrivalRatioBox', '触底概率'],
 ];
 const intrinsicNavItems = [
-  ['intrinsicValueBox', '内在价值'],
+  ['dataStatusBox', '数据状态'],
+  ['masterValueBox', '六关'],
+  ['intrinsicValueBox', '综合内在价值'],
   ['reportValuationBox', '财报估值'],
   ['peValuationBox', 'PEG/PE走势'],
-  ['masterValueBox', '六关'],
   ['sotpBox', 'SOTP'],
   ['valuationRangeBox', '估值色带'],
   ['provenanceBox', '数据可信度'],
@@ -210,31 +211,24 @@ function renderDetail() {
     
     </div><!-- /tradeContent -->
     <div id="intrinsicContent" style="display:contents">
-    <!-- Data Status -->
-    <div id="dataStatusBox" class="section-box" style="margin-bottom:12px"></div>
-
-    <!-- Intrinsic Value (大师视角) -->
-    <div class="section-box" id="intrinsicValueBox"></div>
-
-    <!-- 基于当前财报估值（折现法 DCF / 市销率 PSR / 折现率） -->
-    <div class="section-box" id="reportValuationBox" style="margin-bottom:12px"></div>
-      <!-- 核心业务结构与增长概览（js/business_structure.js，只读展示） -->
+    <div class="detail-group">
+      <div class="detail-group-h">综合估值层 <span class="gh-sub">数据状态 → 质量闸 → 综合内在价值</span></div>
+      <div id="dataStatusBox" class="section-box" style="margin-bottom:12px"></div>
+      <div class="section-box" id="masterValueBox"></div>
+      <div class="section-box" id="intrinsicValueBox" style="margin-bottom:12px"></div>
+    </div>
+    <div class="detail-group">
+      <div class="detail-group-h">分项估值层 <span class="gh-sub">财报估值 → PEG/PE → SOTP → 估值色带</span></div>
+      <div class="section-box" id="reportValuationBox" style="margin-bottom:12px"></div>
       <div class="section-box" id="bizStructureBox" style="margin-bottom:12px"></div>
-
-    <!-- PEG 与历史估值（推算） -->
-    <div id="peValuationBox" class="section-box" style="margin-bottom:12px"></div>
-
-    <!-- Four Masters Intrinsic Value (AI伯克希尔框架) -->
-    <div class="section-box" id="masterValueBox"></div>
-
-    <!-- SOTP Valuation -->
-    <div class="section-box" id="sotpBox"></div>
-
-    <!-- 估值区间色带 (Phase 1 融合模块) -->
-    <div id="valuationRangeBox" class="section-box" style="margin-bottom:12px"></div>
-
-    <!-- 数据可信度面板 (Phase 1 融合模块) -->
-    <div id="provenanceBox" class="section-box" style="margin-bottom:12px"></div>
+      <div id="peValuationBox" class="section-box" style="margin-bottom:12px"></div>
+      <div class="section-box" id="sotpBox" style="margin-bottom:12px"></div>
+      <div id="valuationRangeBox" class="section-box" style="margin-bottom:12px"></div>
+    </div>
+    <div class="detail-group">
+      <div class="detail-group-h">可信度层 <span class="gh-sub">数据年份 / 来源标注</span></div>
+      <div id="provenanceBox" class="section-box" style="margin-bottom:12px"></div>
+    </div>
     </div><!-- /intrinsicContent -->
 
   `;
