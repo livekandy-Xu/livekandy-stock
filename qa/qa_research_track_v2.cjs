@@ -200,9 +200,13 @@ if (!loaded) {
 
   // ===================== I2 核心观点 =====================
   console.log('\n[I2] 核心观点（coreView 字段）');
-  const cv0 = byd.reports[0].coreView;
-  check('002594.SZ reports[0].coreView 存在且结构 {text:string, confidence}',
-    cv0 && typeof cv0.text === 'string' && ['high','mid','low'].indexOf(cv0.confidence) >= 0,
+  // v5 维护：coreView 允许为 null —— 抽取器未能从原文解析出核心观点时如实置空（诚实标注，不编造），
+  // 本文件下方「至少 1 条 coreView===null」正是该设计路径的守护。重抓后 reports[0]（华泰 26Q1）恰为
+  // 未抽出的一条，故「按下标固定取第 0 条」已不成立。改为「至少存在 1 条结构合法的 coreView」，
+  // 与 null 路径断言互补，共同守护「有则结构正确、无则如实为 null」。
+  const cv0 = byd.reports.map(r => r.coreView).find(cv => cv && typeof cv.text === 'string');
+  check('002594.SZ 至少 1 条 coreView 结构为 {text:string, confidence∈high/mid/low}',
+    !!cv0 && typeof cv0.text === 'string' && ['high','mid','low'].indexOf(cv0.confidence) >= 0,
     '实际 ' + JSON.stringify(cv0));
   // 关键词命中（投资建议/我们认为/投资逻辑/核心观点）→ high/mid
   const KW = ['投资建议', '我们认为', '投资逻辑', '核心观点'];

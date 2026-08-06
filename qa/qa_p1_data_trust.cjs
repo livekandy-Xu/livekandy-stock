@@ -1,7 +1,12 @@
 // P1 数据可信度回归测试（vm + 桩）：验证三件事
-//   P1-1: 情绪 Tab 顶部含「数据来源说明」，且样本舆论(OPINION_DATA)相关卡片打「样本」徽标
+//   P1-1: 情绪 Tab 顶部含「数据来源说明」，且样本舆论(OPINION_DATA)相关卡片打「样本」徽标；
+//         并按 c088a79「详情页信息架构分层重排 + 删除无源样本模块」核对分层与迁出口径：
+//           · 研报：已迁出情绪面样本卡，改由真实「研报跟踪」承载（src-note 指向「研报跟踪」）
+//           · 舆论事件标注：属无源样本模块，已整体删除（不得复现）
+//           · 信任分层：真实组（实时 / 有源数据） vs 样本组（样本 · 非实时）分组标注
 //   P1-2: TK K线引擎已在重组中有意移除 —— 改为不变量断言 sandbox/window.TK 均未定义（无残留旧 K 线入口）
-//   P1-3: SOCIAL_DATA 三平台全空时合并展示「暂无社交数据」占位（不重复三张待接入卡）
+//   P1-3: 社交模块已随 c088a79 整体移除（renderSocialPlatformCard 成为未被调用的死代码）；
+//         「不重复三张待接入卡」的守护意图以更强形式满足 —— 情绪面不渲染任何社交平台卡（0 张）
 // 运行：node qa/qa_p1_data_trust.cjs
 const fs = require('fs');
 const vm = require('vm');
@@ -89,12 +94,22 @@ sandbox.document.getElementById = origGet;
 check('P1-1 含数据来源说明(src-note)', captured.indexOf('src-note') >= 0);
 check('P1-1 说明提及 OPINION_DATA', captured.indexOf('OPINION_DATA') >= 0);
 check('P1-1 新闻样本徽标(无实时news)', captured.indexOf('相关新闻') >= 0 && captured.indexOf('样本') >= 0);
-check('P1-1 研报样本徽标', captured.indexOf('研报摘要') >= 0 && captured.indexOf('样本') >= 0);
-check('P1-1 事件样本徽标', captured.indexOf('舆论事件标注') >= 0 && captured.indexOf('样本') >= 0);
+// 研报：c088a79 起不再以「研报摘要」样本卡出现在情绪面，改由真实「研报跟踪」承载，
+// src-note 明确「<b>研报</b> 见「研报跟踪」（真实）」。守护意图不变：研报不得被当作样本数据呈现。
+check('P1-1 研报改由真实「研报跟踪」承载（样本卡已迁出，不得复现「研报摘要」）',
+  captured.indexOf('研报跟踪') >= 0 && captured.indexOf('研报摘要') < 0);
+// 舆论事件标注：无源样本模块，c088a79 已整体删除。守护意图不变：无源模块不得回归。
+check('P1-1 无源「舆论事件标注」模块已移除（c088a79 删除无源样本模块，不得复现）',
+  captured.indexOf('舆论事件标注') < 0);
 check('P1-1 名人样本徽标', captured.indexOf('关联名人言论') >= 0 && captured.indexOf('样本') >= 0);
+// 徽标口径升级为分组级：真实组 / 样本组 分层标注（替代逐卡徽标的信任披露）
+check('P1-1 信任分层：真实组（实时 / 有源数据）与样本组（样本 · 非实时）并存',
+  captured.indexOf('真实组') >= 0 && captured.indexOf('实时 / 有源数据') >= 0 &&
+  captured.indexOf('样本组') >= 0 && captured.indexOf('样本 · 非实时') >= 0);
 
-// P1-3: 全无社交数据 -> 合并占位
-check('P1-3 社交全空合并占位', captured.indexOf('社交平台') >= 0 && captured.indexOf('均无可用数据') >= 0);
+// P1-3: 社交模块已整体移除 -> 情绪面不渲染任何社交平台卡（比「合并占位」更强：0 张待接入卡）
+check('P1-3 社交模块已整体移除（无 sentSocial_ 卡、无「讨论热度」占位）',
+  captured.indexOf('sentSocial_') < 0 && captured.indexOf('讨论热度') < 0);
 
 // P1-1 反向: 有实时 news 时新闻不标样本
 const liveStock = Object.assign({}, sampleStock, { news: [{ title: 't', summary: 's', sentiment: '利好', time: '2026-01-01', source: 'x' }], opinion: {} });

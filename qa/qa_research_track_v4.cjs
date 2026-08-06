@@ -159,7 +159,14 @@ if (!loaded) {
   ctx.renderResearchTrackCard({ symbol: '002594.SZ', name: '比亚迪' }); // 填充 _rtReportById
 
   const byd = RR.bySymbol['002594.SZ'];
-  const firstRep = byd.reports[0]; // 高盛，docId 前8位=837f1b31，目标价 ¥137.00
+  // v5 维护：K1-1 的「目标价有值带币种符号」用例要求样本本身带有效目标价。重抓后 reports[0]
+  // 已变为 华泰 26Q1（targetPrice.value===null，属「未披露」诚实标注路径），按下标固定取第 0 条
+  // 会让该用例恒假。改为取「首条带有效目标价的研报」，其余元数据断言仍由该样本动态派生。
+  const firstRep = byd.reports.find(r => r.targetPrice && r.targetPrice.value != null) || byd.reports[0];
+  const _fTp = firstRep.targetPrice || {};
+  const expectTpStr = (_fTp.value != null)
+    ? (_fTp.currency || '') + Number(_fTp.value).toFixed(2)
+    : '— 未披露';
   const expectShort = firstRep.source.docId.replace(/[^A-Za-z0-9]/g, '').slice(-8);
   const expectFname = '研报_' + firstRep.institution + '_' + expectShort + '.md';
 
@@ -176,7 +183,9 @@ if (!loaded) {
   check('下载 .md 含元数据 **docId**：', mdObj.indexOf('**docId**：') >= 0);
   check('下载 .md 含元数据 **发布时间**：' + firstRep.source.publishTime, mdObj.indexOf('**发布时间**：' + firstRep.source.publishTime) >= 0);
   check('下载 .md 含元数据 **评级**：' + firstRep.rating, mdObj.indexOf('**评级**：' + firstRep.rating) >= 0);
-  check('下载 .md 含元数据 **目标价**：¥137.00（有值带币种符号）', mdObj.indexOf('**目标价**：¥137.00') >= 0);
+  check('下载 .md 含元数据 **目标价**：' + expectTpStr + '（有值带币种符号）',
+    _fTp.value != null && mdObj.indexOf('**目标价**：' + expectTpStr) >= 0,
+    '样本=' + firstRep.id + ' tp=' + JSON.stringify(_fTp));
   check('下载 .md 含「## 原文」段落头', mdObj.indexOf('## 原文') >= 0);
   check('下载 .md 含原文 rawText（存档正文）', mdObj.indexOf(firstRep.source.rawText.slice(0, 40)) >= 0);
   check('下载文件名形如 研报_<机构>_<docId前8位>.md', lastAnchor && lastAnchor.download === expectFname,
@@ -216,10 +225,14 @@ if (!loaded) {
   check('外部研报抽屉恒含下载按钮 class="rt-dl-btn"', dExt.indexOf('class="rt-dl-btn"') >= 0 && dExt.indexOf('下载研报原文') >= 0);
   check('外部研报抽屉仍优先呈现原文（含 rt-dl-btn，可备份）', dExt.indexOf('class="rt-dl-btn"') >= 0);
 
-  // K1-4：数据层 11 篇 report 的 source.rawText 非空（长度>0 且 <=6000+截断符）
+  // K1-4：数据层全部 report 的 source.rawText 非空（长度>0 且 <=6000+截断符）
+  // v5 维护：0868617 全量宇宙再生（16 → 65 只）后总篇数由 11 增至 547，且每次重抓都会变化。
+  // 该断言的实际意图是「数据层非空、可供下方 rawText 质量校验」，故改为下限守护（不倒退），
+  // 精确篇数改为随行打印，避免硬编码逢再生即腐化。
   const allReps = [];
   Object.keys(RR.bySymbol).forEach(s => RR.bySymbol[s].reports.forEach(r => allReps.push(r)));
-  check('数据层全部 report 数 = 11', allReps.length === 11, '实际=' + allReps.length);
+  check('数据层 report 总数不为空且不低于初始基线 11（当前 ' + allReps.length + ' 篇）',
+    allReps.length >= 11, '实际=' + allReps.length);
   let rawBad = [];
   allReps.forEach(r => {
     const rt = (r.source && r.source.rawText) || '';
