@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+'use strict';
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+/*
+ * .githooks/pre-commit — StockInsight git 提交前门禁（整体化数据 B.4 自查）
+ *
+ * 安装：git config core.hooksPath .githooks   （本仓库已随提交提供此钩子，配置后即生效）
+ *
+ * 行为：每次 git commit 先跑 B.4 整体化数据自查（scripts/hx-selfcheck.cjs）；
+ *       若 gated 指标劣化（R1-A/B/C、R3 超基线，或 R2≠0）则拦截提交（exit 1）。
+ *
+ * 绕过方式（三种都允许）：
+ *   1) git commit --no-verify                       # git 原生跳过所有 hook
+ *   2) HX_SELFCHECK_SKIP=1 git commit ...           # 仅跳过本自查，其余 hook 仍跑
+ *   3) 更新 scripts/hx-selfcheck.baseline 提高阈值   # 确认新增命中仅为假阳性或已修复后
+ */
+require('../scripts/hx-selfcheck.cjs');

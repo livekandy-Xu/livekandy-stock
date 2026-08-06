@@ -547,6 +547,47 @@ if (roe.value === null) return hxRenderGap(['roe']);
 
 ### B.4 一键自查（提交前跑一遍，贴进 PR 描述）
 
+> 2026-08-05 起，B.4 的 shell 片段已**固化成可复跑的 Node 脚本** `scripts/hx-selfcheck.cjs`（含基线对比与阈值判定），并经 `core.hooksPath` 接入 `git pre-commit`（可绕过）。下面先给脚本用法，再保留原始片段与基线作对照。
+
+#### B.4.1 固化脚本（推荐）
+
+```bash
+# 在仓库根目录（Git Bash）运行
+node scripts/hx-selfcheck.cjs                 # 跑检测 + 基线对比 + 打印 B.4 自查报告（退出码 0/1）
+node scripts/hx-selfcheck.cjs --precommit     # pre-commit 调用形态（回归即非零退出）
+node scripts/hx-selfcheck.cjs --print         # 仅打印 B.4 原始数字（直接贴 PR 描述）
+node scripts/hx-selfcheck.cjs --capture       # 输出当前数字草稿，人工审阅后写回基线
+HX_SELFCHECK_SKIP=1 node scripts/hx-selfcheck.cjs   # 跳过（等价于 git commit --no-verify）
+```
+
+- **基线文件**：`scripts/hx-selfcheck.baseline`（k=v 格式，gated 阈值）。缺失时回退内置默认（ddf3fea 基线）并告警。
+- **阈值判定**（gated 指标，超过基线即 FAIL，pre-commit 据此拦截）：
+
+  | 指标 | 基线 | 判定 |
+  |---|---|---|
+  | R1-A 无源兜底句（字面量 push） | 35 | `now > base` → FAIL（真命中 2，余为假阳性） |
+  | R1-B 结论型措辞硬编码 | 2 | `now > base` → FAIL（均为有源缺标注，记台账） |
+  | R1-C 拼接型无源结论 | 30 | `now > base` → FAIL（真命中 17，余为假阳性） |
+  | R2 分析层裸读全局 | 0 | `now != 0` → FAIL（架构护栏，必须为 0） |
+  | R3 有空态但无 hxRenderGap 文件数 | 23 | `now > base` → FAIL |
+  | 台账口径（信息项，不计 gated） | — | 仅打印：逻辑文件数 / 已改造(hxFacts) / 部分改造 |
+
+  > **判定口径**：grep 无法区分真命中与假阳性，故以「基线总数」为上限。总数上升 = 潜在真命中上升 = 必须 FAIL 并人工逐条解释（参照 B.1/B.3 判定口径）；总数下降 = 改善，放行。
+- **退出码**：`0` 全部通过；`1` 存在回归（gated 指标劣化）；`2` 用法错误 / 基线解析失败 / 运行环境异常（缺必需命令或计数为非整数，防静默通过）。
+
+#### B.4.2 接入 git pre-commit（可绕过）
+
+钩子已提交在 `.githooks/pre-commit`（随仓库版本化，克隆即得），并通过 `git config core.hooksPath .githooks` 接入。每次 `git commit` 会先跑 B.4 自查，gated 指标劣化则拦截提交。
+
+- **接入（克隆后一次性）**：`git config core.hooksPath .githooks`
+- **绕过（三种等价方式）**：
+  1. `git commit --no-verify`（git 原生跳过所有 hook）；
+  2. `HX_SELFCHECK_SKIP=1 git commit ...`（仅跳过本自查，其余 hook 仍跑）；
+  3. 更新基线：确认新增命中均为假阳性或真命中已修复后，编辑 `scripts/hx-selfcheck.baseline` 将对应 gated 行改为 `node scripts/hx-selfcheck.cjs --capture` 的当前值，再提交。
+  > 注：`.githooks/pre-commit` 为已版本化的钩子本体，无需本地额外安装；旧的未跟踪 `.git/hooks/pre-commit` 已被移除。
+
+#### B.4.3 原始片段（与脚本等价，对照用）
+
 ```bash
 cd "D:/WorkBuddy/StockInsight"
 HX_SRC=$(ls js/*.js | grep -vE "(research_reports|news_count|quarterly_financials|margin_data|market_margin_data|roe_history|live_financials|fundamental_live|data_meta)\.js$")
@@ -567,7 +608,7 @@ echo "=== 台账口径：部分改造（有 hx 辅助但无 hxFacts）==="
 comm -13 <(grep -l "hxFacts(" js/*.js | sort) <(grep -lE "hxProvTag|hxRenderGap|hxDerive|hxTrendOf" js/*.js | sort)
 ```
 
-实测基线（2026-08-05，`ddf3fea` 之后）：
+#### B.4.4 基线（2026-08-05，`ddf3fea` 之后）
 
 ```
 逻辑文件数: 39

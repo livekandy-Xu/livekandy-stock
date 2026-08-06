@@ -1,0 +1,16 @@
+# StockInsight B.4 整体化数据自查 — gated 基线
+#
+# 捕获于 2026-08-05，commit ddf3fea 之后（见 docs/holistic-data-checklist.md B.4）。
+# 这些是全站 grep 的「总数」上限（含已知假阳性）。grep 无法区分真命中与假阳性，
+# 故以基线总数为上限：总数上升 = 潜在真命中上升 = 必须 FAIL 并人工逐条解释。
+#
+# 更新方式：人工确认新增命中均为假阳性或真命中已修复后，把对应行改为
+#           `bash scripts/hx-selfcheck.sh --capture` 输出的当前值。
+#
+# R2 为硬规则，必须恒为 0（分析层禁止裸读全局）。
+
+R1_A=35
+R1_B=2
+R1_C=30
+R2=0
+R3=23
