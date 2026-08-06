@@ -1,6 +1,6 @@
 // QA for 全站板块说明 (js/section_explain.js)
 // 在 mock 环境中加载该文件，断言：
-//   1) SECTION_EXPLAIN 包含 16 个 sectionKey，且每个的 logic/purpose/value 均非空
+//   1) SECTION_EXPLAIN 包含 18 个 sectionKey，且每个的 logic/purpose/value 均非空
 //   2) getSectionExplainHTML(key) 返回的 HTML 同时包含「逻辑」「目的」「参考价值」
 //   3) 注入 helper 能在卡片标题生成「📖 说明」按钮
 const fs = require('fs');
@@ -64,9 +64,9 @@ vm.runInContext(wrapped, ctx, { filename: FILE });
 
 // ---- 1) 16 个 sectionKey ----
 const EXPECTED = [
-  'valuation', 'buysell', 'tech', 'holders', 'fundamental', 'sixgate', 'sotp',
+  'valuation', 'buysell', 'tech', 'holders', 'fundamental', 'consensus', 'sixgate', 'sotp',
   'sentiment', 'policy', 'us_policy', 'macro', 'macro_growth', 'observe',
-  'buffett', 'celebrity', 'overview'
+  'buffett', 'marketMargin', 'celebrity', 'overview'
 ];
 const reg = ctx.SECTION_EXPLAIN;
 let failures = [];
@@ -107,6 +107,6 @@ if (failures.length) {
   failures.forEach(function (f) { console.log('  - ' + f); });
   process.exit(1);
 } else {
-  console.log('\n✅ QA 通过：16 个板块说明齐全，每段非空，HTML 含逻辑/目的/参考价值，注入按钮正常。');
+  console.log('\n✅ QA 通过：18 个板块说明齐全，每段非空，HTML 含逻辑/目的/参考价值，注入按钮正常。');
   process.exit(0);
 }

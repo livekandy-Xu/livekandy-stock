@@ -89,7 +89,7 @@ if (!tradePane || !intrPane) { console.log('\nFAILURES: ' + fail); process.exit(
 const has = (pane, sel) => !!pane.querySelector(sel);
 const TRADE_BOXES = ['#priceGrid','#deviationBox','#evaluationBox','#arrivalRatioBox'];
 const INTR_BOXES = ['#dataStatusBox','#intrinsicValueBox','#reportValuationBox',
-  '#masterValueBox','#sotpBox','#valuationRangeBox','#provenanceBox'];
+  '#masterValueBox','#peValuationBox','#sotpBox','#valuationRangeBox','#provenanceBox'];
 
 TRADE_BOXES.forEach(b => ok('trade pane 含 ' + b, has(tradePane, b), tradePane.innerHTML.slice(0,80)));
 INTR_BOXES.forEach(b => ok('intrinsic pane 含 ' + b, has(intrPane, b), intrPane.innerHTML.slice(0,80)));
@@ -106,7 +106,7 @@ ok('trade 态导航为 4 项（个人设置）', tradeNavCount === 4, 'count=' +
 win.__switchDetailTab('intrinsic');
 const nav2 = win.document.getElementById('detailNav');
 const intrNavCount = nav2 ? nav2.querySelectorAll('a[data-target]').length : -1;
-ok('intrinsic 态导航为 7 项（框架估值+财报估值+PEG/PE走势+可信度）', intrNavCount === 7, 'count=' + intrNavCount);
+ok('intrinsic 态导航为 8 项（数据状态/六关/综合内在价值/财报估值/PEG·PE走势/SOTP/估值色带/数据可信度）', intrNavCount === 8, 'count=' + intrNavCount);
 
 console.log('\n' + (fail === 0 ? ('ALL PASS (' + pass + ')') : ('FAILURES: ' + fail + ' / ' + pass)));
 process.exit(fail === 0 ? 0 : 1);

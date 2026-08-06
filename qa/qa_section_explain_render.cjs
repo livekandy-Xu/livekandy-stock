@@ -143,10 +143,10 @@ if (!loaded) {
   check('SECTION_EXPLAIN 为对象', typeof global.SECTION_EXPLAIN === 'object' && global.SECTION_EXPLAIN && !Array.isArray(global.SECTION_EXPLAIN));
 
   // (a) 16 key 齐全
-  const EXPECTED = ['valuation','buysell','tech','holders','fundamental','sixgate','sotp','sentiment',
-    'policy','us_policy','macro','macro_growth','observe','buffett','celebrity','overview'];
+  const EXPECTED = ['valuation','buysell','tech','holders','fundamental','consensus','sixgate','sotp','sentiment',
+    'policy','us_policy','macro','macro_growth','observe','buffett','marketMargin','celebrity','overview'];
   const keys = Object.keys(global.SECTION_EXPLAIN);
-  check('(a) 共 16 个 key', keys.length === 16, '实际 ' + keys.length);
+  check('(a) 共 18 个 key', keys.length === 18, '实际 ' + keys.length);
   const missing = EXPECTED.filter(k => !(k in global.SECTION_EXPLAIN));
   check('(a) 16 个 key 全部存在', missing.length === 0, missing.length ? '缺: ' + missing.join(',') : '');
   const extra = keys.filter(k => EXPECTED.indexOf(k) < 0);
