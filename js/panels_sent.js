@@ -80,12 +80,14 @@ function computeVolumeAnomalies(vol) {
   return out;
 }
 
-// ============= 5 年换手率 · 热度（情绪面） =============
+// ============= 5 年换手率 · 成交额 · 热度（情绪面） =============
 // 数据：js/turnover_5y.js 全局 TURNOVER_5Y[symbol]，只承载**事实**
-//       （换手率日序列 / 流通股·自由流通股快照 / 来源 / 抓取区间）。
-// 分位数、当前分位 rank、冷热判定等一切派生与结论都在本文件运行时计算：
+//       （daily[i] = { d 交易日, t 换手率%, a 成交额（原始元，缺失为 null） } / 流通股快照 / 来源 / 区间）。
+// 分位数、当前分位 rank、冷热判定、亿元换算等一切派生与结论都在本文件运行时计算：
 //       透明、可重算、可被 QA 用同一口径独立复核，数据文件里不预置任何结论。
-// 语义约束：换手率是**关注度/活跃度**（热度），不是多空方向；只进热度维度，不进情绪评分。
+// 语义约束：换手率与成交额都是**关注度/活跃度**（热度），不是多空方向。
+//       只有「换手率分位」作为 type:'heat' 维度接入综合热度；成交额与换手率量纲不同，
+//       不进任何加权评分，仅作并列展示与热度参考。
 
 // 属性/文本转义（卡片自包含，不依赖 panels.js 的 opEsc，便于沙箱单测）
 
@@ -129,6 +131,19 @@ function to5yHeatLevel(rankPct) {
   return { text: '中性', cls: 'mid' };
 }
 
+// 成交额格式化：原始元 → 「X.XX亿元 / 亿港元」。缺失 / 0 / 非有限值一律「—」，绝不编造。
+
+function to5yAmt(v, unit) {
+  if (v == null || typeof v !== 'number' || !isFinite(v) || v <= 0) return '—';
+  return (v / 1e8).toFixed(2) + (unit || '亿元');
+}
+
+// 成交额计价单位：A 股人民币、港股港元（源站原币种，不做汇率换算）
+
+function to5yAmtUnit(market) {
+  return market === 'hk' ? '亿港元' : '亿元';
+}
+
 // 均匀抽稀出的下标（只影响绘图密度，分位/rank 一律用全量样本计算）
 
 function to5ySampleIdx(n, maxPts) {
@@ -159,14 +174,25 @@ function turnover5yStats(symbol) {
   var last = rows[rows.length - 1];
   var rankPct = to5yRankPct(values, last.t);
 
-  var free = Array.isArray(e.freeTurnover) && e.freeTurnover.length === e.daily.length
-    ? e.daily.map(function (r, i) { return { d: r.d, t: e.freeTurnover[i] }; })
-        .filter(function (r) { return r && r.t != null && Number.isFinite(r.t); })
-    : null;
+  // —— 成交额（右轴副线）：与换手率同源同行，用行下标 i 与主线共享 X 轴，逐日严格对齐。
+  //    某日源站无成交额（a=null/0）时直接跳过该点，既不插值也不补零，UI 显示「—」。
+  var amtPts = [];
+  for (var i = 0; i < rows.length; i++) {
+    var av = rows[i].a;
+    if (av != null && Number.isFinite(av) && av > 0) amtPts.push({ i: i, d: rows[i].d, a: av });
+  }
+  var amtValues = amtPts.map(function (p) { return p.a; });
+  var amtSorted = amtValues.slice().sort(function (a, b) { return a - b; });
+  var amtAvailable = amtPts.length >= 2;
+  var amtSum = 0;
+  for (var k = 0; k < amtValues.length; k++) amtSum += amtValues[k];
+  var amtLast = amtAvailable ? amtPts[amtPts.length - 1] : null;
 
   return {
     available: true,
     entry: e,
+    market: e.market || 'a',
+    amtUnit: to5yAmtUnit(e.market),
     rows: rows,
     values: values,
     p25: to5yQuantile(sorted, 0.25),
@@ -177,39 +203,52 @@ function turnover5yStats(symbol) {
     last: last,
     rankPct: rankPct,
     level: to5yHeatLevel(rankPct),
-    freeRows: (free && free.length >= 2) ? free : null,
-    freeAvailable: !!(free && free.length >= 2),
-    multiplier: e.multiplier == null ? null : e.multiplier,
+    // 成交额：分位 / 均值 / 峰值全部按其自身真实序列现场计算，不硬编码、不复用换手率结论
+    amtPts: amtPts,
+    amtValues: amtValues,
+    amtAvailable: amtAvailable,
+    amtDays: amtPts.length,
+    amtP25: amtAvailable ? to5yQuantile(amtSorted, 0.25) : null,
+    amtP50: amtAvailable ? to5yQuantile(amtSorted, 0.50) : null,
+    amtP75: amtAvailable ? to5yQuantile(amtSorted, 0.75) : null,
+    amtMin: amtAvailable ? amtSorted[0] : null,
+    amtMax: amtAvailable ? amtSorted[amtSorted.length - 1] : null,
+    amtAvg: amtAvailable ? amtSum / amtValues.length : null,
+    amtLast: amtLast,
+    amtRankPct: amtAvailable ? to5yRankPct(amtValues, amtLast.a) : null,
     floatSnap: e.floatSnap || null,
     src: e.src || '',
     range: e.range || { from: rows[0].d, to: last.d, days: rows.length }
   };
 }
 
-// 5 年换手率折线 + 25/75 分位带 + 当前值标注（内联 SVG）
+// 双轴折线（内联 SVG）：
+//   左轴 = 换手率%（主线 + 25/75 分位带 + 中位线 + 当前值标注）
+//   右轴 = 成交额（亿，副线 + 当前值标注）
+// 两条线共用同一 X 轴（行下标），成交额缺失日直接断点，不插值。
 
 function turnover5ySVG(st) {
-  var W = 640, H = 248, PL = 48, PR = 14, PT = 14, PB = 30;
+  var W = 680, H = 268, PL = 50, PR = 58, PT = 16, PB = 30;
   var plotW = W - PL - PR, plotH = H - PT - PB;
   var rows = st.rows, n = rows.length;
 
-  // Y 轴范围：两条线的并集，下沿收到 0，上沿留 8% 余量
-  var lo = st.min, hi = st.max;
-  if (st.freeRows) {
-    st.freeRows.forEach(function (r) { if (r.t < lo) lo = r.t; if (r.t > hi) hi = r.t; });
-  }
-  lo = Math.min(lo, st.p25);
-  hi = Math.max(hi, st.p75);
+  // 左轴范围：换手率样本 ∪ 分位带，下沿收到 0，上沿留 8% 余量
+  var lo = Math.min(st.min, st.p25);
+  var hi = Math.max(st.max, st.p75);
   var span = hi - lo;
   if (!(span > 0)) span = Math.abs(hi) || 1;
   var yMin = Math.max(0, lo - span * 0.06);
   var yMax = hi + span * 0.08;
   var yRange = (yMax - yMin) || 1;
 
+  // 右轴范围：0 ~ 成交额峰值 ×1.08（金额天然以 0 为基准，故不做下沿裁剪）
+  var aTop = (st.amtAvailable && st.amtMax > 0) ? st.amtMax * 1.08 : 1;
+
   function X(i) { return PL + (n === 1 ? plotW / 2 : i / (n - 1) * plotW); }
   function Y(v) { return PT + (1 - (v - yMin) / yRange) * plotH; }
+  function YA(v) { return PT + (1 - v / aTop) * plotH; }
 
-  // ① 分位带（P25–P75）+ 中位线
+  // ① 分位带（P25–P75）+ 中位线（均属左轴/换手率）
   var yb1 = Y(st.p75), yb2 = Y(st.p25);
   var band = '<rect class="to5y-band" x="' + PL.toFixed(1) + '" y="' + yb1.toFixed(1) +
     '" width="' + plotW.toFixed(1) + '" height="' + Math.max(1, yb2 - yb1).toFixed(1) +
@@ -218,15 +257,19 @@ function turnover5ySVG(st) {
     '" x2="' + (PL + plotW).toFixed(1) + '" y2="' + Y(st.p50).toFixed(1) +
     '" stroke="#C08A3E" stroke-width="1" stroke-dasharray="5 4"/>';
 
-  // ② Y 轴刻度（4 档）
+  // ② 左右双 Y 轴刻度（4 档共用同一批网格线：第 g 档位于自底 g/3 高度处）
   var yAxis = '';
   for (var g = 0; g <= 3; g++) {
-    var vv = yMin + yRange * g / 3;
-    var yy = Y(vv);
+    var frac = g / 3;
+    var yy = PT + (1 - frac) * plotH;
     yAxis += '<line x1="' + PL + '" y1="' + yy.toFixed(1) + '" x2="' + (PL + plotW).toFixed(1) +
       '" y2="' + yy.toFixed(1) + '" stroke="#EFEBE1" stroke-width="1"/>' +
-      '<text x="' + (PL - 6) + '" y="' + (yy + 3.5).toFixed(1) +
-      '" text-anchor="end" font-size="10" fill="#9A9287">' + vv.toFixed(2) + '%</text>';
+      '<text class="to5y-ax-l" x="' + (PL - 6) + '" y="' + (yy + 3.5).toFixed(1) +
+      '" text-anchor="end" font-size="10" fill="#C0392B">' + (yMin + yRange * frac).toFixed(2) + '%</text>';
+    // 右轴：成交额（亿）。源不可用时刻度写「—」，不画假数字
+    var rTxt = st.amtAvailable ? (aTop * frac / 1e8).toFixed(2) + '亿' : '—';
+    yAxis += '<text class="to5y-ax-r" x="' + (PL + plotW + 6).toFixed(1) + '" y="' + (yy + 3.5).toFixed(1) +
+      '" text-anchor="start" font-size="10" fill="#2F6DB4">' + rTxt + '</text>';
   }
 
   // ③ X 轴年份刻度（年份切换处打点）
@@ -244,35 +287,41 @@ function turnover5ySVG(st) {
     }
   }
 
-  // ④ 折线（抽稀仅为绘图密度，分位统计仍用全量）
+  // ④ 换手率主线（抽稀仅为绘图密度，分位统计仍用全量）
   var idx = to5ySampleIdx(n, 520);
   var mainPts = idx.map(function (i) { return X(i).toFixed(1) + ',' + Y(rows[i].t).toFixed(1); }).join(' ');
   var mainLine = '<polyline class="to5y-line" points="' + mainPts +
     '" fill="none" stroke="#C0392B" stroke-width="1.4" stroke-linejoin="round"/>';
 
-  // ⑤ 自由流通换手率副线（源可得才画；不可得就是没有这条线，不猜不补）
-  var freeLine = '';
-  if (st.freeRows) {
-    var fn = st.freeRows.length;
-    var fidx = to5ySampleIdx(fn, 520);
-    var fPts = fidx.map(function (i) {
-      return (PL + (fn === 1 ? plotW / 2 : i / (fn - 1) * plotW)).toFixed(1) + ',' + Y(st.freeRows[i].t).toFixed(1);
+  // ⑤ 成交额副线（右轴）：源可得才画；不可得就是没有这条线，不猜不补
+  var amtLine = '';
+  if (st.amtAvailable) {
+    var m = st.amtPts.length;
+    var aidx = to5ySampleIdx(m, 520);
+    var aPts = aidx.map(function (k) {
+      var p = st.amtPts[k];
+      return X(p.i).toFixed(1) + ',' + YA(p.a).toFixed(1);
     }).join(' ');
-    freeLine = '<polyline class="to5y-free" points="' + fPts +
-      '" fill="none" stroke="#2F6DB4" stroke-width="1.2" stroke-dasharray="4 3" stroke-linejoin="round"/>';
+    amtLine = '<polyline class="to5y-amt" points="' + aPts +
+      '" fill="none" stroke="#2F6DB4" stroke-width="1.1" stroke-opacity="0.78" stroke-linejoin="round"/>';
   }
 
-  // ⑥ 当前值标注
+  // ⑥ 当前值标注（换手率红点 + 成交额蓝点，各自锚在自己的轴上）
   var cx = X(n - 1), cy = Y(st.last.t);
   var cur = '<line x1="' + cx.toFixed(1) + '" y1="' + PT + '" x2="' + cx.toFixed(1) + '" y2="' +
     (PT + plotH).toFixed(1) + '" stroke="#C0392B" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.5"/>' +
     '<circle class="to5y-cur" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) +
     '" r="4" fill="#C0392B" stroke="#fff" stroke-width="1.5" data-tip="' +
     to5yEsc(st.last.d + ' 换手率 ' + st.last.t.toFixed(2) + '%') + '"/>';
+  if (st.amtAvailable) {
+    cur += '<circle class="to5y-amt-cur" cx="' + X(st.amtLast.i).toFixed(1) + '" cy="' + YA(st.amtLast.a).toFixed(1) +
+      '" r="3.5" fill="#2F6DB4" stroke="#fff" stroke-width="1.5" data-tip="' +
+      to5yEsc(st.amtLast.d + ' 成交额 ' + to5yAmt(st.amtLast.a, st.amtUnit)) + '"/>';
+  }
 
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" class="to5y-svg" role="img" ' +
-    'aria-label="近5年换手率走势与25至75分位带">' +
-    band + yAxis + xAxis + med + mainLine + freeLine + cur + '</svg>';
+    'aria-label="近5年换手率（左轴）与成交额（右轴）走势，含换手率25至75分位带">' +
+    band + yAxis + xAxis + med + mainLine + amtLine + cur + '</svg>';
 }
 
 // 5 年换手率卡片（情绪面 · 热度组）
@@ -280,17 +329,18 @@ function turnover5ySVG(st) {
 function renderTurnover5yCard(s) {
   var sym = (s && typeof s === 'object') ? s.symbol : s;
   var head = '<div class="panel-card" id="sentTurnover5y">' +
-    '<div class="panel-card-title">5年换手率 · 热度 <span class="src-tag">真实数据·日频换手率</span></div>';
+    '<div class="panel-card-title">5年换手率 · 成交额 · 热度 <span class="src-tag">真实数据·日频换手率+成交额</span></div>';
   var st = turnover5yStats(sym);
 
   if (!st.available) {
     var gap = (typeof hxRenderGap === 'function')
-      ? hxRenderGap(['5年换手率日序列'], { note: '运行 py-backend/fetch_turnover_5y.py 生成 js/turnover_5y.js 后即可展示' })
-      : '<div class="to5y-note">5年换手率日序列尚未生成（运行 py-backend/fetch_turnover_5y.py）</div>';
+      ? hxRenderGap(['5年换手率日序列', '5年成交额日序列'], { note: '运行 py-backend/fetch_turnover_5y.py 生成 js/turnover_5y.js 后即可展示' })
+      : '<div class="to5y-note">5年换手率/成交额日序列尚未生成（运行 py-backend/fetch_turnover_5y.py）</div>';
     return head + gap + '</div>';
   }
 
   var snap = st.floatSnap || {};
+  var unit = st.amtUnit;
   var srcText = st.src + ' · 快照 ' + (snap.asOf || st.range.to);
   var provSrc = {
     type: 'market',
@@ -300,44 +350,60 @@ function renderTurnover5yCard(s) {
   };
   var provHTML = (typeof hxProvTag === 'function') ? hxProvTag(provSrc) : '';
 
+  // ① 换手率（左轴）：热度主信号 —— 分位 badge + 末值 + 5 年分位带阈值
   var lvl = st.level;
   var summary =
     '<div class="to5y-summary">' +
       '<span class="to5y-badge ' + lvl.cls + '">当前 ' + st.rankPct.toFixed(0) + '% 分位 · ' + lvl.text + '</span>' +
-      '<span class="metric-ph-val">末值 ' + st.last.t.toFixed(2) + '%（' + to5yEsc(st.last.d) + '）</span>' +
+      '<span class="metric-ph-val">换手率末值 ' + st.last.t.toFixed(2) + '%（' + to5yEsc(st.last.d) + '）</span>' +
       '<span class="metric-ph-val">5年分位 P25 ' + st.p25.toFixed(2) + '% · 中位 ' + st.p50.toFixed(2) +
         '% · P75 ' + st.p75.toFixed(2) + '%</span>' +
     '</div>';
 
+  // ② 成交额（右轴）：并列热度参考 —— 分位 badge 相对其自身 5 年分布，量纲不同故不进加权评分
+  var amtBadge = st.amtAvailable
+    ? '<span class="to5y-badge amt">成交额 当前 ' + st.amtRankPct.toFixed(0) + '% 分位（相对自身5年分布）</span>'
+    : '<span class="to5y-badge amt na">成交额 当前 — 分位（源不可用）</span>';
+  var amtSummary =
+    '<div class="to5y-summary to5y-amt-summary">' + amtBadge +
+      '<span class="metric-ph-val">最新 ' + to5yAmt(st.amtAvailable ? st.amtLast.a : null, unit) +
+        (st.amtAvailable ? '（' + to5yEsc(st.amtLast.d) + '）' : '') + '</span>' +
+      '<span class="metric-ph-val">5年日均 ' + to5yAmt(st.amtAvg, unit) + '</span>' +
+      '<span class="metric-ph-val">峰值 ' + to5yAmt(st.amtMax, unit) + '</span>' +
+    '</div>';
+
   var legend =
     '<div class="to5y-legend">' +
-      '<span class="to5y-lg"><i class="to5y-sw main"></i>换手率（成交量÷流通股）</span>' +
-      (st.freeAvailable && st.multiplier != null
-        ? '<span class="to5y-lg"><i class="to5y-sw free"></i>自由流通换手率（×' + st.multiplier.toFixed(2) + '）</span>'
-        : '') +
-      '<span class="to5y-lg"><i class="to5y-sw band"></i>5年 25–75 分位带</span>' +
+      '<span class="to5y-lg"><i class="to5y-sw main"></i>换手率（左轴·% · 成交量÷流通股）</span>' +
+      '<span class="to5y-lg"><i class="to5y-sw amt"></i>成交额（右轴·' + to5yEsc(unit) + '）</span>' +
+      '<span class="to5y-lg"><i class="to5y-sw band"></i>换手率 5年 25–75 分位带</span>' +
     '</div>';
 
   var floatLine =
     '<div class="cap-sub-label">流通股 ' +
       (snap.circ ? (snap.circ / 1e8).toFixed(2) + ' 亿股' : '源不可用') +
-      ' · 自由流通股 ' + (snap.free ? (snap.free / 1e8).toFixed(2) + ' 亿股' : '源不可用') +
-      ' · 快照日 ' + to5yEsc(snap.asOf || st.range.to) + '</div>';
+      ' · 快照日 ' + to5yEsc(snap.asOf || st.range.to) + '（仅供口径核对，不参与分位计算）</div>';
 
-  // 自由流通换手率缺失：诚实标注 + 列出尝试过的源，绝不用近似值冒充
-  var freeNote = '';
-  if (!st.freeAvailable) {
-    var triedList = (snap.freeTried || []).map(function (t) { return t.src; }).filter(Boolean);
-    freeNote = '<div class="to5y-note">自由流通换手率：源不可用' +
+  // 成交额缺失：诚实标注 + 列出尝试过的源，绝不用估算值冒充
+  var amtNote = '';
+  if (!st.amtAvailable) {
+    var triedList = (st.entry && st.entry.srcTried ? st.entry.srcTried : [])
+      .map(function (t) { return t && t.src; }).filter(Boolean);
+    amtNote = '<div class="to5y-note">成交额：源不可用' +
       (triedList.length ? '（已尝试：' + to5yEsc(triedList.join('、')) + '）' : '') +
-      '。仅绘制标准换手率一条线，不以近似口径替代。</div>';
+      '。右轴与摘要一律显示「—」，不以成交量×均价等估算口径替代。</div>';
+  } else if (st.amtDays < st.rows.length) {
+    amtNote = '<div class="to5y-note">成交额覆盖 ' + st.amtDays + ' / ' + st.rows.length +
+      ' 个交易日，缺失日在副线上断点处理（不插值、不补零）。</div>';
   }
 
   var srcNote = '<div class="src-note">数据来源：<b>' + to5yEsc(srcText) + '</b>' +
     ' · 区间 ' + to5yEsc(st.range.from) + ' ~ ' + to5yEsc(st.range.to) +
-    '（' + st.rows.length + ' 个交易日）· 分位与当前分位由前端按上述样本实时计算。' + provHTML + '</div>';
+    '（' + st.rows.length + ' 个交易日，其中含成交额 ' + st.amtDays + ' 日）' +
+    ' · 换手率与成交额的分位、当前分位、日均/峰值均由本函数按上述真实样本实时计算，数据文件不预置结论。' +
+    provHTML + '</div>';
 
-  return head + summary + turnover5ySVG(st) + legend + floatLine + freeNote + srcNote + '</div>';
+  return head + summary + amtSummary + turnover5ySVG(st) + legend + floatLine + amtNote + srcNote + '</div>';
 }
 
 // 计算多维度情绪/热度（方向性维度参与综合评分，热度维度仅展示关注度）
@@ -388,6 +454,8 @@ function computeSentimentDimensions(s, sd) {
   // 8. 5 年换手率分位（热度维度）：近30日的「成交活跃度」看的是短期相对位置，
   //    这一维给的是当前换手率在自身 5 年分布中的百分位，长短周期互补、并存不冲突。
   //    与上面两维一样是 type:'heat'（关注度），不参与 computeSentScore 的方向性加权。
+  //    注：同卡的「成交额」与换手率量纲不同（金额 vs 比率），不做归一也不接入任何维度评分，
+  //        只在卡片内并列展示作为热度参考 —— 避免把两种量纲混进同一个 0-100 分。
   var to5 = turnover5yStats(s && s.symbol);
   if (to5.available && to5.rankPct != null) {
     dims.push({ key: 'turnover5y', label: '换手率分位', score: Math.round(to5.rankPct), type: 'heat' });
