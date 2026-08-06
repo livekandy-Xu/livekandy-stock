@@ -118,9 +118,9 @@ function renderStockList() {
       '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showMacro(\'china\')">📊 宏观经济</button>' +
       '<button class="refresh-btn" style="background:#7b5ea7;margin-left:8px" onclick="showCelebrity()">🗣️ 名人言论</button>' +
       '<button class="refresh-btn" style="background:#16a085;margin-left:8px" onclick="refreshAllFullData()">🔄 更新全量数据</button>' +
-      helpQ('更新全量数据', '批量对所有自选股执行<b>完整数据获取</b>：5 年 K线、历史分红、年度财报（营收/净利）、六关护城河指标，经本地后端 data_server.py 抓取并写入缓存。'
+      helpQ('更新全量数据', '批量对所有自选股执行<b>完整数据获取</b>：5 年 K线、历史分红、年度财报（营收/净利）、六关护城河指标，并逐只实时抓取<b>研报、融资融券、股东结构、新闻量</b>，经本地后端 data_server.py 抓取并写入缓存。'
         + '<b>需先在终端运行</b> <code>python data_server.py 8090</code> 启动后端，否则会提示「获取失败」。'
-        + '<span class="hp-note">宏观经济、名人言论为静态快照，不随此刷新；若个股暂无真实财报，相关字段显示「不适用」（不编造假数据）。</span>') +
+        + '<span class="hp-note">宏观经济、名人言论为静态快照，不随此刷新；若个股暂无真实财报，相关字段显示「不适用」（不编造假数据）。研报抓取依赖 NeoData，可能较慢或需重新授权。</span>') +
       '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showNotes()">📝 笔记</button>' +
       '<button class="refresh-btn" style="background:#e67e22;margin-left:8px" onclick="openTagManager()">🏷 标签管理</button>' +
     '</div>' +
