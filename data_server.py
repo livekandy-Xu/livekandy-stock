@@ -84,7 +84,11 @@ def fetch_quote(market, code):
 
 
 def fetch_dividends_sina(code):
-    """Fetch A-share dividends from Sina Finance"""
+    """Fetch A-share dividends from Sina Finance.
+    表格列序：公告日期 | 送股(股) | 转增(股) | 派息(税前)(元)[每10股] | 进度 | 除权除息日 | 股权登记日 | ...
+    派息(税前)(元) 为「每10股」金额，需 /10 得到每股股息(dps)。
+    修复：旧实现遍历单元格找纯数字，先遇 送股=0（不满足 >0）、再遇 派息=280.242（不满足 <100），
+    两头都不中导致所有 A 股分红返回 0 条。现直接定位第 4 列(派息)并 /10。"""
     url = f"https://vip.stock.finance.sina.com.cn/corp/go.php/vISSUE_ShareBonus/stockid/{code}/type/0.phtml"
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -95,23 +99,30 @@ def fetch_dividends_sina(code):
         all_rows = re.findall(r'<tr[^>]*>(.*?)</tr>', text, re.DOTALL)
         for row_html in all_rows:
             cells = re.findall(r'<td[^>]*>(.*?)</td>', row_html, re.DOTALL)
-            if len(cells) >= 4:
-                date_match = re.search(r'(\d{4}-\d{2}-\d{2})', cells[0])
-                if date_match:
-                    date_str = date_match.group(1)
-                    year = int(date_str[:4])
-                    for cell in cells[1:]:
-                        clean = re.sub(r'<[^>]+>', '', cell).strip()
-                        amounts = re.findall(r'^([\d.]+)$', clean)
-                        if amounts:
-                            val = float(amounts[0])
-                            if 0 < val < 100:
-                                dividends.append({
-                                    "date": date_str,
-                                    "dps": round(val / 10, 4),
-                                    "year": year,
-                                })
-                                break
+            if len(cells) < 4:
+                continue
+            date_match = re.search(r'(\d{4}-\d{2}-\d{2})', cells[0])
+            if not date_match:
+                continue
+            date_str = date_match.group(1)
+            year = int(date_str[:4])
+            # 第 4 列(index 3) = 派息(税前)(元)，为每10股金额
+            bonus_cell = re.sub(r'<[^>]+>', '', cells[3]).strip()
+            m = re.search(r'([\d.]+)', bonus_cell)
+            if not m:
+                continue
+            try:
+                per10 = float(m.group(1))
+            except ValueError:
+                continue
+            dps = round(per10 / 10.0, 4)
+            if dps <= 0:
+                continue
+            dividends.append({
+                "date": date_str,
+                "dps": dps,
+                "year": year,
+            })
 
         dividends.sort(key=lambda x: x["date"], reverse=True)
         return dividends
@@ -263,11 +274,73 @@ def fetch_financials(market, code, hk_ind=None, max_div_year=None):
 
 
 def fetch_financials_hk(code, ind=None, max_div_year=None):
-    """港股年报（营收/净利）+ 六关指标，来自 akshare。失败返回 None。
-    注：港股本（stock_financial_hk_report_em）仅含资产负债表科目，营收/净利取自营指表
-    （stock_hk_financial_indicator_em 的 营业总收入/净利润，为 TTM 值，对应最新财年）。
-    ind: 已抓取过的港股指标（可选），避免重复请求触发限流。
-    max_div_year: 分红列表最大财年，优先用作年报年份。"""
+    """港股年报（多年份营收/净利/EPS）+ 六关指标，来自 akshare。
+    主源：stock_financial_hk_analysis_indicator_em（含 2017 起多年份，营收/净利/EPS/成长/毛利/净利/ROE/负债率/OCF）。
+    回退：stock_hk_financial_indicator_em（仅最新一期 TTM）。ind 为已抓取指标，主源失败时回退用，避免重复请求。
+    返回 {annual_financials, sixgate} 或 None。"""
+    # —— 主源：多年份分析指标（营收/净利/EPS + 六关，覆盖最近 5 个财年） —— #
+    try:
+        import akshare as ak
+        import math
+        adf = ak.stock_financial_hk_analysis_indicator_em(symbol=code)
+        if adf is not None and len(adf):
+            adf = adf.copy()
+            adf["_yr"] = adf["REPORT_DATE"].apply(lambda x: str(x)[:4])
+            adf = adf[adf["_yr"].str.isdigit()]
+            adf = adf.sort_values("REPORT_DATE")
+            if len(adf):
+                keep = adf["_yr"].tolist()[-5:]
+                af = {}
+                for _, row in adf[adf["_yr"].isin(keep)].iterrows():
+                    def anum(col):
+                        v = row.get(col)
+                        try:
+                            if v is None or (isinstance(v, float) and math.isnan(v)):
+                                return None
+                            return float(v)
+                        except Exception:
+                            return None
+                    rev = anum("OPERATE_INCOME")
+                    prof = anum("HOLDER_PROFIT")
+                    eps = anum("BASIC_EPS")
+                    af[row["_yr"]] = {
+                        "revenue": round(rev / 1e8, 2) if rev is not None else None,
+                        "profit": round(prof / 1e8, 2) if prof is not None else None,
+                        "eps": round(eps, 4) if eps is not None else None,
+                    }
+                last = adf.iloc[-1]
+                def ag(name):
+                    v = last.get(name)
+                    try:
+                        if v is None or (isinstance(v, float) and math.isnan(v)):
+                            return None
+                        return round(float(v), 2)
+                    except Exception:
+                        return None
+                ocf_ps = ag("PER_NETCASH_OPERATE")
+                eps_last = ag("BASIC_EPS")
+                ocf_to_profit = None
+                if ocf_ps is not None and eps_last:
+                    try:
+                        ocf_to_profit = round(ocf_ps / eps_last, 2)
+                    except Exception:
+                        pass
+                six = {
+                    "gross_margin": ag("GROSS_PROFIT_RATIO"),
+                    "net_margin": ag("NET_PROFIT_RATIO"),
+                    "revenue_growth": ag("OPERATE_INCOME_YOY"),
+                    "profit_growth": ag("HOLDER_PROFIT_YOY"),
+                    "debt_ratio": ag("DEBT_ASSET_RATIO"),
+                    "roe": ag("ROE_AVG"),
+                    "ocf_to_profit": ocf_to_profit,
+                    "fetched_period": last["_yr"],
+                }
+                if af or six.get("roe") is not None:
+                    return {"annual_financials": af or None, "sixgate": six}
+    except Exception as e:
+        print(f"  HK analysis-indicator error: {e}")
+
+    # —— 回退：仅最新一期（ind 或再抓一次） —— #
     try:
         import akshare as ak
         if ind is None:
@@ -388,6 +461,143 @@ def fetch_news(market, code):
         return []
 
 
+def fetch_industry(code, market):
+    """行业归属（akshare stock_individual_info_em），用于补全 watchlist 个股的行业赛道卡。
+    仅取权威行业名称，不编造阶段/锚点（那些来自 INDUSTRY_DATA，缺则诚实留空）。"""
+    try:
+        import akshare as ak
+        df = ak.stock_individual_info_em(symbol=code)
+        info = dict(zip(df["item"], df["value"]))
+        ind = info.get("行业") or info.get("Industry") or ""
+        if ind and isinstance(ind, str) and 0 < len(ind.strip()) <= 20:
+            return {"name": ind.strip()}
+    except Exception as e:
+        print(f"  industry error: {e}")
+    return None
+
+
+def persist_live_financials(symbol, sixgate, annual_financials, industry):
+    """把六关 / 年度财报 / 行业归属持久化到 js/live_financials.js（bySymbol），
+    使刷新后无需重抓即可渲染 六关 / 盈利与质量 / 行业赛道（覆盖默认股 + 自选股 + 自定义股）。
+    带 Windows 文件锁退避重试；落盘失败仅告警，不影响本次接口返回。"""
+    if not symbol:
+        return
+    path = os.path.join(ROOT, "js", "live_financials.js")
+    data = {}
+    if os.path.exists(path):
+        try:
+            txt = open(path, encoding="utf-8", errors="replace").read()
+            m = re.search(r"=\s*(\{.*\})\s*;", txt, re.S)
+            if m:
+                data = json.loads(m.group(1))
+        except Exception:
+            data = {}
+    data.setdefault("bySymbol", {})
+    entry = data["bySymbol"].get(symbol, {}) if isinstance(data.get("bySymbol"), dict) else {}
+    if sixgate is not None:
+        entry["sixgate"] = sixgate
+    if annual_financials is not None:
+        entry["annual_financials"] = annual_financials
+    if industry is not None:
+        entry["industry"] = industry
+    entry["lastFetched"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    data["bySymbol"][symbol] = entry
+    body = "// Auto-generated live financials (sixgate / annual_financials / industry) - " + time.strftime("%Y-%m-%d %H:%M") + "\n"
+    body += "const LIVE_FINANCIALS = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n"
+    tmp = path + ".tmp"
+    for _ in range(15):
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(body)
+            os.replace(tmp, path)
+            return
+        except Exception:
+            time.sleep(0.3)
+
+
+def fetch_quarterly(code, market):
+    """单季财报（利润表 + 现金流量表补全 FCF），供前端 FCF / 近四季营收 / 净利润 卡。
+
+    - A 股：新浪单季利润表(营收/净利) + akshare 现金流(补全 FCF/capex/经营净额)。
+    - 若该股票已存在于 js/quarterly_financials.js（离线脚本已生成且 fetch_cash_flow.py 已补 FCF），
+      则跳过，避免重复慢抓（akshare 现金流每只约 8~15s）。这是「更新全量数据」按钮对新自选股的补全兜底。
+    - 失败返回 []（前端诚实降级，绝不编造）。
+    """
+    if market not in ("sh", "sz"):
+        return []  # 港股暂由离线脚本 best-effort 处理
+    symbol = f"{code}.SH" if market == "sh" else f"{code}.SZ"
+    # 已在离线文件中则跳过（离线管道已是权威来源）
+    try:
+        qf_path = os.path.join(ROOT, "js", "quarterly_financials.js")
+        if os.path.exists(qf_path):
+            txt = open(qf_path, encoding="utf-8", errors="replace").read()
+            m = re.search(r"=\s*(\{.*\})\s*;", txt, re.S)
+            if m:
+                qf = json.loads(m.group(1))
+                existing = qf.get("bySymbol", {}).get(symbol)
+                if isinstance(existing, list) and existing:
+                    print(f"    Quarterly 已存在于离线文件，跳过抓取 {symbol}")
+                    return []
+    except Exception:
+        pass
+    try:
+        from fetch_financials import sina_quarterly_report
+        rows = sina_quarterly_report(code)
+        if not rows:
+            return []
+        sys.path.insert(0, ROOT)
+        from cashflow_util import fetch_cashflow_map
+        ak_sym = ("SH" if market == "sh" else "SZ") + code
+        cf_map = fetch_cashflow_map(ak_sym)
+        for r in rows:
+            p = str(r.get("period", ""))
+            cf = cf_map.get(p)
+            if cf:
+                r["net_cash_flow_operate_yi"] = cf["net_cash_flow_operate_yi"]
+                r["net_cash_flow_invest_yi"] = cf["net_cash_flow_invest_yi"]
+                r["net_cash_flow_finance_yi"] = cf["net_cash_flow_finance_yi"]
+                r["capex_yi"] = cf["capex_yi"]
+                r["free_cash_flow_yi"] = cf["free_cash_flow_yi"]
+        n_fcf = sum(1 for r in rows if r.get("free_cash_flow_yi") is not None)
+        print(f"    Quarterly: {len(rows)} 期（FCF 补全 {n_fcf} 期）")
+        return rows
+    except Exception as e:
+        print(f"    Quarterly error: {e}")
+        return []
+
+
+def persist_quarterly(symbol, rows):
+    """把单季财报（含 FCF）合并写回 js/quarterly_financials.js（bySymbol[symbol]）。
+    离线脚本生成的全量文件与后端按需补全的新股共用同一份文件。Windows 文件锁退避重试。"""
+    if not symbol or not isinstance(rows, list) or not rows:
+        return
+    path = os.path.join(ROOT, "js", "quarterly_financials.js")
+    if not os.path.exists(path):
+        return
+    try:
+        txt = open(path, encoding="utf-8", errors="replace").read()
+        m = re.search(r"=\s*(\{.*\})\s*;", txt, re.S)
+        if not m:
+            return
+        obj = json.loads(m.group(1))
+        obj.setdefault("bySymbol", {})
+        obj["bySymbol"][symbol] = rows
+        body = ("// ============= 财报跟踪数据层（由 fetch_financials.py / fetch_cash_flow.py / data_server.py 自动生成，前端只读） =============\n"
+                "// 数据来源：新浪单季利润表（A股）/ 港股财报（best-effort）/ akshare 现金流量表补全 FCF。bySymbol[sym] 为降序单季列表。\n")
+        body += "const QUARTERLY_FINANCIALS = " + json.dumps(obj, ensure_ascii=False, indent=2) + ";\n"
+        tmp = path + ".tmp"
+        for _ in range(15):
+            try:
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.write(body)
+                os.replace(tmp, path)
+                return
+            except Exception:
+                time.sleep(0.3)
+    except Exception as e:
+        print(f"  [warn] persist_quarterly failed: {e}")
+
+
 def fetch_stock_full_data(code, market):
     """Fetch complete data for a single stock"""
     print(f"\n[FETCH] Full data: {market}{code}...")
@@ -454,6 +664,18 @@ def fetch_stock_full_data(code, market):
     news = fetch_news(market, code)
     print(f"    Found {len(news)} news items")
 
+    # 5b. 行业归属（补全 watchlist 个股行业赛道卡；默认股以 INDUSTRY_DATA 为准，此处作兜底）
+    print("  [5b] Fetching industry...")
+    industry = fetch_industry(code, market)
+    if industry:
+        print(f"    Industry: {industry.get('name')}")
+    else:
+        print("    No industry info")
+
+    # 5c. 单季财报（FCF / 近四季营收 / 净利润）：A 股在线补全；已在离线文件中则跳过
+    print("  [5c] Fetching quarterly financials...")
+    quarterly = fetch_quarterly(code, market)
+
     # Build result
     cutoff_year = datetime.now().year - 4     # 滚动5年：如 2026 -> 2022 起
     recent_divs = [dv for dv in dividends if dv["year"] >= cutoff_year]
@@ -484,6 +706,8 @@ def fetch_stock_full_data(code, market):
         },
         "annual_financials": fin["annual_financials"] if fin else None,
         "sixgate": fin["sixgate"] if fin else None,
+        "industry": industry,
+        "quarterly": quarterly,
     }
 
     # 成交量序列：仅当存在有效值时写入 price_history.vols（T1 量比依赖；缺失则前端降级「—」）
@@ -593,7 +817,10 @@ def fetch_holders(symbol, market):
     任一可用即尽力返回；全部失败返回 None（前端回落演示数据）。"""
     import re
     code = symbol or ""
-    if not re.match(r"^\d{5,6}$", code):
+    # 前端传入的 symbol 带市场后缀（688981.SH / 09988.HK），akshare 用裸代码，
+    # 先剥离后缀再做纯数字校验，否则带 .SH/.SZ 的 A 股一律被判失败返回 None。
+    code = re.sub(r"\.(SH|SZ|BJ|HK)$", "", code, flags=re.IGNORECASE)
+    if not re.match(r"^\d{4,6}$", code):
         return None
     is_hk = (market == "hk") or (len(code) == 5)
     holders = None
@@ -1017,6 +1244,24 @@ class StockInsightNoteHandler(http.server.SimpleHTTPRequestHandler):
             data = fetch_stock_full_data(code, market)
             data["name"] = name_hint  # Use the name from frontend
 
+            # 持久化六关 / 年度财报 / 行业到离线文件，刷新后无需重抓即可渲染
+            # （覆盖默认股 + 自选股 + 自定义股，彻底解决「刷新后六关/行业为空」）
+            try:
+                persist_live_financials(
+                    data.get("symbol"),
+                    data.get("sixgate"),
+                    data.get("annual_financials"),
+                    data.get("industry"),
+                )
+            except Exception as _pe:
+                print(f"  [warn] persist_live_financials failed: {_pe}")
+
+            # 单季财报（FCF/营收/净利润）：仅当本回合实际抓取了才写回，避免覆盖离线全量文件
+            try:
+                persist_quarterly(data.get("symbol"), data.get("quarterly"))
+            except Exception as _pe:
+                print(f"  [warn] persist_quarterly failed: {_pe}")
+
             self._send_json(200, data)
 
         except Exception as e:
@@ -1059,22 +1304,27 @@ class StockInsightNoteHandler(http.server.SimpleHTTPRequestHandler):
                                       "error": "NeoData 令牌已过期，请重新授权后重试。"})
                 return
 
-            if proc.returncode != 0:
-                self._send_json(200, {"ok": False,
-                                      "error": "抓取失败：%s" % (err or ("exit %d" % proc.returncode))})
-                return
-
-            # 单只模式：fetch_research_reports.py 向 stdout 输出 {"symbol":..., "data":...}
+            # 先尝试从 stdout 提取数据：fetch_research_reports.py 已在落盘前打印 JSON，
+            # 即便落盘因 Windows 文件锁偶发失败、或脚本非零退出，已抓到的数据仍可回传前端，
+            # 避免「默认股有、自选股无」的差别（自选股完全依赖实时抓取路径）。
             data = None
             try:
                 payload = json.loads(out)
                 data = payload.get("data")
             except Exception:
                 data = None
-            if data is None:
-                self._send_json(200, {"ok": False,
-                                      "error": "抓取未返回有效数据（可能该股票暂无真实研报）。"})
+            if data is not None:
+                self._send_json(200, {"ok": True, "data": data})
                 return
+
+            # 无有效数据：再据退出码/错误给出失败原因
+            if proc.returncode != 0:
+                self._send_json(200, {"ok": False,
+                                      "error": "抓取失败：%s" % (err or ("exit %d" % proc.returncode))})
+                return
+            self._send_json(200, {"ok": False,
+                                  "error": "抓取未返回有效数据（可能该股票暂无真实研报）。"})
+            return
 
             self._send_json(200, {"ok": True, "symbol": symbol, "data": data})
 
@@ -1173,8 +1423,9 @@ class StockInsightNoteHandler(http.server.SimpleHTTPRequestHandler):
                 cmd = [py, script, "--all"]
             else:
                 cmd = [py, script, symbol, name] if name else [py, script, symbol, symbol]
-            # 单只融资融券抓取较快（一次 HTTP），超时收紧到 30s
-            proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=30)
+            # 融资融券为 36 个月末采样（每次 akshare 调用 ~1s + 导入/交易日历开销），
+            # 实测常 >30s，放宽到 240s（仍小于研报/新闻量的 300s）以免被超时杀死。
+            proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=240)
             out = (proc.stdout or "").strip()
             err = (proc.stderr or "").strip()
 

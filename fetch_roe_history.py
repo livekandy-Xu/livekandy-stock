@@ -152,6 +152,13 @@ def load_watchlist_symbols():
             log("  ! 读取 %s 失败：%s" % (fname, exc))
             continue
         found.extend(re.findall(r'"symbol"\s*:\s*"([0-9A-Za-z.]+)"', text))
+    # 补充自选股 / 自定义股（同花顺导入等），确保不再只刷默认 16 只
+    try:
+        from universe import load_watchlist_from_user_data
+        for w in load_watchlist_from_user_data():
+            found.append(w["symbol"])
+    except Exception as _e:
+        log("  ! 补充自选股失败：%s" % _e)
     # 去重保序
     seen = set()
     out = []
@@ -178,6 +185,13 @@ def load_names():
             r'"symbol"\s*:\s*"([0-9A-Za-z.]+)"\s*,\s*"name"\s*:\s*"([^"]*)"', text
         ):
             names.setdefault(sym, name)
+    # 补充自选股 / 自定义股名称
+    try:
+        from universe import load_watchlist_from_user_data
+        for w in load_watchlist_from_user_data():
+            names.setdefault(w["symbol"], w["name"])
+    except Exception as _e:
+        log("  ! 补充自选股名称失败：%s" % _e)
     return names
 
 

@@ -27,6 +27,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -70,14 +71,59 @@ RATING_RE = re.compile(r"买入|增持|中性|减持|卖出|推荐|强推|重点
 # --------------------------------------------------------------------------- #
 # 基础工具
 # --------------------------------------------------------------------------- #
-def to_period(publish_time):
-    """Unix 秒 -> 'YYQn'（如 2026-04 -> '26Q2'）。失败返回 None。"""
+def parse_publish_time(raw):
+    """将 NeoData 的 publishTime 统一解析为 datetime。兼容三种格式：
+    - Unix 秒/毫秒时间戳（int 或字符串）
+    - 8 位整数 YYYYMMDD（如 20260529）
+    - 日期字符串 YYYY-MM-DD / YYYY/MM/DD（可带时分秒）
+    解析失败返回 None。
+
+    历史坑：NeoData 曾返回 Unix 秒级时间戳，后改为 YYYYMMDD 整数；
+    旧代码用 int(publishTime) 直接 fromtimestamp()，会把 20260529 误算成
+    公元 1970 年，导致全部研报被 '无效时间' 过滤丢弃、抓取结果为 0。
+    """
+    if raw is None:
+        return None
     try:
-        ts = int(publish_time)
-        if ts <= 0:
-            return None
-        dt = datetime.datetime.fromtimestamp(ts)
+        s = str(raw).strip()
     except Exception:
+        return None
+    if not s:
+        return None
+    # 1) 日期字符串 YYYY-MM-DD[ HH:MM[:SS]]
+    m = re.match(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})", s)
+    if m:
+        try:
+            return datetime.datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except Exception:
+            return None
+    # 2) 8 位整数 YYYYMMDD
+    if re.fullmatch(r"\d{8}", s):
+        try:
+            return datetime.datetime.strptime(s, "%Y%m%d")
+        except Exception:
+            return None
+    # 3) 纯数字：Unix 时间戳（秒，或毫秒）
+    try:
+        n = int(s)
+    except Exception:
+        return None
+    if n <= 0:
+        return None
+    if n > 1e12:          # 毫秒
+        n = n / 1000.0
+    if n < 1e9:           # 非合理时间戳（如 YYYYMMDD 若漏判）直接放弃
+        return None
+    try:
+        return datetime.datetime.fromtimestamp(n)
+    except Exception:
+        return None
+
+
+def to_period(publish_time):
+    """publishTime -> 'YYQn'（如 2026-04 -> '26Q2'）。失败返回 None。"""
+    dt = parse_publish_time(publish_time)
+    if dt is None:
         return None
     q = (dt.month - 1) // 3 + 1
     return "%dQ%d" % (dt.year % 100, q)
@@ -506,7 +552,8 @@ def build_report(doc, symbol, inst, attr_conf):
         "title": title,
         "docId": doc_id,
         "url": url,
-        "publishTime": datetime.datetime.fromtimestamp(int(publish_time)).strftime("%Y-%m-%d") if publish_time else None,
+        "publishTime": (parse_publish_time(publish_time).strftime("%Y-%m-%d")
+                        if parse_publish_time(publish_time) else None),
         "broker": inst,
         "rawText": _truncate_raw(content),  # K1：原研报正文存档（截断 6000 字）
     }
@@ -690,13 +737,8 @@ def _concat_docraw(*raws):
 # 单只股票处理
 # --------------------------------------------------------------------------- #
 def _pub_year(publish_time):
-    try:
-        ts = int(publish_time)
-        if ts <= 0:
-            return None
-        return datetime.datetime.fromtimestamp(ts).year
-    except Exception:
-        return None
+    dt = parse_publish_time(publish_time)
+    return dt.year if dt else None
 
 
 def _doc_relevant(doc, name, code):
@@ -801,6 +843,8 @@ def process_one(symbol, name):
         "empty": len(reports) == 0,
         "consensus": consensus,
         "reports": reports,
+        # 最后抓取时间：每次实抓都刷新，供前端「最后抓取」展示与 diff 判断。
+        "lastFetched": datetime.datetime.now().isoformat(timespec="seconds"),
     }
 
 
@@ -868,14 +912,29 @@ def render_js(data):
             "const RESEARCH_REPORTS = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n")
 
 
-def write_research(symbol, stock_research, path):
+def write_research(symbol, stock_research, path, max_retry=15):
     data = load_existing(path)
     data.setdefault("bySymbol", {})[symbol] = stock_research
     update_coverage(data)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(render_js(data))
-    os.replace(tmp, path)
+    # Windows 下后端进程可能正服务该静态文件，os.replace 覆盖会触发 WinError 32（文件被占用）。
+    # 加重试退避，避免偶发锁导致整体失败；仍失败则直接覆盖写（牺牲原子性保数据落盘）。
+    last_err = None
+    for attempt in range(max_retry):
+        try:
+            os.replace(tmp, path)
+            return
+        except OSError as e:
+            last_err = e
+            if attempt < max_retry - 1:
+                time.sleep(0.2)
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(render_js(data))
+    except OSError:
+        raise last_err
 
 
 # --------------------------------------------------------------------------- #
@@ -902,6 +961,16 @@ def load_stock_list():
                 continue
             seen.add(sym)
             stocks.append((sym, name))
+    # 全量宇宙：补充自选股 / 自定义股（同花顺导入等），确保不再只刷默认 16 只
+    try:
+        from universe import load_watchlist_from_user_data
+        for w in load_watchlist_from_user_data():
+            if w["symbol"] in seen:
+                continue
+            seen.add(w["symbol"])
+            stocks.append((w["symbol"], w["name"]))
+    except Exception as _e:
+        sys.stderr.write("[universe] 补充自选股失败: %s\n" % _e)
     return stocks
 
 
@@ -969,9 +1038,13 @@ def main():
         sys.exit(1)
 
     sr = process_one(args.symbol, args.name)
-    write_research(args.symbol, sr, out_path)
-    # 单只：向 stdout 输出该 symbol 的数据，供 data_server.py 捕获回传前端
+    # 单只：先把数据输出到 stdout（供 data_server.py 捕获回传前端），再 best-effort 落盘。
+    # 顺序调换可避免「落盘偶发失败（如 Windows 文件锁）把已抓到的数据也弄丢」。
     print(json.dumps({"symbol": args.symbol, "data": sr}, ensure_ascii=False))
+    try:
+        write_research(args.symbol, sr, out_path)
+    except Exception as e:
+        sys.stderr.write("[warn] 写盘失败（不影响回传前端）: %s\n" % e)
 
 
 if __name__ == "__main__":

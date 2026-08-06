@@ -449,6 +449,26 @@ def main():
         except Exception as e:
             print(f"[extra] 读取 extra_stocks.js 失败: {e}")
 
+    # 全量宇宙：补抓自选股 / 自定义股的季报考（写入 QUARTERLY_FINANCIALS，不回写 real_data.js）
+    try:
+        from universe import load_full_universe
+        for u in load_full_universe():
+            sym = u["symbol"]
+            if sym in quarterly_by_symbol or sym.endswith(".HK"):
+                continue
+            try:
+                q = sina_quarterly_report(u["code"])
+                if q:
+                    quarterly_by_symbol[sym] = q
+                    print(f"[universe] quarterly for {sym} ({u['name']}): {len(q)} periods")
+                else:
+                    quarterly_by_symbol[sym] = []
+            except Exception as e:
+                print(f"[universe] quarterly error {sym}: {e}")
+                quarterly_by_symbol[sym] = []
+    except Exception as e:
+        print(f"[universe] 全量宇宙季报考补抓失败: {e}")
+
     # Write updated real_data.js
     js_content = "// Auto-generated real stock data - " + time.strftime("%Y-%m-%d %H:%M") + "\n"
     js_content += "const REAL_STOCK_DATA = " + json.dumps(stocks, ensure_ascii=False, indent=2) + ";\n"

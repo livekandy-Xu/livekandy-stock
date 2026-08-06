@@ -430,6 +430,16 @@ def load_stock_list():
             name = cand if cand else sym
             seen.add(sym)
             stocks.append((sym, name))
+    # 全量宇宙：补充自选股 / 自定义股，确保不再只刷默认 16 只
+    try:
+        from universe import load_watchlist_from_user_data
+        for w in load_watchlist_from_user_data():
+            if w["symbol"] in seen:
+                continue
+            seen.add(w["symbol"])
+            stocks.append((w["symbol"], w["name"]))
+    except Exception as _e:
+        sys.stderr.write("[universe] 补充自选股失败: %s\n" % _e)
     return stocks
 
 
