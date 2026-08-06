@@ -16,6 +16,10 @@ const sandbox = {
       if (this._byId[id]) return this._byId[id];
       // showNotes 期望的容器
       if (id === 'mainContent') return { innerHTML: '', textContent: '', appendChild(){}, setAttribute(){} };
+      // notes.js 编辑器需要 #notesEditorSlot / #noteEditorOverlay 容器：返回带 innerHTML/remove 的桩，避免 "innerHTML of null"
+      if (id === 'notesEditorSlot' || id === 'noteEditorOverlay') {
+        return { innerHTML: '', textContent: '', value: '', appendChild(){}, setAttribute(){}, remove(){} };
+      }
       return null;
     },
     querySelector() { return null; },
@@ -100,7 +104,14 @@ assert('grid 区「低估值」未选（无 on）', !/note-tag-chip pick on[^>]*
 console.log('\n=== TEST 5: 添加新标签弹窗（DOM 注入、open/close/confirm）===');
 // 提供 document.body 模拟
 sandbox.document.body = { _kids: [], appendChild(el) { this._kids.push(el); sandbox.document._byId['noteNewTagOverlay'] = el; } };
-sandbox.document.getElementById = function(id) { return sandbox.document._byId[id] || null; };
+sandbox.document.getElementById = function(id) {
+  if (sandbox.document._byId[id]) return sandbox.document._byId[id];
+  // 编辑器容器桩（noteShowEditor/noteCloseEditor 在 TEST 10/12 仍会请求，保持不崩）
+  if (id === 'notesEditorSlot' || id === 'noteEditorOverlay') {
+    return { innerHTML: '', textContent: '', value: '', appendChild(){}, setAttribute(){}, remove(){} };
+  }
+  return null;
+};
 vm.runInContext('noteOpenNewTagDialog()', sandbox);
 const ov = vm.runInContext('document.getElementById("noteNewTagOverlay")', sandbox);
 assert('弹窗注入 DOM', !!ov);

@@ -106,7 +106,8 @@ const sandbox = {
   fetch: function () { return Promise.reject(new Error('no network in QA')); },
   showToast: function () {},
   setTimeout, clearTimeout,
-  requestAnimationFrame: function (cb) { try { cb(); } catch (e) {} }
+  requestAnimationFrame: function (cb) { try { cb(); } catch (e) {} },
+  addEventListener() {}, removeEventListener() {}   // 兜底 window.addEventListener（bundle 顶层注册 load 监听）
 };
 sandbox.window = sandbox;
 

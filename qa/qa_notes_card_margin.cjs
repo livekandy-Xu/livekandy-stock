@@ -165,12 +165,17 @@ try {
   loadInto(NOTES_JS, 'noteMatchesContext, noteCardContextHTML, getNoteCount, filterNotesByContext, openCardNoteDrawer, createNote, loadNotes, saveNotes, noteEscape, NOTE_STORE_KEY, NOTE_CARD_KEYS, NOTE_CARD_ID_MAP, NOTE_MODULES');
   loadInto(SECTION_EXPLAIN_JS, 'SECTION_EXPLAIN, SECTION_EXPLAIN_BY_ID, getSectionExplainBtnHTML, getSectionExplainHTML, toggleSectionExplain');
   loadInto(MARGIN_DATA_JS, 'MARGIN_DATA');
-  loadInto(PANELS_TECH_JS, 'renderMarginCard, marginKV, marginMoney, renderMarginTrend');
+  loadInto(PANELS_TECH_JS, 'renderMarginCard, marginKV, marginMoney');
 } catch (e) {
   loaded = false; loadErr = (e && (e.stack || e.message)) || String(e);
 }
 check('4 个 JS 加载并暴露纯函数', loaded, loadErr);
 const ctx = sandbox;
+// renderMarginTrend 为旧 K 线趋势渲染（随 TK 引擎一并废弃），已在重组中从 panels_tech.js 移除
+const panelsTechSrc = fs.readFileSync(PANELS_TECH_JS, 'utf8');
+check('renderMarginTrend 已从 panels_tech.js 移除（模块已废弃不变量）',
+  typeof ctx.renderMarginTrend === 'undefined' && !/function\s+renderMarginTrend\b/.test(panelsTechSrc),
+  'typeof=' + typeof ctx.renderMarginTrend);
 
 // ============================================================================
 // [3] 笔记卡片级（核心 8 场景）

@@ -95,7 +95,8 @@ const sandbox = {
   fetch: function () { return Promise.reject(new Error('no network in QA')); },
   showToast: function () {},                 // 兜底 noop（被 typeof 守卫）
   setTimeout: setTimeout,
-  clearTimeout: clearTimeout
+  clearTimeout: clearTimeout,
+  addEventListener() {}, removeEventListener() {}   // 兜底 window.addEventListener（bundle 顶层注册 load 监听）
 };
 sandbox.window = sandbox;                    // 部分代码可能用 window，这里保持自引用
 

@@ -7,7 +7,7 @@
  * 覆盖：
  *  [0] node --check 对 js/notes.js 通过
  *  [1] prototype.html 脚本清单（notes.js 在，无 techkline 误删）
- *  [2] 笔记去重（DOM 结构）：noteCardContextHTML 不再含 note-card-write，含 note-card-badge + 「查看本板块笔记」
+ *  [2] 笔记去重（DOM 结构）：noteCardContextHTML 不再含 note-card-write，含 note-card-badge + 「查看本卡片笔记」
  *  [3] 板块作用域（核心）：noteMatchesContext 6 场景必全过
  *  [4] 徽标计数为板块级：getNoteCount('tech',sym) 不跨板块累加
  *  [5] CSS 溢出规则存在性（.rt-table / .mom-row / .qtrack-row / .note-card-drawer）
@@ -140,8 +140,8 @@ if (loaded) {
   check('noteCardContextHTML 不抛错', !err, err);
   check('noteCardContextHTML 不含 note-card-write（板块级写笔记按钮已移除）', html.indexOf('note-card-write') < 0, 'html=' + html);
   check('noteCardContextHTML 含 note-card-badge（仅徽标入口）', html.indexOf('note-card-badge') >= 0);
-  check('noteCardContextHTML 含「查看本板块笔记」字样', html.indexOf('查看本板块笔记') >= 0, 'html=' + html);
-  check('noteCardContextHTML title 使用「查看本板块笔记（N）」格式', /查看本板块笔记（\d+）/.test(html), 'title=' + (html.match(/title="([^"]*)"/) || [])[1]);
+  check('noteCardContextHTML 含「查看本卡片笔记」字样', html.indexOf('查看本卡片笔记') >= 0, 'html=' + html);
+  check('noteCardContextHTML title 使用「查看本卡片笔记（N）」格式', /查看本卡片笔记（\d+）/.test(html), 'title=' + (html.match(/title="([^"]*)"/) || [])[1]);
 }
 
 // ---------------- [3] 板块作用域（核心） ----------------
@@ -176,10 +176,10 @@ if (loaded) {
   localStorageMock.setItem(NOTE_STORE_KEY, JSON.stringify(notes));
   const techCount = ctx.getNoteCount('tech', sym);
   const sentCount = ctx.getNoteCount('sentiment', sym);
-  const allCount = ctx.getNoteCount('__all__', sym); // legacy 分支未命中（均有 module），应为 0
+  const allCount = ctx.getNoteCount('__all__', sym); // (__all__,symbol) 跨板块聚合：返回该股全部 stock 笔记（tech+sentiment 各 1），不重复计数
   check('getNoteCount(tech,' + sym + ') === 1（同 symbol 不同板块不累加）', techCount === 1, 'got=' + techCount);
   check('getNoteCount(sentiment,' + sym + ') === 1', sentCount === 1, 'got=' + sentCount);
-  check('getNoteCount(__all__,' + sym + ') === 0（新数据已打模块，不落入未限定分支）', allCount === 0, 'got=' + allCount);
+  check('getNoteCount(__all__,' + sym + ') === 2（跨板块聚合该股全部 stock 笔记，不重复）', allCount === 2, 'got=' + allCount);
 }
 
 // ---------------- [5] CSS 溢出规则存在性 ----------------

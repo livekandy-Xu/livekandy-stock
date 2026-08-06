@@ -78,7 +78,8 @@ const sandbox = {
   location: { protocol: 'file:' },
   fetch: function(){ return Promise.reject(new Error('no network in QA')); },
   showToast: function(){},
-  setTimeout, clearTimeout
+  setTimeout, clearTimeout,
+  addEventListener() {}, removeEventListener() {}   // 兜底 window.addEventListener（bundle 顶层注册 load 监听）
 };
 sandbox.window = sandbox;
 

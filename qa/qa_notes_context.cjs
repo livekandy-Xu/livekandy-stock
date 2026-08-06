@@ -122,8 +122,10 @@ test('b. 新笔记(module=global,symbol=null) 命中 (global,\'\')，不命中 v
   assert.strictEqual(miss.length, 0, 'valuation 上下文不应命中 global 笔记，实际 ' + miss.length);
 });
 
-// ---------- c. 旧数据(无 module) 个股笔记：任意模块+该symbol 命中；(global,'') 不命中 ----------
-test('c. 旧笔记(type=stock,symbol=600519.SZ,无module) valuation/tech 均命中；(global,\'\') 不命中', function () {
+// ---------- c. 旧数据(无 module) 个股笔记：严格作用域，不泄漏进具体板块抽屉 ----------
+// 重组(c088a79)后 noteMatchesContext 对无 module 旧笔记仅在 __all__/''/global 未限定查询下命中，
+// 不泄漏进具体板块(valuation/tech)抽屉；跨板块聚合靠 (__all__,symbol) 按 symbol 命中。
+test('c. 旧笔记(type=stock,symbol=600519.SZ,无module) 不泄漏进具体板块(valuation/tech 均不命中)；(__all__,symbol) 跨板块聚合命中；(global,\'\') 不命中', function () {
   clearNotes();
   const now = Date.now();
   N.saveNotes([{
@@ -132,10 +134,14 @@ test('c. 旧笔记(type=stock,symbol=600519.SZ,无module) valuation/tech 均命�
     stockName: '贵州茅台', tag: null, tags: ['估值'], content: '旧数据按 symbol 兼容',
     createdAt: now, updatedAt: now
   }]);
+  // 板块严格作用域：具体模块抽屉不接收无 module 旧笔记
   const hitVal = N.filterNotesByContext('valuation', '600519.SZ');
-  assert.strictEqual(hitVal.length, 1, 'valuation 应兼容命中旧个股笔记，实际 ' + hitVal.length);
+  assert.strictEqual(hitVal.length, 0, 'valuation 抽屉不应命中无 module 旧个股笔记（严格作用域），实际 ' + hitVal.length);
   const hitTech = N.filterNotesByContext('tech', '600519.SZ');
-  assert.strictEqual(hitTech.length, 1, 'tech 应兼容命中旧个股笔记，实际 ' + hitTech.length);
+  assert.strictEqual(hitTech.length, 0, 'tech 抽屉不应命中无 module 旧个股笔记，实际 ' + hitTech.length);
+  // 跨板块聚合（__all__ + 该 symbol）仍按 symbol 命中，供「全部笔记」抽屉
+  const hitAll = N.filterNotesByContext('__all__', '600519.SZ');
+  assert.strictEqual(hitAll.length, 1, '(__all__,symbol) 跨板块聚合应按 symbol 命中旧个股笔记，实际 ' + hitAll.length);
   const missGlobal = N.filterNotesByContext('global', '');
   assert.strictEqual(missGlobal.length, 0, '旧 stock 笔记不应落入 (global,\'\')，实际 ' + missGlobal.length);
 });

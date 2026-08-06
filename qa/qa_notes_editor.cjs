@@ -14,7 +14,7 @@ const sandbox = {
   window: { addEventListener() {} },
   document: {
     getElementById() {
-      return { innerHTML: '', textContent: '', value: '', appendChild() {}, setAttribute() {} };
+      return { innerHTML: '', textContent: '', value: '', appendChild() {}, setAttribute() {}, remove() {} };
     },
     querySelector() { return null; },
     createElement() {

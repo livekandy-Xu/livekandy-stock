@@ -110,7 +110,8 @@ const sandbox = {
     _n: 0,
     createObjectURL(blob) { return 'blob:mock-' + (++this._n); },
     revokeObjectURL(u) { lastRevoke = u; }
-  }
+  },
+  addEventListener() {}, removeEventListener() {}   // 兜底 window.addEventListener（bundle 顶层注册 load 监听）
 };
 sandbox.window = sandbox;
 

@@ -1,6 +1,6 @@
 // P1 数据可信度回归测试（vm + 桩）：验证三件事
 //   P1-1: 情绪 Tab 顶部含「数据来源说明」，且样本舆论(OPINION_DATA)相关卡片打「样本」徽标
-//   P1-2: 无真实行情(K线合成)时 tkBuildCandles 标记 real:false 且写入 s.has_full_data=false
+//   P1-2: TK K线引擎已在重组中有意移除 —— 改为不变量断言 sandbox/window.TK 均未定义（无残留旧 K 线入口）
 //   P1-3: SOCIAL_DATA 三平台全空时合并展示「暂无社交数据」占位（不重复三张待接入卡）
 // 运行：node qa/qa_p1_data_trust.cjs
 const fs = require('fs');
@@ -28,6 +28,7 @@ const localStorage = {
 const sandbox = {
   console, localStorage, setTimeout, clearTimeout, Date, Math, JSON, parseInt, parseFloat, isNaN,
   String, Number, Array, Object, RegExp, devicePixelRatio: 1,
+  NOTE_MODULES: {}, // notes.js / section_explain.js 装饰函数兜底（typeof 守卫依赖）
   document: {
     getElementById() { return fakeEl(); },
     querySelector() { return null; },
@@ -56,6 +57,8 @@ const BRIDGE = {
   'celebrity_data.js', 'management_speech_data.js', 'industry_data.js',
   'macro_growth_data.js', 'business_segments.js',
   'js/detail.js', 'js/panels.js', 'js/panels_tech.js', 'js/panels_fund.js', 'js/panels_sent.js',
+  'js/notes.js', // renderSentimentPanel 内调用 noteDecorateDetailTab（情绪面 Tab 注入笔记徽标），沙箱需加载 notes.js
+  'js/section_explain.js', // noteDecorateDetailTab 内调用 decorateSectionExplainDetailTab，沙箱需加载 section_explain.js
 ].forEach((f) => run(read(f) + '\n;' + (BRIDGE[f] || '') + '\n;globalThis.__L="' + f + '";', f));
 
 sandbox.allStocks = sandbox.REAL_STOCK_DATA;
@@ -63,18 +66,11 @@ let pass = 0, fail = 0;
 const fails = [];
 function check(n, c, e) { if (c) pass++; else { fail++; fails.push(n + (e !== undefined ? ' :: ' + JSON.stringify(e) : '')); } }
 
-// ---- P1-2: tkBuildCandles real 标志 ----
-const byd = sandbox.allStocks.find((x) => x.symbol === '002594.SZ'); // 有真实 price_history
-const fake = sandbox.allStocks.find((x) => x.symbol === '300750.SZ') || sandbox.allStocks[0];
-const noHist = Object.assign({}, fake, { price_history: null });
-
-const cdReal = sandbox.TK.tkBuildCandles(byd);
-check('P1-2 真实行情 real:true', cdReal.real === true, cdReal.real);
-check('P1-2 真实行情 has_full_data=true', byd.has_full_data === true, byd.has_full_data);
-const cdSynth = sandbox.TK.tkBuildCandles(noHist);
-check('P1-2 合成行情 real:false', cdSynth.real === false, cdSynth.real);
-check('P1-2 合成行情写 has_full_data=false', noHist.has_full_data === false, noHist.has_full_data);
-check('P1-2 合成行情 420 根', cdSynth.n === 420, cdSynth.n);
+// ---- P1-2: TK K线引擎已在 c088a79 / 6a8093d 重组中有意移除（无真实行情合成路径）----
+// TK 模块（含 tkBuildCandles / window.TK）全仓已删除；panels_tech.js 仅保留对 TK 的防御性引用（typeof TK !== 'undefined'）。
+// 不变量：沙箱与 window 上均不得残留旧 K 线引擎入口（避免误以为 K 线可用而触发崩溃）。
+check('P1-2 不变量：全局 TK 引擎已移除（sandbox.TK === undefined）', sandbox.TK === undefined, sandbox.TK);
+check('P1-2 不变量：window.TK 未定义', sandbox.window.TK === undefined, sandbox.window.TK);
 
 // ---- P1-1 / P1-3: renderSentimentPanel 输出 ----
 // 选一只 OPINION_DATA 样本股（分众传媒 002027.SZ 在 OPINION_DATA 中）
