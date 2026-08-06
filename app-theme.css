@@ -2328,6 +2328,22 @@ body.hx-prov-off .hx-prov, body.hx-prov-off .hx-prov-tag{ display:none !importan
   border-radius:3px; padding:0 4px; cursor:help;
 }
 
+/* ============= 5 年换手率 · 热度 卡片（情绪面） ============= */
+.to5y-svg{ display:block; width:100%; height:auto; background:#FBF9F4; border-radius:6px; }
+.to5y-summary{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin:6px 0 4px; }
+.to5y-badge{ display:inline-block; font-size:12px; font-weight:600; padding:2px 9px; border-radius:11px; color:#fff; }
+.to5y-badge.hot{ background:#C0392B; }
+.to5y-badge.cold{ background:#2F6DB4; }
+.to5y-badge.mid{ background:#8A8175; }
+.to5y-legend{ display:flex; flex-wrap:wrap; gap:6px 16px; margin:4px 0 2px; font-size:12px; color:var(--text-2,#5b5246); }
+.to5y-lg{ display:inline-flex; align-items:center; gap:5px; }
+.to5y-sw{ width:14px; height:3px; border-radius:2px; display:inline-block; }
+.to5y-sw.main{ background:#C0392B; }
+.to5y-sw.free{ background:#2F6DB4; }
+.to5y-sw.band{ background:#E8A33D; height:10px; opacity:.4; }
+.to5y-note{ font-size:12px; color:var(--faint,#9A9287); margin-top:4px; line-height:1.5; }
+.to5y-note b{ color:var(--text-2,#5b5246); font-weight:600; }
+
 @media (max-width:900px){
   #bizStructureBox .bs-hx-rep-tt{ flex-basis:100%; }
   .hx-prov-pop{ max-width:260px; }
