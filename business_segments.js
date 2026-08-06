@@ -669,5 +669,31 @@ const BUSINESS_SEGMENTS = {
       { "name": "其他", "income": 1475911871.56, "cost": 1033138310.09, "profit": 442773561.47, "ratio": 0.0190, "profit_margin": 0.30 },
       { "name": "其他业务", "income": 152832784.15, "cost": 106982948.90, "profit": 45849835.25, "ratio": 0.0020, "profit_margin": 0.30 }
     ]
+  },
+  "600585.SH": {
+    "report_date": "2025-12-31",
+    "by_product": [
+      { "name": "建材行业(自产品销售)-42.5级水泥", "income": 48626926000.0, "cost": 35390031000.0, "profit": 13236895000.0, "ratio": 0.5892, "profit_margin": 0.2722 },
+      { "name": "其他(补充)", "income": 13112726168.0, "cost": 12176464434.0, "profit": 936261734.0, "ratio": 0.1589, "profit_margin": 0.0714 },
+      { "name": "建材行业(自产品销售)-32.5级水泥", "income": 7398104000.0, "cost": 4764776000.0, "profit": 2633328000.0, "ratio": 0.0896, "profit_margin": 0.3559 },
+      { "name": "建材行业(自产品销售)-熟料", "income": 4940567000.0, "cost": 3913059000.0, "profit": 1027508000.0, "ratio": 0.0599, "profit_margin": 0.208 },
+      { "name": "建材行业(自产品销售)-骨料及机制砂", "income": 4202692000.0, "cost": 2516064000.0, "profit": 1686628000.0, "ratio": 0.0509, "profit_margin": 0.4013 },
+      { "name": "建材行业(自产品销售)-商品混凝土", "income": 3209489000.0, "cost": 2812003000.0, "profit": 397486000.0, "ratio": 0.0389, "profit_margin": 0.1238 },
+      { "name": "建材行业(贸易业务)", "income": 1041547000.0, "cost": 1016652000.0, "profit": 24895000.0, "ratio": 0.0126, "profit_margin": 0.0239 }
+    ],
+    "by_industry": [
+      { "name": "建材行业(自产品销售)", "income": 68377778000.0, "cost": 49395933000.0, "profit": 18981845000.0, "ratio": 0.8285, "profit_margin": 0.2776 },
+      { "name": "其他(补充)", "income": 13112726168.0, "cost": 12176464434.0, "profit": 936261734.0, "ratio": 0.1589, "profit_margin": 0.0714 },
+      { "name": "建材行业(贸易业务)", "income": 1041547000.0, "cost": 1016652000.0, "profit": 24895000.0, "ratio": 0.0126, "profit_margin": 0.0239 }
+    ]
+  },
+  "600036.SH": {
+    "report_date": "2025-12-31",
+    "by_product": [
+      { "name": "零售金融业务", "income": 191017000000.0, "cost": 100312000000.0, "profit": 90705000000.0, "ratio": 0.5659, "profit_margin": 0.4749 },
+      { "name": "批发金融业务", "income": 138073000000.0, "cost": 52527000000.0, "profit": 85546000000.0, "ratio": 0.4091, "profit_margin": 0.6196 },
+      { "name": "其他业务", "income": 8442000000.0, "cost": 5441000000.0, "profit": 3001000000.0, "ratio": 0.025, "profit_margin": 0.3555 }
+    ],
+    "by_industry": []
   }
 };

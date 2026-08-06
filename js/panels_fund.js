@@ -531,12 +531,12 @@ function renderFreeCashFlowCard(s) {
 
   const head = '<div class="panel-card-title">自由现金流 FCF（年报 · 亿元）</div>';
   if (!data.length) {
-    // 空态统一为「数据待补充（缺：XXX）」：季报源本身缺失 → 缺「季度财报」；
-    // 季报在但无 capex/经营净额 → 缺「季度现金流量表」（字段级缺口，如实标明）
-    const fcfMissing = (qf && qf.length) ? ['季度现金流量表'] : ['quarters'];
+    // 无现金流量数据：季报源缺失（qf 空）或季报在但无 capex / 经营净额（free_cash_flow_yi 全 null）。
+    // 两种情形对本卡等价——「自由现金流」指标无数据可用 → 按规范降级为字面量「不适用（无现金流量数据）」，
+    // 既不编造占位数字，也不静默消失（与 hxRenderGap 同款 .placeholder-empty 样式，仅文案为规范要求的 N/A 文案）。
     return '<div class="panel-card" id="fundFCF">' + head +
-      fundGap(fcfMissing, '接数后自动绘制年度 FCF 柱状图') +
-      '<div class="note">自由现金流 FCF = 经营活动现金流量净额 − 资本开支；当前样本未接入现金流量表（capex / 经营净额缺失），暂不可渲染，绝不编造占位数字。接数后自动绘制年度 FCF 柱状图。</div></div>';
+      '<div class="placeholder-empty">不适用（无现金流量数据）</div>' +
+      '<div class="note">自由现金流 FCF = 经营活动现金流量净额 − 资本开支(capex)；该股票未接入现金流量表（capex / 经营净额缺失或季报源缺失），本卡不适用，绝不编造占位数字。接数后自动绘制年度 FCF 柱状图。</div></div>';
   }
 
   const vals = data.map(function (d) { return d.val; });
