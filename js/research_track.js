@@ -707,21 +707,21 @@ function rtTableHTML(sym, inst, list) {
   html += "</tr></thead><tbody>";
 
   // 行 1：季度
-  html += '<tr class="rt-tr-field"><th class="rt-rowlabel" data-col="0">季度</th>';
+  html += '<tr class="rt-tr-field" data-field="季度"><th class="rt-rowlabel" data-col="0">季度</th>';
   shown.forEach(function (r, i) {
     html += '<td data-col="' + (i + 1) + '">' + rtEsc(r.period || "—") + "</td>";
   });
   html += "</tr>";
 
   // 行 1b：研报类型（T7）
-  html += '<tr class="rt-tr-field"><th class="rt-rowlabel" data-col="0">类型</th>';
+  html += '<tr class="rt-tr-field" data-field="类型"><th class="rt-rowlabel" data-col="0">类型</th>';
   shown.forEach(function (r, i) {
     html += '<td class="rt-td-type" data-col="' + (i + 1) + '">' + rtReportTypeBadge(r.reportType) + "</td>";
   });
   html += "</tr>";
 
   // 行 2：评级（徽章 + diff 角标）
-  html += '<tr class="rt-tr-field"><th class="rt-rowlabel" data-col="0">评级</th>';
+  html += '<tr class="rt-tr-field" data-field="评级"><th class="rt-rowlabel" data-col="0">评级</th>';
   shown.forEach(function (r, i) {
     var diff = computeDiff(_rtPrevById[r.id], r);
     html += '<td data-col="' + (i + 1) + '">' + rtRatingBadge(r.rating)
@@ -731,7 +731,7 @@ function rtTableHTML(sym, inst, list) {
   html += "</tr>";
 
   // 行 3：目标价（币种数字 + diff）；缺失时诚实标注「— 未披露」（K3）
-  html += '<tr class="rt-tr-field"><th class="rt-rowlabel" data-col="0">目标价</th>';
+  html += '<tr class="rt-tr-field" data-field="目标价"><th class="rt-rowlabel" data-col="0">目标价</th>';
   shown.forEach(function (r, i) {
     var diff = computeDiff(_rtPrevById[r.id], r);
     var tp = r.targetPrice;
@@ -749,7 +749,7 @@ function rtTableHTML(sym, inst, list) {
   html += "</tr>";
 
   // 行 4：估值方法（长可换行，valChanged 加 Δ）
-  html += '<tr class="rt-tr-field"><th class="rt-rowlabel" data-col="0">估值方法</th>';
+  html += '<tr class="rt-tr-field" data-field="估值方法"><th class="rt-rowlabel" data-col="0">估值方法</th>';
   shown.forEach(function (r, i) {
     var diff = computeDiff(_rtPrevById[r.id], r);
     html += '<td class="rt-td-vm" data-col="' + (i + 1) + '">'
@@ -759,7 +759,7 @@ function rtTableHTML(sym, inst, list) {
   html += "</tr>";
 
   // 行 5：风险点（每条 chip [+1]/[-1]/[·]，总条数 chip 弹抽屉）
-  html += '<tr class="rt-tr-field"><th class="rt-rowlabel" data-col="0">风险点</th>';
+  html += '<tr class="rt-tr-field" data-field="风险点"><th class="rt-rowlabel" data-col="0">风险点</th>';
   shown.forEach(function (r, i) {
     var diff = computeDiff(_rtPrevById[r.id], r);
     var risks = r.riskPoints || [];
@@ -781,7 +781,7 @@ function rtTableHTML(sym, inst, list) {
   html += "</tr>";
 
   // 行 6：核心观点（概要 + 展开摘要链接 + 原文形态标注 T7）
-  html += '<tr class="rt-tr-field"><th class="rt-rowlabel" data-col="0">核心观点</th>';
+  html += '<tr class="rt-tr-field" data-field="核心观点"><th class="rt-rowlabel" data-col="0">核心观点</th>';
   shown.forEach(function (r, i) {
     var cv = (r.coreView && r.coreView.text) ? r.coreView.text : "";
     var summ = cv ? cv.slice(0, 60) + (cv.length > 60 ? "…" : "") : "—";

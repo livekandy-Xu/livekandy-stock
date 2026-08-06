@@ -10,9 +10,9 @@
  * 设计内「诚实标注」（非 bug）：confidence:"low" 弱归属 / 页脚「最佳努力推断」/ source.broker 推断值。
  *
  * 非阻塞 FINDING（已记录，不计入失败，交工程师裁定）：
- *  - 规格 J2 写「6 个 <tr data-field="...">」，实现用 class="rt-tr-field" + .rt-rowlabel 文本承载字段名，
- *    功能等价但属性名不同（如有无消费者依赖 data-field 请工程师确认）。
- *  - 规格 J2 写核心观点列含 .rt-expand-link，实现用 .rt-cv-expand（功能等价，命名不同）。
+ *  - 规格 J2 写「6 个 <tr data-field="...">」：已于 2026-08-05 对齐实现——<tr class="rt-tr-field" data-field="...">
+ *    现在同时带 class 与 data-field 属性，字段名仍以 .rt-rowlabel 文本承载（功能等价、双保险）。
+ *  - 规格 J2 写核心观点列含 .rt-expand-link，实现用 .rt-cv-expand（功能等价，命名不同，仍保留 FINDING 供参考）。
  */
 
 const fs = require('fs');
