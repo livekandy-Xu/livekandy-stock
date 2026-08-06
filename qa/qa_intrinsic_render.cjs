@@ -40,9 +40,21 @@ global.allStocks = [];
 global.getIVJudge = (/* devPct */) => ({ text: '低估', cls: 'judge-negative' });
 global.escapeHTML = (s) => (s == null ? '' : String(s));
 
-// ---------- 2. 加载 intrinsic.js 到当前全局上下文 ----------
+// ---------- 2. 加载 panels.js + intrinsic.js 到当前全局上下文 ----------
+// c088a79「删除无源样本模块 + dataNote 组件」后，js/intrinsic.js 在财报年数不足 5 年时
+// 会调用 js/panels.js 新增的 dataNote()（诚实标注组件）。prototype.html 里 panels.js 先于
+// intrinsic.js 加载，故此处按同样次序先加载 panels.js，取真实实现而非打桩，
+// 避免 ReferenceError: dataNote is not defined，同时保证断言校验的是真实产物。
+const panelsCode = fs.readFileSync(path.join(__dirname, '..', 'js', 'panels.js'), 'utf8');
+vm.runInThisContext(panelsCode);
+
 const code = fs.readFileSync(path.join(__dirname, '..', 'js', 'intrinsic.js'), 'utf8');
 vm.runInThisContext(code);
+
+if (typeof dataNote !== 'function') {
+  console.error('[致命] js/panels.js 未暴露 dataNote 函数（intrinsic.js 依赖它渲染「数据不足」标注）');
+  process.exit(2);
+}
 
 if (typeof updateIntrinsicValue !== 'function' || typeof updateReportValuation !== 'function') {
   console.error('[致命] intrinsic.js 未暴露 updateIntrinsicValue / updateReportValuation 函数');

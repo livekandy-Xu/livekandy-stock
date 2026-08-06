@@ -12,7 +12,8 @@
  *  [E] T4/T5 财报 3 年对比（QUARTERLY_FINANCIALS / renderQuarterlyTrackCard / qtrackDownloadMD）
  *  [F] T6/T7 研报去重+完整（reportType/textKind 非空 / id 唯一 / 渲染与下载不抛错）
  *  [G] T8/T9 新闻合并（NEWS_COUNT 4 桶 / renderNewsModule 4 胶囊+列表+可点链接 / 旧函数已删）
- *  [H] T10 删空模块（sentOverview/sentManual/setManualSentiment/setManualNote 无残留 / renderSentimentPanel 仍含 sentHeat+renderNewsModule+reportHTML）
+ *  [H] T10 删空模块（sentOverview/sentManual/setManualSentiment/setManualNote 无残留 / renderSentimentPanel 仍含 sentHeat+renderNewsModule；
+ *      c088a79 后 sentReports/sentEvents 无源样本卡应已删除，研报改由 renderResearchTrackCard 承载）
  *  [I] T13 样式无重叠（.nc-pills/.nc-item/.nc-item-title/.qtrack-table/.qtrack-rowlabel/.qtrack-col）
  *
  * 智能路由：源码 Bug → 工程师(寇豆码)；测试代码 Bug → 自修；全过 → NoOne。
@@ -354,11 +355,33 @@ if (loadedData && typeof sandbox.renderResearchTrackCard === 'function') {
   check('全部研报 textKind 非空（原文摘要/全文标注）', badKind === 0, 'bad=' + badKind);
   check('研报 id 唯一（无同一 report 重复存储）', dupId === 0, 'dupId=' + dupId);
 
-  // 团队要求的关键机构/季度组合确实存在（数据已刷新）
+  // 样本股研报覆盖（数据感知化断言）
+  // 原断言写死「002594.SZ 含天风 / 600887.SH 含高盛」——那是 0868617「全量宇宙数据再生」
+  // 之前的快照事实。再生后覆盖从 16 只扩到 65 只，且 publishTime 解析 bug 修复使召回集变化，
+  // 各股实际命中的机构组合随抓取结果浮动（实测 002594.SZ = 华泰/高盛/中金/招商/小摩，
+  // 600887.SH = 中信/瑞银/大摩）。把自动生成数据的某一版快照钉死在断言里，每次重抓都会假红，
+  // 故改为校验「结构不变量」：有数据、机构落在白名单内、关键字段齐全；实际机构组合仅记录不断言。
   const e2594 = RR.bySymbol['002594.SZ'] ? RR.bySymbol['002594.SZ'].reports : [];
   const e600887 = RR.bySymbol['600887.SH'] ? RR.bySymbol['600887.SH'].reports : [];
-  check('002594.SZ 含天风研报', e2594.some(function (r) { return r.institution === '天风'; }));
-  check('600887.SH 含高盛研报', e600887.some(function (r) { return r.institution === '高盛'; }));
+  const instWhitelist = (RR.meta && RR.meta.defaultInstitutions) || [];
+  check('RESEARCH_REPORTS.meta.defaultInstitutions 为非空机构白名单', instWhitelist.length > 0,
+    'whitelist=' + JSON.stringify(instWhitelist));
+
+  [['002594.SZ', e2594], ['600887.SH', e600887]].forEach(function (pair) {
+    const sym = pair[0], list = pair[1];
+    check(sym + ' 研报非空', list.length > 0, 'count=' + list.length);
+    if (!list.length) return;
+    const insts = list.map(function (r) { return r.institution; }).filter(Boolean);
+    check(sym + ' 每条研报均有 institution', insts.length === list.length,
+      '缺 institution 条数=' + (list.length - insts.length));
+    const outside = insts.filter(function (i) { return instWhitelist.indexOf(i) < 0; });
+    check(sym + ' 机构均落在 defaultInstitutions 白名单内', outside.length === 0,
+      '白名单外: ' + JSON.stringify(Array.from(new Set(outside))));
+    check(sym + ' 每条研报均有 period 与 id',
+      list.every(function (r) { return !!r.period && !!r.id; }));
+    info(sym + ' 实际命中机构（随抓取浮动，仅记录不断言）: ' +
+      JSON.stringify(Array.from(new Set(insts))));
+  });
 
   // 渲染不抛错 + source.url 存在时 HTML 含链接
   let rHtml = '', rErr = '';
@@ -378,10 +401,15 @@ if (loadedData && typeof sandbox.renderResearchTrackCard === 'function') {
   if (linkReport && linkReport.source && linkReport.source.url) {
     check('抽屉链接指向 source.url', di.indexOf(linkReport.source.url) >= 0, 'url=' + linkReport.source.url);
   }
-  const tfList = e2594.filter(function (r) { return r.institution === '天风'; });
+  // 机构分组渲染：取该股实际存在的第一个机构（原写死「天风」，再生后 002594.SZ 已无天风，
+  // 会退化成对空数组渲染、断言形同虚设）。
+  const grpInst = (e2594.filter(function (r) { return !!r.institution; })[0] || {}).institution || '';
+  const grpList = e2594.filter(function (r) { return r.institution === grpInst; });
+  check('002594.SZ 可取到用于分组渲染的机构样本', !!grpInst && grpList.length > 0, 'inst=' + grpInst + ' n=' + grpList.length);
   let gHtml = '', gErr = '';
-  try { gHtml = sandbox.rtInstitutionGroupHTML('002594.SZ', '天风', tfList); } catch (e) { gErr = (e && e.stack) || String(e); }
-  check('rtInstitutionGroupHTML(天风) 不抛错', !gErr, gErr);
+  try { gHtml = sandbox.rtInstitutionGroupHTML('002594.SZ', grpInst, grpList); } catch (e) { gErr = (e && e.stack) || String(e); }
+  check('rtInstitutionGroupHTML(' + grpInst + ') 不抛错', !gErr, gErr);
+  check('rtInstitutionGroupHTML 产物含该机构名', gHtml.indexOf(grpInst) >= 0, 'inst=' + grpInst);
 
   // rtDownloadDoc 生成 .md 不抛错（stub Blob/URL）
   let dErr = '';
@@ -390,10 +418,14 @@ if (loadedData && typeof sandbox.renderResearchTrackCard === 'function') {
   check('rtDownloadDoc(report) 不抛错（stub Blob/URL）', !dErr, dErr);
 
   // 设计层去重语义说明（informational）：按 (机构,季度) 的 multiplicity
-  const maxMult = Math.max.apply(null, Object.keys(tqMultiplicity).map(function (k) { return tqMultiplicity[k]; }));
+  // 举例键改为按实际重复数取 Top3（原写死 600887.SH 高盛|26Q2 / 002594.SZ 天风|25Q4，
+  // 数据再生后这两个组合已不存在，恒打印 0，读者会误以为"没有重复"）。
+  const multKeys = Object.keys(tqMultiplicity);
+  const maxMult = multKeys.length ? Math.max.apply(null, multKeys.map(function (k) { return tqMultiplicity[k]; })) : 0;
+  const topMult = multKeys.sort(function (a, b) { return tqMultiplicity[b] - tqMultiplicity[a]; }).slice(0, 3)
+    .map(function (k) { return k + '=' + tqMultiplicity[k]; }).join('、');
   info('研报去重语义：fetch_research_reports.py 按 (机构|期|归一标题)+同docId 去重，保留同一机构同季度的不同研报；' +
-    '当前 (机构,季度) 最大重复数=' + maxMult + '（如 600887.SH 高盛|26Q2=' + (tqMultiplicity['600887.SH 高盛|26Q2'] || 0) +
-    '、002594.SZ 天风|25Q4=' + (tqMultiplicity['002594.SZ 天风|25Q4'] || 0) + '）。' +
+    '当前 (机构,季度) 最大重复数=' + maxMult + '（Top3：' + (topMult || '无') + '）。' +
     '注：团队稿期望「同机构同季度仅 1 条」较此更严格，需确认是否要改 fetch 去重键。');
 }
 
@@ -446,7 +478,12 @@ if (loadedSent) {
   check('renderSentimentPanel 函数定义存在', typeof sandbox.renderSentimentPanel === 'function');
   check('renderSentimentPanel 仍含 热度总览(sentHeat)', sentSrc.indexOf('id="sentHeat"') >= 0);
   check('renderSentimentPanel 仍含 renderNewsModule(s) 新闻模块', sentSrc.indexOf('renderNewsModule(s)') >= 0);
-  check('renderSentimentPanel 仍含 研报卡片(reportHTML/sentReports)', sentSrc.indexOf('id="sentReports"') >= 0);
+  // c088a79「删除无源样本模块」已移除 sentReports 研报摘要样本卡（理由：无真实卖方数据源，
+  // 真实研报统一走底部「研报跟踪」renderResearchTrackCard）。原「仍含 sentReports」断言随之
+  // 反转为「不得再有」，防止无源样本卡回流冒充实时能力。
+  check('renderSentimentPanel 不再含 研报摘要样本卡(sentReports)', sentSrc.indexOf('id="sentReports"') < 0);
+  check('renderSentimentPanel 不再含 舆论事件样本卡(sentEvents)', sentSrc.indexOf('id="sentEvents"') < 0);
+  check('研报改由「研报跟踪」真实模块承载(renderResearchTrackCard)', sentSrc.indexOf('renderResearchTrackCard') >= 0);
 }
 
 // ============================================================================

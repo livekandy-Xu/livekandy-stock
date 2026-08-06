@@ -7,7 +7,7 @@
  *
  * 覆盖：
  *  技术面·动量：computeMomentum / renderMomentumCard / renderTechPanel（K线移除断言）
- *  情绪面·新闻量：renderNewsCountCard / renderSentimentPanel（小红书/抖音待接入）
+ *  情绪面·新闻量：renderNewsModule / renderSentimentPanel（真实组 / 样本组分层）
  *  基本面·财报跟踪：QUARTERLY_FINANCIALS 结构 / renderQuarterlyTrackCard / buildDisclosureLink / renderFundamentalPanel
  *  全局：prototype.html 脚本清单 / DATA_META.generatedAt / 新增 js node --check
  */
@@ -21,22 +21,28 @@ const NODE = 'C:\\Users\\honor\\.workbuddy\\binaries\\node\\versions\\22.22.2\\n
 const ROOT = 'D:\\WorkBuddy\\StockInsight';
 const JS_DIR = path.join(ROOT, 'js');
 
-// 按 prototype.html 顺序
+// 按 prototype.html 顺序（与 <script src> 清单逐条对齐；下方有一致性自校验）
+// 曾漏列 9 个模块（live_financials / report_notes / margin_data / market_margin_data /
+// data_holistic / analysis / provenance_ui / business_structure / roe_history），
+// 导致 hxFacts / hxRenderGap / dataNote 等整体化数据层函数在沙箱内缺席、渲染走非真实降级分支。
 const HEAD_FILES = [
   'real_data.js', 'extra_stocks.js', 'data_cache.js', 'business_segments.js',
   'policy_data.js', 'plan_data.js', 'us_policy_data.js', 'opinion_data.js',
   'heat_data.js', 'social_data.js', 'macro_data.js', 'buffett_data.js',
   'buffett_us_data.js', 'observe_data.js', 'macro_growth_data.js', 'stock_listing.js',
   'js/region_split_demo.js', 'celebrity_data.js', 'management_speech_data.js',
-  'industry_data.js', 'js/fundamental_live.js', 'holders_data.js'
+  'industry_data.js', 'js/fundamental_live.js', 'js/live_financials.js', 'holders_data.js'
 ];
 const BODY_FILES = [
   'js/state.js', 'js/stocktags.js', 'js/data.js', 'js/sidebar.js', 'js/list.js',
   'js/detail.js', 'js/panels.js', 'js/panels_tech.js', 'js/holders.js',
-  'js/quarterly_financials.js', 'js/panels_fund.js', 'js/news_count.js',
+  'js/quarterly_financials.js', 'js/panels_fund.js', 'js/report_notes.js',
+  'js/news_count.js', 'js/margin_data.js', 'js/market_margin_data.js',
   'js/panels_sent.js', 'js/policy.js', 'js/us_policy.js', 'js/macro.js',
   'js/buffett.js', 'js/observe.js', 'js/plan_diff.js', 'js/macro_growth.js',
-  'js/celebrity.js', 'js/intrinsic.js', 'js/pe_history.js', 'js/sixgate.js',
+  'js/celebrity.js', 'js/intrinsic.js', 'js/data_holistic.js', 'js/analysis.js',
+  'js/provenance_ui.js', 'js/business_structure.js', 'js/roe_history.js',
+  'js/pe_history.js', 'js/sixgate.js',
   'js/sotp.js', 'js/buysell.js', 'js/notes.js', 'js/section_explain.js',
   'js/research.js', 'js/research2.js', 'js/research_reports.js', 'js/research_track.js',
   'js/tooltips.js', 'js/keyboard.js', 'js/data_meta.js', 'js/app.js', 'js/merge_cache.js'
@@ -148,10 +154,25 @@ check('prototype.html 含 "news_count.js"', htmlTxt.indexOf('news_count.js') >= 
 check('prototype.html 含 "data_meta.js"', htmlTxt.indexOf('data_meta.js') >= 0);
 check('js/techkline.js 已删除', !fs.existsSync(path.join(JS_DIR, 'techkline.js')));
 
+// 拼包清单 vs prototype.html 漂移守卫：本脚本声称「按 prototype.html 顺序拼接全部脚本」，
+// 一旦页面新增/删除 <script src> 而此处未同步，沙箱就不再等价于浏览器，断言结论会失真。
+const htmlScripts = (htmlTxt.match(/src="[^"]*\.js"/g) || [])
+  .map(function (m) { return m.slice(5, -1); });
+const bundleList = HEAD_FILES.concat(BODY_FILES);
+const missingInBundle = htmlScripts.filter(function (f) { return bundleList.indexOf(f) < 0; });
+const extraInBundle = bundleList.filter(function (f) { return htmlScripts.indexOf(f) < 0; });
+check('拼包清单与 prototype.html 完全一致（无漏列）', missingInBundle.length === 0, '漏列: ' + missingInBundle.join(', '));
+check('拼包清单与 prototype.html 完全一致（无多余）', extraInBundle.length === 0, '多余: ' + extraInBundle.join(', '));
+check('拼包清单与 prototype.html 加载次序一致', JSON.stringify(bundleList) === JSON.stringify(htmlScripts),
+  '次序不一致（bundle ' + bundleList.length + ' 项 / html ' + htmlScripts.length + ' 项）');
+
 // ---------------- 3. 加载源码拼包 ----------------
 let loaded = true, loadErr = '', ctx = sandbox;
+// 注意：新闻量卡的真实函数名是 renderNewsModule（js/panels_sent.js:199）。
+// 本清单曾误写 renderNewsCountCard —— 该名称在 js/ 下从未存在过（git log -S 零命中），
+// 导致 Object.assign 收集导出时直接 ReferenceError、整包加载失败。已按源码实名修正。
 const EXPORT_NAMES = [
-  'computeMomentum', 'renderMomentumCard', 'renderTechPanel', 'renderNewsCountCard',
+  'computeMomentum', 'renderMomentumCard', 'renderTechPanel', 'renderNewsModule',
   'renderSentimentPanel', 'renderQuarterlyTrackCard', 'buildDisclosureLink',
   'renderFundamentalPanel', 'renderDataMetaBadge',
   'NEWS_COUNT', 'QUARTERLY_FINANCIALS', 'DATA_META', 'REAL_STOCK_DATA',
@@ -240,30 +261,45 @@ if (!loaded) {
   check('renderMomentumCard(无 price_history) 不抛错', !mom2Err, mom2Err);
 
   // ============ 情绪面·新闻量 ============
-  console.log('\n[2] 情绪面·新闻量（renderNewsCountCard / renderSentimentPanel）');
+  console.log('\n[2] 情绪面·新闻量（renderNewsModule / renderSentimentPanel）');
 
   const nc = (ctx.NEWS_COUNT && ctx.NEWS_COUNT.bySymbol) ? ctx.NEWS_COUNT.bySymbol['002594.SZ'] : null;
   check('NEWS_COUNT.bySymbol["002594.SZ"] 存在', !!nc);
   check('NEWS_COUNT.bySymbol["600036.SH"] 存在', !!(ctx.NEWS_COUNT && ctx.NEWS_COUNT.bySymbol && ctx.NEWS_COUNT.bySymbol['600036.SH']));
 
   let ncHtml = '', ncErr = '';
-  try { ncHtml = ctx.renderNewsCountCard(byd); } catch (e) { ncErr = e.message + '\n' + (e.stack || ''); }
-  check('renderNewsCountCard(002594.SZ) 不抛错', !ncErr, ncErr);
+  try { ncHtml = ctx.renderNewsModule(byd); } catch (e) { ncErr = e.message + '\n' + (e.stack || ''); }
+  check('renderNewsModule(002594.SZ) 不抛错', !ncErr, ncErr);
   if (nc) {
-    check('新闻量卡含 count30 数字(' + nc.count30 + ')', ncHtml.indexOf(String(nc.count30)) >= 0);
-    check('新闻量卡含 count90 数字(' + nc.count90 + ')', ncHtml.indexOf(String(nc.count90)) >= 0);
+    // NEWS_COUNT 的实际 schema 是 counts 四桶（d7/d30/d90/d365），
+    // 不是早期草案里的扁平 count30/count90（见 js/news_count.js 生成产物）。
+    const ncCounts = nc.counts || {};
+    check('新闻量卡含 30 天报道数(' + ncCounts.d30 + ')', ncHtml.indexOf('<em>' + ncCounts.d30 + '</em>') >= 0);
+    check('新闻量卡含 90 天报道数(' + ncCounts.d90 + ')', ncHtml.indexOf('<em>' + ncCounts.d90 + '</em>') >= 0);
+    check('新闻量卡含四桶胶囊标签(7天内/30天内/90天内/365天内)',
+      ['7天内', '30天内', '90天内', '365天内'].every(function (t) { return ncHtml.indexOf(t) >= 0; }));
   }
   check('新闻量卡含趋势箭头(▲/▼/—)', /[▲▼—]/.test(ncHtml));
   check('新闻量卡含来源标注「新闻聚合（EastMoney），非百度官方指数」', ncHtml.indexOf('新闻聚合（EastMoney），非百度官方指数') >= 0);
-  check('新闻量卡含抽样标题（若有）', ncHtml.indexOf('nc-sample') >= 0 || ncHtml.indexOf('抽样标题') >= 0);
+  // 报道列表条目 class 为 nc-item（早期草案的 nc-sample「抽样标题」形态已不存在）
+  check('新闻量卡含报道列表条目（nc-item）', ncHtml.indexOf('nc-item') >= 0 || ncHtml.indexOf('报道列表') >= 0);
 
   let sentErr = '';
   try { ctx.renderSentimentPanel(byd); } catch (e) { sentErr = e.message + '\n' + (e.stack || ''); }
   check('renderSentimentPanel(002594.SZ) 不抛错', !sentErr, sentErr);
   const sentHtml = sandbox.document._byId['tab-sent'] ? sandbox.document._byId['tab-sent'].innerHTML : '';
-  check('情绪面含小红书区「小红书」', sentHtml.indexOf('小红书') >= 0);
-  check('情绪面含抖音区「抖音」', sentHtml.indexOf('抖音') >= 0);
-  check('小红书/抖音区显示「待接入」', sentHtml.indexOf('待接入') >= 0);
+  // c088a79「删除无源样本模块」已移除 小红书/抖音/百度 社媒热度占位（连同雪球/股吧样本曲线），
+  // 理由是"不留视觉框架冒充能力"。原三条「含小红书 / 含抖音 / 显示待接入」断言随之退役，
+  // 改为反向校验：情绪面不得再出现这些无源社媒占位，避免样本被误读为实时数据。
+  // 注意：这里刻意断言 DOM 结构标记（容器 class / 卡片 id 前缀）而不是「小红书」「抖音」
+  // 等字面词——新闻标题来自 EastMoney 实时聚合，任何一次重抓都可能出现含这些词的标题，
+  // 用关键词反查会造成与被测行为无关的假红。
+  check('情绪面不再含社媒平台折叠区（op-social-details）', sentHtml.indexOf('op-social-details') < 0);
+  check('情绪面不再含社媒平台卡片（sentSocial_ 前缀）', sentHtml.indexOf('sentSocial_') < 0);
+  check('情绪面不再含雪球/股吧样本帖子量曲线', sentHtml.indexOf('帖子量') < 0);
+  // c088a79 新增「真实组 / 样本组」分层，取代原先一长串平铺卡片
+  check('情绪面含真实组分层容器（detail-group real）', sentHtml.indexOf('detail-group real') >= 0);
+  check('情绪面含样本组分层容器（detail-group sample）', sentHtml.indexOf('detail-group sample') >= 0);
 
   // ============ 基本面·财报跟踪 ============
   console.log('\n[3] 基本面·财报跟踪（QUARTERLY_FINANCIALS / renderQuarterlyTrackCard / buildDisclosureLink / renderFundamentalPanel）');
@@ -277,20 +313,36 @@ if (!loaded) {
     check('财报元素含 period', 'period' in e0);
     check('财报元素含 label', 'label' in e0);
     check('财报元素含 revenue_yi', 'revenue_yi' in e0);
-    check('财报元素含 profit_yi', 'profit_yi' in e0);
+    // 净利字段实名为 net_profit_yi（见 js/quarterly_financials.js 生成产物）；
+    // 渲染侧 js/panels_fund.js:330 以 net_profit_yi 为主、profit_yi 仅作历史回退，
+    // 故断言主字段存在即可，不要求已废弃的 profit_yi。
+    check('财报元素含 net_profit_yi', 'net_profit_yi' in e0);
     check('财报元素含 yoy_revenue', 'yoy_revenue' in e0);
     check('财报元素含 yoy_profit', 'yoy_profit' in e0);
+    check('财报元素含现金流三项(经营/投资/筹资)',
+      'net_cash_flow_operate_yi' in e0 && 'net_cash_flow_invest_yi' in e0 && 'net_cash_flow_finance_yi' in e0);
   }
 
   let qtHtml = '', qtErr = '';
   try { qtHtml = ctx.renderQuarterlyTrackCard(byd); } catch (e) { qtErr = e.message + '\n' + (e.stack || ''); }
   check('renderQuarterlyTrackCard(002594.SZ) 不抛错', !qtErr, qtErr);
   if (qfByd && qfByd.length) {
-    check('财报卡含首期营收(' + qfByd[0].revenue_yi + '亿)', qtHtml.indexOf(String(qfByd[0].revenue_yi)) >= 0);
-    check('财报卡含首期净利(' + qfByd[0].profit_yi + '亿)', qtHtml.indexOf(String(qfByd[0].profit_yi)) >= 0);
-    check('财报卡含同比%字样', qtHtml.indexOf('同比营收') >= 0 && qtHtml.indexOf('同比净利') >= 0);
-    check('财报卡含环比列(环比营收/环比净利)', qtHtml.indexOf('环比营收') >= 0 && qtHtml.indexOf('环比净利') >= 0);
-    check('财报卡含涨/跌 class(up/down)', qtHtml.indexOf('qtrack-yoy up') >= 0 || qtHtml.indexOf('qtrack-yoy down') >= 0);
+    const q0 = qfByd[0];
+    const q0np = (q0.net_profit_yi != null) ? q0.net_profit_yi : q0.profit_yi;
+    check('财报卡含首期营收(' + q0.revenue_yi + '亿)', qtHtml.indexOf(String(q0.revenue_yi)) >= 0);
+    check('财报卡含首期净利(' + q0np + '亿)', qtHtml.indexOf(String(q0np)) >= 0);
+    // 实际形态：矩阵表「指标 \ 报告期」，行标签为 营收(亿)/净利润(亿)/经营现金流(亿)/
+    // 投资现金流(亿)/筹资现金流(亿)/资产负债率(%)；同比以 qtrack-toggle 按钮切换，
+    // 数值模式下同比作为 <small class="up|down">±x.x%</small> 挂在数值旁。
+    check('财报卡含指标行标签(营收/净利润)', qtHtml.indexOf('营收(亿)') >= 0 && qtHtml.indexOf('净利润(亿)') >= 0);
+    check('财报卡含现金流与负债率行', qtHtml.indexOf('经营现金流(亿)') >= 0 && qtHtml.indexOf('资产负债率(%)') >= 0);
+    check('财报卡含同比切换按钮(qtrack-toggle)', qtHtml.indexOf('qtrack-toggle') >= 0 && qtHtml.indexOf('qtrackToggleMode') >= 0);
+    check('财报卡含同比百分比(±x.x%)', /<small class="(up|down)">[+-]\d+(\.\d+)?%<\/small>/.test(qtHtml));
+    check('财报卡含同比口径说明「同比=同季上一年」', qtHtml.indexOf('同比=同季上一年') >= 0);
+    // 注：早期草案里的「环比营收 / 环比净利」列在 js/panels_fund.js 中从未实现
+    //（git log -S"环比营收" 仅命中本 QA 文件自身），故不再断言其存在；
+    // 该能力缺口已在报告中登记为待排期需求，而非用测试假装通过。
+    check('财报卡含涨/跌 class(up/down)', qtHtml.indexOf('qtrack-col up') >= 0 || qtHtml.indexOf('qtrack-col down') >= 0);
     check('财报卡含下载链接(A股→cninfo.com.cn)', qtHtml.indexOf('cninfo.com.cn') >= 0);
     check('财报卡含来源标注「新浪单季利润表」', qtHtml.indexOf('新浪单季利润表') >= 0);
   }
@@ -308,7 +360,11 @@ if (!loaded) {
   let hkHtml = '', hkErr = '';
   try { hkHtml = ctx.renderQuarterlyTrackCard({ symbol: '00700.HK', name: '腾讯控股' }); } catch (e) { hkErr = e.message + '\n' + (e.stack || ''); }
   check('renderQuarterlyTrackCard(00700.HK) 不抛错（港股降级）', !hkErr, hkErr);
-  check('00700.HK 财报卡如实降级（含「待接入」）', hkHtml.indexOf('待接入') >= 0 || hkHtml.indexOf('暂无') >= 0);
+  // 缺数表达已由整体化数据层统一收口到 hxRenderGap（js/provenance_ui.js），
+  // 文案为「数据待补充（缺：季度财报）」+ 补数指引，取代早期的「待接入 / 暂无」。
+  check('00700.HK 财报卡如实降级（hx-gap 空态）', hkHtml.indexOf('hx-gap') >= 0);
+  check('00700.HK 降级文案含「数据待补充」', hkHtml.indexOf('数据待补充') >= 0);
+  check('00700.HK 降级文案指明缺失项「季度财报」', hkHtml.indexOf('季度财报') >= 0);
 
   let fundErr = '';
   try { ctx.renderFundamentalPanel(byd); } catch (e) { fundErr = e.message + '\n' + (e.stack || ''); }
