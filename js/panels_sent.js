@@ -151,7 +151,7 @@ function turnover5yStats(symbol) {
   if (!e || !Array.isArray(e.daily) || e.daily.length < 2) {
     return { available: false, entry: e || null };
   }
-  var rows = e.daily.filter(function (r) { return r && isFinite(r.t); });
+  var rows = e.daily.filter(function (r) { return r && r.t != null && Number.isFinite(r.t); });
   if (rows.length < 2) return { available: false, entry: e };
 
   var values = rows.map(function (r) { return r.t; });
@@ -161,7 +161,7 @@ function turnover5yStats(symbol) {
 
   var free = Array.isArray(e.freeTurnover) && e.freeTurnover.length === e.daily.length
     ? e.daily.map(function (r, i) { return { d: r.d, t: e.freeTurnover[i] }; })
-        .filter(function (r) { return isFinite(r.t); })
+        .filter(function (r) { return r && r.t != null && Number.isFinite(r.t); })
     : null;
 
   return {
@@ -312,7 +312,7 @@ function renderTurnover5yCard(s) {
   var legend =
     '<div class="to5y-legend">' +
       '<span class="to5y-lg"><i class="to5y-sw main"></i>换手率（成交量÷流通股）</span>' +
-      (st.freeAvailable
+      (st.freeAvailable && st.multiplier != null
         ? '<span class="to5y-lg"><i class="to5y-sw free"></i>自由流通换手率（×' + st.multiplier.toFixed(2) + '）</span>'
         : '') +
       '<span class="to5y-lg"><i class="to5y-sw band"></i>5年 25–75 分位带</span>' +

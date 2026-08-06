@@ -38,6 +38,8 @@ const BODY_FILES = [
   'js/detail.js', 'js/panels.js', 'js/panels_tech.js', 'js/holders.js',
   'js/quarterly_financials.js', 'js/panels_fund.js', 'js/report_notes.js',
   'js/news_count.js', 'js/margin_data.js', 'js/market_margin_data.js',
+  // js/turnover_5y.js：5年换手率事实数据，必须先于 panels_sent.js（后者运行时读全局 TURNOVER_5Y）
+  'js/turnover_5y.js',
   'js/panels_sent.js', 'js/policy.js', 'js/us_policy.js', 'js/macro.js',
   'js/buffett.js', 'js/observe.js', 'js/plan_diff.js', 'js/macro_growth.js',
   'js/celebrity.js', 'js/intrinsic.js', 'js/data_holistic.js', 'js/analysis.js',
