@@ -220,23 +220,68 @@ console.log('\n========== 改动3：自由现金流 FCF 曲线图 ==========');
   if (typeof sb.renderFreeCashFlowCard !== 'function') {
     check('改动3 renderFreeCashFlowCard 已暴露', false, 'typeof=' + typeof sb.renderFreeCashFlowCard);
   } else {
-    // 验证 A：当前样本股无现金流量数据 → 预期降级占位（不抛错）
-    const sampleSyms = ['300274.SZ', '600585.SH', '600036.SH'];
-    const present = sampleSyms.filter(function (sym) { return sb.QUARTERLY_FINANCIALS && sb.QUARTERLY_FINANCIALS.bySymbol && Array.isArray(sb.QUARTERLY_FINANCIALS.bySymbol[sym]); });
-    if (!present.length) {
-      info('改动3-A 样本股均不在 QUARTERLY_FINANCIALS.bySymbol 中，跳过真实数据降级断言（仅做字段结构说明）。');
+    // 验证 A：真实样本股「数据感知（data-aware）」断言。
+    // 背景：早期本组断言写死「样本股一定无现金流量数据 → 必走降级」，数据层补齐 capex/free_cash_flow
+    // 后即整组转红（属测试假设过时，非源码 bug）。现改为先按源码同款口径探测数据点数量，再分支断言：
+    //   有数据 → 必须真绘柱状图（svg + rect 且不出现 N/A 文案）；无数据 → 必须诚实降级（N/A 文案 + 无 svg）。
+    // 取数口径严格对齐 js/panels_fund.js:525-530 renderFreeCashFlowCard：
+    //   filter(period 末 4 位 === '1231' && free_cash_flow_yi != null) → 按年升序 → slice 末 MAX_YEARS 条。
+    const FCF_MAX_YEARS = 8;                       // 对齐 js/panels_fund.js:529  const MAX_YEARS = 8
+    const FCF_NA_TEXT = '不适用（无现金流量数据）'; // 对齐 js/panels_fund.js:538  降级占位文案
+    // probeAnnualFcf：复刻源码筛选逻辑，返回命中的年份数组；该股不在数据源中时返回 null。
+    function probeAnnualFcf(sym) {
+      const bySymbol = (sb.QUARTERLY_FINANCIALS && sb.QUARTERLY_FINANCIALS.bySymbol) || {};
+      if (!Array.isArray(bySymbol[sym])) return null;
+      return bySymbol[sym]
+        .filter(function (r) {
+          // 与源码一致：使用宽松判等 != null，同时排除 null 与 undefined
+          return r && r.period && String(r.period).slice(-4) === '1231' && r.free_cash_flow_yi != null;
+        })
+        .map(function (r) { return String(r.period).slice(0, 4); })
+        .sort(); // 4 位年份字符串，字典序即年份升序（与源码 sort 口径等价）
     }
+
+    const sampleSyms = ['300274.SZ', '600585.SH', '600036.SH'];
+    const present = sampleSyms.filter(function (sym) { return probeAnnualFcf(sym) !== null; });
+    const absent = sampleSyms.filter(function (sym) { return probeAnnualFcf(sym) === null; });
+    if (absent.length) {
+      info('改动3-A 以下样本股不在 QUARTERLY_FINANCIALS.bySymbol 中，跳过其断言：' + absent.join('、'));
+    }
+    if (!present.length) {
+      info('改动3-A 样本股均不在数据源中，本组真实数据断言整体跳过（图表渲染能力由改动3-B mock 用例覆盖）。');
+    }
+
+    let fcfWithData = 0, fcfDegraded = 0;
     present.forEach(function (sym) {
+      const years = probeAnnualFcf(sym);
+      const expectBars = Math.min(years.length, FCF_MAX_YEARS);
       let html = '', err = '';
       try { html = sb.renderFreeCashFlowCard({ symbol: sym }); } catch (e) { err = (e && e.stack) || String(e); }
-      check('改动3-A[' + sym + '] 无数据时不抛错', !err, err);
-      if (!err) {
-        check('改动3-A[' + sym + '] 返回含 panel-card 容器', html.indexOf('panel-card') >= 0);
-        check('改动3-A[' + sym + '] 含降级文案「不适用（无现金流量数据）」', html.indexOf('不适用（无现金流量数据）') >= 0, 'len=' + html.length);
-        check('改动3-A[' + sym + '] 降级路径不渲染 svg（诚实占位）', html.indexOf('<svg') < 0);
+      check('改动3-A[' + sym + '] 渲染不抛错', !err, err);
+      if (err) return;
+      check('改动3-A[' + sym + '] 返回含 panel-card 容器', html.indexOf('panel-card') >= 0);
+
+      if (years.length) {
+        // —— 有数据分支：应真绘年度 FCF 柱状图，且不得出现降级文案 ——
+        fcfWithData++;
+        const rects = (html.match(/<rect\b/g) || []).length;
+        check('改动3-A[' + sym + '] 有数据分支：含 <svg> 图表', html.indexOf('<svg') >= 0, 'len=' + html.length);
+        check('改动3-A[' + sym + '] 有数据分支：<rect> 柱数 == ' + expectBars + '（1 ≤ n ≤ MAX_YEARS=' + FCF_MAX_YEARS + '）',
+          rects === expectBars && rects >= 1 && rects <= FCF_MAX_YEARS, 'rects=' + rects + ' expect=' + expectBars);
+        check('改动3-A[' + sym + '] 有数据分支：不出现降级文案「' + FCF_NA_TEXT + '」', html.indexOf(FCF_NA_TEXT) < 0);
+        info('改动3-A[' + sym + '] 路径=有数据渲染；命中年报 FCF 数据点 ' + years.length + ' 个（' + years.join('/') + '），实绘 ' + rects + ' 柱。');
+      } else {
+        // —— 无数据分支：应诚实降级为 N/A 占位，绝不渲染空图表 ——
+        fcfDegraded++;
+        check('改动3-A[' + sym + '] 无数据分支：含降级文案「' + FCF_NA_TEXT + '」', html.indexOf(FCF_NA_TEXT) >= 0, 'len=' + html.length);
+        check('改动3-A[' + sym + '] 无数据分支：不渲染 svg（诚实占位）', html.indexOf('<svg') < 0);
+        info('改动3-A[' + sym + '] 路径=诚实降级；命中年报 FCF 数据点 0 个（无年报期或 free_cash_flow_yi 全 null）。');
       }
     });
-    if (present.length) info('改动3-A 触发「不适用」降级：是（样本股 capex/free_cash_flow 均为 null，符合预期非 bug）');
+    if (present.length) {
+      info('改动3-A 数据感知汇总：样本 ' + present.length + ' 只 → 有数据渲染 ' + fcfWithData + ' 只 / 诚实降级 ' + fcfDegraded +
+        ' 只。本组断言随数据层自适应，数据补齐或回退为空均不会误报。');
+    }
 
     // 验证 B：mock 真实数据，验证柱状图渲染
     // 构造 6 个年报期（period 末 4 位 1231），其中 2021 为负值以验证着色
@@ -273,7 +318,7 @@ console.log('\n========== 改动3：自由现金流 FCF 曲线图 ==========');
       // 以隔离验证「挂载点」装配逻辑，避免触发完整基本面渲染依赖。
       ['renderValuationCard', 'renderForwardPECard', 'renderSixgateQualityCard', 'renderLinkageCard',
         'renderDividendCard', 'renderFundOverviewCard', 'renderFinancialTrendCard', 'renderRegionSplitCard',
-        'renderQuarterlyCard', 'renderIndustryCard', 'renderPolicyPlaceholder', 'renderFundHighlightsRisks',
+        'renderQuarterlyCard', 'renderIndustryCard', 'renderFundHighlightsRisks',
         'renderFundVerdict', 'renderProfitQualityCard'].forEach(function (fn) { sb[fn] = function () { return ''; }; });
       const fakeS = { symbol: 'TEST.C', name: '测试股', currency: '¥' };
       let cErr = '';
