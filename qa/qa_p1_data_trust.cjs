@@ -56,7 +56,6 @@ const BRIDGE = {
   'celebrity_data.js', 'management_speech_data.js', 'industry_data.js',
   'macro_growth_data.js', 'business_segments.js',
   'js/detail.js', 'js/panels.js', 'js/panels_tech.js', 'js/panels_fund.js', 'js/panels_sent.js',
-  'js/techkline.js',
 ].forEach((f) => run(read(f) + '\n;' + (BRIDGE[f] || '') + '\n;globalThis.__L="' + f + '";', f));
 
 sandbox.allStocks = sandbox.REAL_STOCK_DATA;

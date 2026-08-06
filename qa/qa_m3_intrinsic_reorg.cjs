@@ -21,10 +21,10 @@ const SCRIPTS = [
   'industry_data.js','js/fundamental_live.js',
   'js/state.js','js/stocktags.js','js/data.js','js/sidebar.js','js/list.js',
   'js/detail.js','js/panels.js','js/panels_tech.js','js/panels_fund.js',
-  'js/panels_sent.js','js/techkline.js','js/policy.js','js/us_policy.js',
+  'js/panels_sent.js','js/policy.js','js/us_policy.js',
   'js/macro.js','js/buffett.js','js/plan_diff.js','js/macro_growth.js',
   'js/celebrity.js','js/intrinsic.js','js/pe_history.js','js/sixgate.js','js/sotp.js',
-  'js/buysell.js','js/notes.js','js/research.js','js/research2.js',
+  'js/buysell.js','js/notes.js','js/section_explain.js','js/research.js','js/research2.js',
   'js/tooltips.js','js/keyboard.js','js/app.js','js/merge_cache.js'
 ];
 
