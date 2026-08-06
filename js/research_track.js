@@ -12,6 +12,30 @@ var DEFAULT_INSTITUTIONS = ["中信", "中金", "华泰", "国泰君安", "招�
 // 评级序数（用于 diff 升降判定；与抓取脚本 norm_rating 对应）
 var RATING_ORD = { "买入": 5, "增持": 4, "中性": 3, "减持": 2, "卖出": 1 };
 
+// ---------- 最后抓取时间 工具 ----------
+// 取某股票研报「最后抓取」时间：优先 entry.lastFetched（脚本实抓写入），
+// 否则回退到数据文件 meta.generatedAt（文件整体生成时间，作为合理代理）。
+function rtLastFetched(sym, entry) {
+  var lf = entry && entry.lastFetched;
+  if (!lf && typeof RESEARCH_REPORTS !== "undefined" && RESEARCH_REPORTS.meta) {
+    lf = RESEARCH_REPORTS.meta.generatedAt;
+  }
+  return lf || null;
+}
+
+// ISO 时间格式化：'2026-08-04T23:02:18' -> '2026-08-04 23:02'；失败回退原串。
+function rtFmtTime(iso) {
+  if (!iso) return "—";
+  var m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(iso);
+  if (m) return m[1] + "-" + m[2] + "-" + m[3] + " " + m[4] + ":" + m[5];
+  return iso;
+}
+
+// 安全重渲染（避免极端情况下 outerHTML 替换抛错打断交互）
+function rtRerenderSafe(sym) {
+  try { rtRerender(sym); } catch (e) {}
+}
+
 // ---------- T1 工具函数（照搬设计 §8，toPeriod 兼容 NeoData 的 Unix 秒） ----------
 
 // 归季：Unix 秒 / 毫秒 / Date / ISO -> 'YYQn'（如 2026-04 -> '26Q2'）；失败返回 null。
@@ -128,19 +152,40 @@ var _rtFilterExpanded = {};        // symbol -> '1'/'0'：机构筛选是否展�
 var _rtPrevById = {};              // report.id -> 上一期 report（供 diff/抽屉使用）
 var _rtReportById = {};            // report.id -> report（供抽屉按 id 取数）
 var _rtDrawerEl = null;            // 当前打开的抽屉 DOM（备用）
+var _rtFetching = {};              // symbol -> true：该股票研报正在抓取中（loading 态）
 
 // ---------- T3 主入口：研报跟踪卡片 ----------
 function renderResearchTrackCard(s) {
   if (!s || !s.symbol) return "";
   _rtStockMap[s.symbol] = s;
+  // 打开该股票详情时，若研报缺失/曾失败为空，best-effort 补齐（覆盖自选股从 localStorage 加载、未走 addStockByCode 的场景）
+  if (typeof ensureResearchForStock === "function") {
+    try { ensureResearchForStock(s); } catch (e) {}
+  }
   var sym = s.symbol, name = s.name || "";
   var entry = (typeof RESEARCH_REPORTS !== "undefined" && RESEARCH_REPORTS.bySymbol)
     ? RESEARCH_REPORTS.bySymbol[sym] : undefined;
+
+  // 最后抓取时间 + 抓取态
+  var lfTxt = rtFmtTime(rtLastFetched(sym, entry));
+  var isFetching = !!_rtFetching[sym];
+  var hasData = !!entry && entry.initialized !== false && !entry.empty;
 
   var html = '<div class="rt-card" id="rtCard_' + rtEsc(sym) + '">';
   html += '<div class="panel-card-title">研报跟踪 <span class="src-tag">NeoData·真实</span>' +
     (typeof noteCardContextHTML === 'function' ? noteCardContextHTML('sent', sym, 'sent:research') : '') +
     (typeof getSectionExplainBtnHTML === 'function' ? getSectionExplainBtnHTML('sentiment') : '') + '</div>';
+
+  // 顶部元信息行：最后抓取时间 + 单股「抓取新研报」按钮（仅数据态显示该按钮）
+  html += '<div class="rt-meta-row">' +
+    '<span class="rt-lastfetch"><span class="rt-lf-label">最后抓取</span> <b id="rtLf_' + rtEsc(sym) + '">' + rtEsc(lfTxt) + "</b></span>";
+  if (hasData) {
+    html += '<button class="rt-fetch-btn" id="rtFetchBtn_' + rtEsc(sym) + '"' +
+      (isFetching ? " disabled" : "") +
+      ' onclick="rtFetchNewResearch(\'' + rtEsc(sym) + "','" + rtEsc(name) + '\')">' +
+      (isFetching ? "⏳ 抓取中…" : "🔄 抓取新研报") + "</button>";
+  }
+  html += "</div>";
 
   if (!entry || entry.initialized === false) {
     html += rtEmptyHTML(sym, name, false);
@@ -149,6 +194,11 @@ function renderResearchTrackCard(s) {
   } else {
     html += rtDataHTML(sym, entry);
   }
+
+  // 全局操作行：一键为所有未抓取股票补齐研报（默认股/自选股/自定义股一视同仁）
+  html += '<div class="rt-global-row">' +
+    '<button class="rt-update-all-btn" onclick="rtUpdateAllUnfetched()">📡 更新全部未抓取股票的研报</button></div>';
+
   html += "</div>";
   return html;
 }
@@ -180,7 +230,7 @@ function rtDataHTML(sym, entry) {
   // 构建 report 索引，供抽屉/对比按 id 取数
   _rtReportById = _rtReportById || {};
   reports.forEach(function (r) { if (r && r.id) _rtReportById[r.id] = r; });
-  html += rtConsensusHTML(entry.consensus, reports);
+  html += rtConsensusHTML(sym, entry.consensus, reports);
   html += rtFilterHTML(sym, reports);
   var groups = rtGroupByInstitution(reports);
   var showInsts = (_rtInstFilter === "ALL") ? Object.keys(groups) : [_rtInstFilter];
@@ -199,7 +249,8 @@ function rtDataHTML(sym, entry) {
 }
 
 // 共识汇总条（v3：单行 5 段 · 分隔）。由研报列表实时计算；无共识时显示空态。
-function rtConsensusHTML(c, reports) {
+// 多研报聚合（NOT just reports[0]），并在末尾附逐来源 provenance 标签（无源结论禁令）。
+function rtConsensusHTML(sym, c, reports) {
   if (!c) {
     return '<div class="rt-cv3-empty">该股票暂无机构评级目标价共识</div>';
   }
@@ -209,7 +260,7 @@ function rtConsensusHTML(c, reports) {
   var ords = [];
   var tpVals = [];
   var curCount = {};
-  (reports || []).forEach(function (r) {
+  (reports || []).forEach(function (r) {  // 遍历全部研报（多源合并），而非仅 reports[0]
     var pt = r.source && r.source.publishTime;
     if (pt) {
       var d = new Date(pt);
@@ -271,7 +322,8 @@ function rtConsensusHTML(c, reports) {
     + '<span class="rt-cv3-cell">NeoData</span>'
     + '<span class="rt-cv3-sep">·</span>'
     + '<span class="rt-cv3-cell">更新 ' + rtEsc(upd) + "</span>"
-    + "</div>";
+    + "</div>"
+    + provHtml;
   return html;
 }
 
@@ -468,15 +520,27 @@ function rtRerender(sym) {
 }
 
 // 初始化 / 抓取触发：优先 POST /api/fetch_research，file:// 无后端则降级建空结构。
-function initFetchResearch(symbol, name, silent) {
-  if (typeof RESEARCH_REPORTS === "undefined") return;
+// onDone(ok, data)：抓取结束回调（成功 ok=true 且 data 为返回研报结构；失败 ok=false）。
+function initFetchResearch(symbol, name, silent, onDone) {
+  function done(ok, data) {
+    if (typeof onDone === "function") { try { onDone(ok, data); } catch (e) {} }
+  }
+  if (typeof RESEARCH_REPORTS === "undefined") { done(false, null); return; }
   if (!RESEARCH_REPORTS.bySymbol) RESEARCH_REPORTS.bySymbol = {};
   var fallback = function (msg) {
-    RESEARCH_REPORTS.bySymbol[symbol] = { initialized: true, empty: true, reports: [] };
+    // 防御：已有真实研报时不覆盖（避免抓取失败/令牌过期把静态好数据清成 empty）
+    var existing = RESEARCH_REPORTS.bySymbol[symbol];
+    var hasGood = existing && existing.reports && existing.reports.length > 0;
+    if (!hasGood) {
+      RESEARCH_REPORTS.bySymbol[symbol] = { initialized: true, empty: true, reports: [] };
+    }
     if (!silent && typeof showToast === "function") {
-      showToast("请运行 python fetch_research_reports.py " + (symbol || "").split(".")[0] + " " + (name || "") + " 后刷新");
+      showToast(hasGood
+        ? "研报实时抓取未返回新数据，保留已有研报"
+        : "请运行 python fetch_research_reports.py " + (symbol || "").split(".")[0] + " " + (name || "") + " 后刷新");
     }
     rtRerender(symbol);
+    done(false, existing);
   };
   if (typeof location === "undefined" || location.protocol.indexOf("http") !== 0) {
     fallback("file://");
@@ -492,8 +556,11 @@ function initFetchResearch(symbol, name, silent) {
         RESEARCH_REPORTS.bySymbol[symbol] = j.data;
         rtRerender(symbol);
         if (!silent && typeof showToast === "function") showToast("研报数据已更新");
+        done(true, j.data);
       } else {
-        fallback(j && j.error ? j.error : "no-data");
+        var err = (j && j.tokenExpired) ? "NeoData 令牌已过期，请重新授权后重试" : (j && j.error ? j.error : "no-data");
+        if (!silent && typeof showToast === "function") showToast(err);
+        fallback(err);
       }
     }).catch(function (e) { fallback(String(e)); });
   } catch (e) {
@@ -501,19 +568,94 @@ function initFetchResearch(symbol, name, silent) {
   }
 }
 
+// 单股「抓取新研报」：带 loading 态 + 抓取后 toast，并刷新「最后抓取」时间。
+function rtFetchNewResearch(symbol, name) {
+  if (_rtFetching[symbol]) return;
+  _rtFetching[symbol] = true;
+  rtRerenderSafe(symbol);   // 立即进入「⏳ 抓取中…」态
+  initFetchResearch(symbol, name, true, function (ok, data) {
+    _rtFetching[symbol] = false;
+    rtRerenderSafe(symbol); // 退出 loading 态（成功则数据+lastFetched 已更新）
+    if (typeof showToast === "function") {
+      if (ok && data) {
+        var n = (data.reports && data.reports.length) || 0;
+        showToast(n ? ("已更新研报（" + n + " 篇）") : "已重新抓取，但该股票暂无可解析研报");
+      } else {
+        showToast("抓取未返回新数据，保留已有研报");
+      }
+    }
+  });
+}
+
+// 全局「更新全部未抓取股票的研报」：统计未抓取数量并提示，复用 ensureResearchForAll
+// 对【默认股 / 自选股 / 自定义股】一视同仁地补齐（与窗口 load 时的自动补齐逻辑一致）。
+function rtUpdateAllUnfetched() {
+  var n = 0;
+  if (typeof allStocks !== "undefined" && Array.isArray(allStocks)
+      && typeof RESEARCH_REPORTS !== "undefined" && RESEARCH_REPORTS.bySymbol) {
+    n = allStocks.filter(function (s) {
+      var e = s && RESEARCH_REPORTS.bySymbol[s.symbol];
+      return !(e && e.reports && e.reports.length > 0);
+    }).length;
+  }
+  if (typeof showToast === "function") {
+    showToast(n > 0 ? ("正在为 " + n + " 只未抓取股票拉取研报…") : "所有股票均已抓取研报 ✓");
+  }
+  if (typeof ensureResearchForAll === "function") ensureResearchForAll();
+}
+
 // 新股票接入挂载点（由 js/data.js 的 addStockByCode 调用）：建空结构使卡片显示
 // 「已初始化·暂无研报」，不阻塞加股流程；若后端可用则 best-effort 异步抓取。
+//
+// 2026-08-04 重构：取消「默认持仓 vs 后加股票」的差别对待。
+// 统一入口 ensureResearchForStock 对【默认股 / 自选股 / 自定义股】一视同仁：
+//   - 已有真实研报 -> 跳过（不重复抓）
+//   - 缺失 / 曾失败残留 empty:true -> 本会话 best-effort 抓取一次（_rtAutoAttempted 节流防循环）
+// 这样打开任意股票详情（含自选股）都会自动尝试补齐研报，不再「默认股有、自选股无」。
+var _rtAutoAttempted = {};
+
+function ensureResearchForStock(s) {
+  if (!s || !s.symbol) return;
+  if (typeof RESEARCH_REPORTS === "undefined" || !RESEARCH_REPORTS.bySymbol) return;
+  if (_rtAutoAttempted[s.symbol]) return;               // 本会话已尝试过，避免重复/循环
+  var entry = RESEARCH_REPORTS.bySymbol[s.symbol];
+  var hasGood = entry && entry.reports && entry.reports.length > 0;
+  if (hasGood) return;                                  // 已有真实研报，无需再抓
+  _rtAutoAttempted[s.symbol] = true;                    // 标记已尝试（含曾失败空态，给一次重试机会）
+  if (typeof location !== "undefined" && location.protocol.indexOf("http") === 0) {
+    if (typeof initFetchResearch === "function") {
+      try { initFetchResearch(s.symbol, s.name || "", true); } catch (e) {}
+    }
+  }
+}
+
+// 对全部持仓（默认 + 自选 + 自定义）统一补抓研报，消除差别对待。
+// 仅对「缺数据」的股票发起抓取，并对并发做轻量错峰，避免一次性打爆 NeoData。
+function ensureResearchForAll() {
+  if (typeof allStocks === "undefined" || !Array.isArray(allStocks)) return;
+  var need = allStocks.filter(function (s) {
+    if (!s || !s.symbol) return false;
+    if (typeof RESEARCH_REPORTS === "undefined" || !RESEARCH_REPORTS.bySymbol) return false;
+    var e = RESEARCH_REPORTS.bySymbol[s.symbol];
+    return !(e && e.reports && e.reports.length > 0);
+  });
+  need.forEach(function (s, i) {
+    setTimeout(function () { ensureResearchForStock(s); }, i * 400);
+  });
+}
+
 function initResearchTrackForStock(stock) {
   if (!stock || !stock.symbol) return;
   if (typeof RESEARCH_REPORTS === "undefined") return;
   if (!RESEARCH_REPORTS.bySymbol) RESEARCH_REPORTS.bySymbol = {};
-  if (!RESEARCH_REPORTS.bySymbol[stock.symbol]) {
-    RESEARCH_REPORTS.bySymbol[stock.symbol] = { initialized: true, empty: true, reports: [] };
-    // 后端可达时 best-effort 异步触发抓取（静默，失败不影响加股）
-    if (typeof location !== "undefined" && location.protocol.indexOf("http") === 0) {
-      try { initFetchResearch(stock.symbol, stock.name || "", true); } catch (e) {}
-    }
-  }
+  // 不再预置 empty 结构（避免与自动抓取冲突），统一交给 ensure 逻辑 best-effort 抓取。
+  ensureResearchForStock(stock);
+}
+
+// 应用启动后对所有持仓统一补抓一次（默认股/自选股/自定义股一视同仁）。
+// 监听一次 load 即可，此时 allStocks 已构建、RESEARCH_REPORTS 已加载。
+if (typeof window !== "undefined") {
+  window.addEventListener("load", function () { ensureResearchForAll(); });
 }
 
 // =====================================================================
