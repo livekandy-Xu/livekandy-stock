@@ -328,6 +328,41 @@ check('C1 成交额「5年日均」= 真实序列均值独立复算 ' + expAvg +
 check('C1 成交额「峰值」= 真实序列最大值独立复算 ' + expPeak + '亿', htmlReal.indexOf('峰值 ' + expPeak + '亿元') >= 0);
 check('C1 成交额分位 = 真实序列独立复算 ' + expRank + '%', htmlReal.indexOf('成交额 当前 ' + expRank + '% 分位') >= 0);
 
+// C1x 双轴几何反解（QA 严过兲 R2 补强）：
+//   仅断言「两条 polyline 都存在」无法证明两轴标度独立 —— 若把 YA() 误写成复用左轴 Y()，
+//   上面的用例会全绿而图形已经错了（成交额被当成百分比钉在换手率刻度上）。
+//   这里从 SVG 里把点坐标反解回业务值：主线必须用【左轴】还原出换手率，副线必须用【右轴】还原出成交额。
+{
+  const stG = ctx.turnover5yStats('002594.SZ');
+  const svgG = ctx.turnover5ySVG(stG);
+  const W = 680, H = 268, PL = 50, PR = 58, PT = 16, PB = 30;
+  const plotW = W - PL - PR, plotH = H - PT - PB;
+  const mMain = /<polyline class="to5y-line" points="([^"]+)"/.exec(svgG);
+  const mAmt = /<polyline class="to5y-amt" points="([^"]+)"/.exec(svgG);
+  check('C1x SVG 可解析出换手率主线与成交额副线坐标', !!(mMain && mAmt));
+  if (mMain && mAmt) {
+    // 左轴标度（与 turnover5ySVG 同定义，独立重算）
+    const loG = Math.min(stG.min, stG.p25), hiG = Math.max(stG.max, stG.p75);
+    let spanG = hiG - loG; if (!(spanG > 0)) spanG = Math.abs(hiG) || 1;
+    const yMinG = Math.max(0, loG - spanG * 0.06);
+    const yRangeG = ((hiG + spanG * 0.08) - yMinG) || 1;
+    const aTopG = stG.amtMax * 1.08;
+    const pMain = mMain[1].split(' ').map(p => p.split(',').map(Number));
+    const pAmt = mAmt[1].split(' ').map(p => p.split(',').map(Number));
+    const lastMain = pMain[pMain.length - 1], lastAmt = pAmt[pAmt.length - 1];
+    const invT = yMinG + (1 - (lastMain[1] - PT) / plotH) * yRangeG;
+    const invA = (1 - (lastAmt[1] - PT) / plotH) * aTopG;
+    check('C1x 主线末点按【左轴】反解 = 真实换手率 ' + stG.last.t.toFixed(2) + '%',
+      Math.abs(invT - stG.last.t) < 0.01, '反解得 ' + invT.toFixed(4));
+    check('C1x 副线末点按【右轴】反解 = 真实成交额 ' + (stG.amtLast.a / 1e8).toFixed(2) + '亿',
+      Math.abs(invA - stG.amtLast.a) / stG.amtLast.a < 0.001, '反解得 ' + (invA / 1e8).toFixed(4) + '亿');
+    check('C1x 两轴标度确不共用（成交额未被钉在换手率刻度上）',
+      Math.abs((yMinG + (1 - (lastAmt[1] - PT) / plotH) * yRangeG) - stG.amtLast.a) > 1);
+    check('C1x 主线与副线共用同一 X 轴（末点 x 对齐）',
+      Math.abs(lastMain[0] - lastAmt[0]) < 0.05, lastMain[0] + ' vs ' + lastAmt[0]);
+  }
+}
+
 // C2：港股 → 成交额单位应为亿港元（原币种，不做汇率换算）
 const hkSym = Object.keys(REAL).find(k => REAL[k].market === 'hk');
 if (hkSym) {
