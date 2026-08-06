@@ -486,6 +486,10 @@ function fetchFullData(stockId, code, market, name) {
     
     renderDetail();
     renderSidebar();
+    // 完整数据范围扩展：同步刷新该股的研报 / 融资融券 / 新闻量 / 股东结构
+    if (s) {
+      refreshStockSupplementary(s).then(function () { renderDetail(); renderSidebar(); });
+    }
   })
   .catch(err => {
     const ov = document.getElementById('refreshOverlay');
@@ -547,14 +551,14 @@ function refreshAllFullData() {
     overlay.className = 'refresh-overlay';
     overlay.innerHTML = '<div class="refresh-overlay-box"><div class="spinner"></div>' +
       '<div id="fetchProgressText" style="margin:12px 0;font-size:14px;color:#333">正在更新全量数据...</div>' +
-      '<div style="font-size:12px;color:#888">包含：所有个股 K线 / 分红 / 财报</div></div>';
+      '<div style="font-size:12px;color:#888">包含：所有个股 K线 / 分红 / 财报 / 研报 / 融资融券 / 股东结构 / 新闻量</div></div>';
     document.body.appendChild(overlay);
   }
   const progEl = document.getElementById('fetchProgressText');
   const stocks = allStocks.slice();
   const total = stocks.length;
-  let cursor = 0, active = 0, okCount = 0;
-  const CONCURRENCY = 4;
+  let cursor = 0, active = 0, okCount = 0, failCount = 0;
+  const CONCURRENCY = 2;
   function setProg(i){ if (progEl) progEl.textContent = '正在更新完整数据 ' + i + ' / ' + total; }
   function maybeFinish(){ if (cursor >= total && active === 0) finish(); }
   function finish(){
@@ -564,37 +568,58 @@ function refreshAllFullData() {
     renderSidebar();
     if (currentStockId) renderDetail(); else renderStockList();
     refreshStaticSources(function(staticNote){
-      alert('已更新 ' + okCount + ' / ' + total + ' 只个股完整数据（K线 / 分红 / 财报）。' + (staticNote || ''));
+      alert('已更新 ' + okCount + ' / ' + total + ' 只个股完整数据' +
+        (failCount ? '；失败 ' + failCount + ' 只（可能被限流，可稍后重试）' : '') +
+        '（K线 / 分红 / 财报 / 研报 / 融资融券 / 股东结构 / 新闻量）。' + (staticNote || ''));
     });
   }
   function runOne(s, cb){
     setProg(cursor + 1);
-    fetch('/api/fetch', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: s.code, market: s.market, name: s.name })
-    })
-    .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
-    .then(data => {
-      const st = allStocks.find(x => x.id === s.id);
-      if (st) {
-        st.current_price = data.current_price; st.prev_close = data.prev_close;
-        st.pe_ttm = data.pe_ttm; st.pb = data.pb; st.eps_ttm = data.eps_ttm;
-        st.total_market_cap_yi = data.total_market_cap_yi; st.total_shares_yi = data.total_shares_yi;
-        st.dps_ttm = data.dps_ttm; st.dividend_yield = data.dividend_yield;
-        st.dividends = data.dividends || []; st.annual_dividends = data.annual_dividends || {};
-        st.price_history = data.price_history || null;
-        st.news = data.news || [];
-        if (data.annual_financials) st.annual_financials = data.annual_financials;
-        if (data.sixgate) st.sixgate = data.sixgate;
-        st.has_full_data = true; st.lastFullDataFetched = Date.now();
-        if (st.is_custom) saveCustomStockData(st);
-        saveFullData(st);
-        okCount++;
-      }
-    })
-    .catch(err => { console.warn('全量刷新失败', s.symbol, err); })
-    .then(() => cb());
+    const MAX_ATTEMPTS = 3;
+    let attempts = 0;
+    function attempt(){
+      attempts++;
+      fetch('/api/fetch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: s.code, market: s.market, name: s.name })
+      })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+      .then(data => {
+        const st = allStocks.find(x => x.id === s.id);
+        if (st) {
+          st.current_price = data.current_price; st.prev_close = data.prev_close;
+          st.pe_ttm = data.pe_ttm; st.pb = data.pb; st.eps_ttm = data.eps_ttm;
+          st.total_market_cap_yi = data.total_market_cap_yi; st.total_shares_yi = data.total_shares_yi;
+          st.dps_ttm = data.dps_ttm; st.dividend_yield = data.dividend_yield;
+          st.dividends = data.dividends || []; st.annual_dividends = data.annual_dividends || {};
+          st.price_history = data.price_history || null;
+          st.news = data.news || [];
+          if (data.annual_financials) st.annual_financials = data.annual_financials;
+          if (data.sixgate) st.sixgate = data.sixgate;
+          if (data.industry) st.industry = data.industry;
+          if (data.quarterly && data.quarterly.length) st.quarterly = data.quarterly;
+          st.has_full_data = true; st.lastFullDataFetched = Date.now();
+          if (st.is_custom) saveCustomStockData(st);
+          saveFullData(st);
+          okCount++;
+          // 完整数据范围扩展：同步刷新该股研报 / 融资融券 / 新闻量 / 股东结构（best-effort，不阻塞批量流程）
+          try { refreshStockSupplementary(st); } catch (e) {}
+        }
+        cb();
+      })
+      .catch(err => {
+        if (attempts < MAX_ATTEMPTS) {
+          console.warn('全量刷新重试', s.symbol, 'attempt', attempts, err.message);
+          setTimeout(attempt, 1200 * attempts);
+        } else {
+          console.warn('全量刷新失败', s.symbol, err.message);
+          failCount++;
+          cb();
+        }
+      });
+    }
+    attempt();
   }
   function pump(){
     while (active < CONCURRENCY && cursor < total) {
@@ -663,33 +688,86 @@ function autoFetchStockData(stock, name, symbol) {
   });
 }
 
-// ============= 新股票初始化：新闻量 / 财报跟踪 空位（仿 initResearchTrackForStock） =============
-// 仅建空位（不阻塞加股）；http 下 best-effort 异步抓新闻量；财报待 update_all_data.py 离线补齐。
-function fetchNewsCountForStock(symbol, name) {
-  if (typeof fetch !== 'function') return;
-  try {
-    fetch('/api/fetch_news_count', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ symbol: symbol, name: name || '' })
-    }).then(function (r) { return r && r.ok ? r.json() : null; })
-      .then(function () { /* 后端已写回 js/news_count.js；下次渲染即显示真实数据 */ })
-      .catch(function () {});
-  } catch (e) {}
+// ============= 完整数据·补充抓取编排 =============
+// 「更新完整数据 / 更新全量数据」此前只覆盖行情/分红/K线/财报/六关/新闻，
+// 不触及 研报 / 融资融券 / 新闻量 / 股东结构。现统一编排，保证一次点击即全量刷新。
+// 返回 Promise：四个子抓取全部 settle 后 resolve（best-effort，任一失败不影响其余）。
+function refreshStockSupplementary(stock) {
+  return new Promise(function (resolveAll) {
+    if (!stock || !stock.symbol) { resolveAll(); return; }
+    var symbol = stock.symbol, name = stock.name || '', market = stock.market || '';
+    var remaining = 4;
+    function settle() { if (--remaining <= 0) resolveAll(); }
+    function rerenderCurrent() {
+      if (typeof currentStockId !== 'undefined' && currentStockId && stock.id === currentStockId) {
+        if (typeof renderDetail === 'function') renderDetail();
+        if (typeof renderSidebar === 'function') renderSidebar();
+      }
+    }
+
+    // ① 研报（initFetchResearch 内部已更新 RESEARCH_REPORTS 并局部重渲染研报卡）
+    if (typeof initFetchResearch === 'function') {
+      try { initFetchResearch(symbol, name, true); } catch (e) {}
+    }
+    settle();
+
+    // ② 融资融券
+    if (typeof fetchMarginForStock === 'function') {
+      try {
+        var pm = fetchMarginForStock(symbol, name);
+        if (pm && typeof pm.then === 'function') pm.then(function () { rerenderCurrent(); settle(); }, function () { settle(); });
+        else settle();
+      } catch (e) { settle(); }
+    } else settle();
+
+    // ③ 新闻量
+    if (typeof fetchNewsCountForStock === 'function') {
+      try {
+        var pn = fetchNewsCountForStock(symbol, name);
+        if (pn && typeof pn.then === 'function') pn.then(function () { rerenderCurrent(); settle(); }, function () { settle(); });
+        else settle();
+      } catch (e) { settle(); }
+    } else settle();
+
+    // ④ 股东结构（fetchHoldersLive 实时回填 HOLDERS_LIVE，经 cb 同步）
+    if (typeof fetchHoldersLive === 'function') {
+      try { fetchHoldersLive(symbol, market, function () { rerenderCurrent(); settle(); }); } catch (e) { settle(); }
+    } else settle();
+  });
 }
 
-// 融资融券：http 模式下触发后端抓取（对齐 fetchNewsCountForStock）。后端写回 js/margin_data.js。
+// 新闻量：http 模式下触发后端抓取，并把结果写回内存 NEWS_COUNT（无需刷新页面即可显示真实数据）。
+function fetchNewsCountForStock(symbol, name) {
+  if (typeof fetch !== 'function') return Promise.resolve();
+  return fetch('/api/fetch_news_count', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ symbol: symbol, name: name || '' })
+  }).then(function (r) { return r && r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (typeof NEWS_COUNT !== 'undefined') {
+        if (!NEWS_COUNT.bySymbol) NEWS_COUNT.bySymbol = {};
+        NEWS_COUNT.bySymbol[symbol] = (j && j.ok) ? j.data : NEWS_COUNT.bySymbol[symbol];
+      }
+      return j;
+    }).catch(function () { return null; });
+}
+
+// 融资融券：http 模式下触发后端抓取，并把结果写回内存 MARGIN_DATA（无需刷新页面即可显示真实数据）。
 function fetchMarginForStock(symbol, name) {
-  if (typeof fetch !== 'function') return;
-  try {
-    fetch('/api/fetch_margin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ symbol: symbol, name: name || '' })
-    }).then(function (r) { return r && r.ok ? r.json() : null; })
-      .then(function () { /* 后端已写回 js/margin_data.js；下次渲染即显示真实数据 */ })
-      .catch(function () {});
-  } catch (e) {}
+  if (typeof fetch !== 'function') return Promise.resolve();
+  return fetch('/api/fetch_margin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ symbol: symbol, name: name || '' })
+  }).then(function (r) { return r && r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (typeof MARGIN_DATA !== 'undefined') {
+        if (!MARGIN_DATA.bySymbol) MARGIN_DATA.bySymbol = {};
+        MARGIN_DATA.bySymbol[symbol] = (j && j.ok) ? j.data : MARGIN_DATA.bySymbol[symbol];
+      }
+      return j;
+    }).catch(function () { return null; });
 }
 
 function initNewsCountForStock(stock) {

@@ -120,6 +120,21 @@ function mergeFullData() {
   });
 }
 
+// 离线兜底：把 data_server.py 抓取时持久化到 js/live_financials.js 的
+// 六关 / 年报 / 行业 合并进内存个股。在 mergeFullData()（localStorage 持久化）之前调用，
+// 作为刷新后无需重抓的兜底来源；若 localStorage 已有更新数据，后续会被覆盖。
+function mergeLiveFinancials() {
+  if (typeof LIVE_FINANCIALS === 'undefined' || !LIVE_FINANCIALS || !LIVE_FINANCIALS.bySymbol) return;
+  const by = LIVE_FINANCIALS.bySymbol;
+  allStocks.forEach(s => {
+    const e = by[s.symbol];
+    if (!e) return;
+    if (!s.sixgate && e.sixgate) s.sixgate = e.sixgate;
+    if (!s.annual_financials && e.annual_financials) s.annual_financials = e.annual_financials;
+    if (!s.industry && e.industry) s.industry = e.industry;
+  });
+}
+
 // ============= INIT =============
 function init() {
   if (typeof REAL_STOCK_DATA === 'undefined') {
@@ -205,6 +220,10 @@ function init() {
       if (q.lastRefreshed) s.lastRefreshed = q.lastRefreshed;
     }
   });
+
+  // 合并离线兜底完整数据（六关 / 年报 / 行业，来自 js/live_financials.js，覆盖全部股票），
+  // 在 localStorage 持久化数据之前注入，作为刷新后无需重抓的兜底来源。
+  mergeLiveFinancials();
 
   // 合并已持久化的完整数据（K线/分红/财报/六关），使刷新结果跨会话存活
   mergeFullData();
