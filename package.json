@@ -8,7 +8,10 @@
     "dev:client": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "server": "tsx server/index.ts"
+    "server": "tsx server/index.ts",
+    "holistic:check": "node scripts/hx-selfcheck.cjs",
+    "holistic:capture": "node scripts/hx-selfcheck.cjs --capture",
+    "test:holistic": "node qa/run-holistic-regression.cjs"
   },
   "dependencies": {
     "@tdesign-react/aigc": "^0.1.0-alpha.1",
