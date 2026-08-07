@@ -255,30 +255,51 @@ def _more_complete(a, b):
     return a if _report_completeness(a) >= _report_completeness(b) else b
 
 
+def _dedup_secondary_key(r):
+    """规范次级去重键：`机构|发布日|类型|归一标题`。
+
+    去重主键永远是 source.docId（权威）；本函数产出的是**次级键**，
+    仅用于「无 docId 兜底」与「同篇合并」两个场景。
+
+    历史上该键在 build_report / enrich_report_type / dedup_reports 三处各写一遍，
+    且混用了 period（财报覆盖期，如 "26Q1"）与 publishTime（实际发布日），
+    导致同一篇研报在不同代码路径下「是否算重复」结论不一致。此函数为唯一定义处。
+    """
+    r = r or {}
+    src = r.get("source") or {}
+    return "|".join([
+        r.get("institution") or "",
+        src.get("publishTime") or "",
+        r.get("reportType") or "",
+        normalize_title(src.get("title", "")),
+    ])
+
+
 def dedup_reports(reports):
     """研报去重（T6）：
-    1) docId 唯一（无 docId 用 (机构|期|归一标题) 兜底）；
-    2) 同日 + 同机构 + 同类型 + 标题归一 合并为一条，取字段更完整者。
+    1) 主键 docId 唯一（无 docId 时用次级键兜底）；
+    2) 次级键 = 机构|发布日(publishTime)|类型(reportType)|归一标题 合并为一条，
+       取字段更完整者。
+
+    两阶段与 build_report 存储的 `dedupKey` 共用 `_dedup_secondary_key()`，
+    保证存储键与实际合并粒度语义完全一致。
     """
     if not reports:
         return []
-    # 1) docId 唯一
+    # 1) docId 唯一（缺 docId 用规范次级键兜底）
     by_doc = {}
     for r in reports:
         src = r.get("source") or {}
         did = src.get("docId")
         if not did:
-            key = (r.get("institution", "") + "|" + (r.get("period") or "") + "|" +
-                   normalize_title(src.get("title", "")))
+            key = _dedup_secondary_key(r)
             by_doc[key] = _more_complete(by_doc.get(key, r), r) if key in by_doc else r
             continue
         by_doc[did] = _more_complete(by_doc.get(did, r), r) if did in by_doc else r
-    # 2) 同日同机构同类型 + 标题归一 合并
+    # 2) 规范次级键合并：机构|发布日|类型|归一标题
     merged = {}
     for r in by_doc.values():
-        src = r.get("source") or {}
-        key = (r.get("institution", ""), src.get("publishTime") or "",
-               r.get("reportType") or "", normalize_title(src.get("title", "")))
+        key = _dedup_secondary_key(r)
         merged[key] = _more_complete(merged.get(key, r), r) if key in merged else r
     return list(merged.values())
 
@@ -300,8 +321,8 @@ def enrich_report_type(r):
     if not r.get("reportType"):
         r["reportType"] = detect_report_type(src.get("title", ""))
     if not r.get("dedupKey"):
-        r["dedupKey"] = (r.get("institution", "") + "|" + (r.get("period") or "") + "|" +
-                         normalize_title(src.get("title", "")))
+        # 规范次级键：机构|发布日|类型|归一标题（与 build_report / dedup_reports 同源）
+        r["dedupKey"] = _dedup_secondary_key(r)
     if not r.get("textKind"):
         r["textKind"] = probe_fulltext(r.get("dedupKey"), src.get("rawText") or "")
     return r
@@ -580,7 +601,12 @@ def build_report(doc, symbol, inst, attr_conf):
     rid = "%s_%s_%s_%s" % (symbol, inst, period or "NA", short_id)
 
     report_type = detect_report_type(title)
-    dedup_key = (inst + "|" + (period or "") + "|" + normalize_title(title))
+    # 规范次级去重键：机构|发布日|类型|归一标题（唯一定义在 _dedup_secondary_key）
+    dedup_key = _dedup_secondary_key({
+        "institution": inst,
+        "reportType": report_type,
+        "source": source,
+    })
     text_kind = probe_fulltext(doc_id, content)
 
     return {
@@ -589,7 +615,7 @@ def build_report(doc, symbol, inst, attr_conf):
         "institutionRaw": inst,
         "period": period,
         "reportType": report_type,       # T6：研报类型（None=剔除类）
-        "dedupKey": dedup_key,           # T6：去重键（机构|期|归一标题）
+        "dedupKey": dedup_key,           # T6：次级去重键（机构|发布日|类型|归一标题）
         "textKind": text_kind,           # T6：'summary'（默认）/ 'fulltext'
         "rating": rating,
         "ratingRaw": rating_raw,
