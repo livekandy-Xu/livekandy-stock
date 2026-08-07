@@ -177,22 +177,21 @@ class TestDedupReports(unittest.TestCase):
         self.assertEqual(frr.dedup_reports(None), [])
 
     def test_title_normalization_merges_subtitle_variants(self):
-        """标题归一生效：副标题/半角括号差异视为同一篇（其余键相同）。
+        """标题归一生效：副标题 / 半角 / 全角括号差异视为同一篇（其余键相同）。
 
-        注：`normalize_title` 现状只剥离**半角**括号 `(...)`，全角 `（...）`
-        的内容会被保留（仅去掉括号符号本身）。本次修复不触碰 normalize_title，
-        故按其真实行为断言，并另用一条断言把该现状固化下来。
+        Issue 1 修复后 `normalize_title` 同时剥离半角 `(...)` 与全角 `（...）`
+        括号内容，故「XX（更新版）」与「XX」被判为同一标题。
         """
         r1 = make_report(doc_id=None, title="公司深度：AI 算力景气延续")
         r2 = make_report(doc_id=None, title="公司深度(更新版)")
         out = frr.dedup_reports([r1, r2])
         self.assertEqual(len(out), 1, "去副标题 / 去半角括号后应视为同一标题")
 
-        # 现状固化：全角括号内容不被剥离 → 视为不同标题（非本次修复范围）
+        # 全角括号内容现在也被剥离 → 视为同一标题（Issue 1 修复）
         r3 = make_report(doc_id=None, title="公司深度（更新版）")
         out2 = frr.dedup_reports([r1, r3])
-        self.assertEqual(len(out2), 2,
-                         "normalize_title 现状不剥离全角括号内容——记录既有行为，非本次改动引入")
+        self.assertEqual(len(out2), 1,
+                         "normalize_title 修复后剥离全角括号内容——「XX（更新版）」与「XX」应合并")
 
 
 class TestStoredKeyMatchesSecondaryKey(unittest.TestCase):
@@ -232,6 +231,62 @@ class TestStoredKeyMatchesSecondaryKey(unittest.TestCase):
                          "存储 dedupKey 的去重粒度必须与 dedup_reports 的合并粒度一致")
         self.assertEqual(distinct_stored_keys,
                          {frr._dedup_secondary_key(r) for r in deduped})
+
+
+class TestNormalizeTitleFullWidthParens(unittest.TestCase):
+    """Issue 1：`normalize_title` 全角括号归一（新增回归）。"""
+
+    def test_F1_fullwidth_parens_stripped(self):
+        """F1：全角括号内容被剥离——「XX深度（更新版）」== 「XX深度」，且不含「更新版」。"""
+        a = frr.normalize_title("XX公司深度（更新版）")
+        b = frr.normalize_title("XX公司深度")
+        self.assertEqual(a, b, "全角括号内容应被剥离，两者归一后应相等")
+        self.assertNotIn("更新版", a, "归一结果不应残留全角括号内的文字")
+
+    def test_F2_halfwidth_parens_still_stripped(self):
+        """F2（回归）：半角括号内容仍被剥离——「XX(2024)季报」不含 2024。"""
+        t = frr.normalize_title("XX(2024)季报")
+        self.assertNotIn("2024", t, "半角括号内容应继续被剥离（回归）")
+
+    def test_F2b_mixed_parens_stripped(self):
+        """F2 补充：半角/全角括号混用也应被剥离。"""
+        self.assertNotIn("更新版", frr.normalize_title("XX深度(更新版）"),
+                         "半角开+全角闭 应被剥离")
+        self.assertNotIn("更新版", frr.normalize_title("XX深度（更新版)"),
+                         "全角开+半角闭 应被剥离")
+
+    def test_F4_dedup_merges_fullwidth_update_variant(self):
+        """F4（可选）：全角标题下「XX（更新版）」与「XX」合并为 1 条。"""
+        base = make_report(doc_id=None, title="龙头深度")
+        variant = make_report(doc_id=None, title="龙头深度（更新版）")
+        out = frr.dedup_reports([base, variant])
+        self.assertEqual(len(out), 1, "全角括号变体应与原标题合并为 1 条")
+
+
+class TestEnrichUnconditionalRefresh(unittest.TestCase):
+    """Issue 2：`enrich_report_type` 无条件刷新旧三段 dedupKey（新增回归）。"""
+
+    def test_F3_legacy_three_segment_key_refreshed(self):
+        """F3：带旧三段键（机构|期|归一标题）的 report 经 enrich 后刷新为四段规范键，且不等于旧值。"""
+        r = make_report(institution="中信证券", period="26Q1",
+                        report_type="深度报告", publish_time="2026-04-20",
+                        title="公司深度：AI 算力景气延续")
+        # 构造存量旧三段键：机构|期|归一标题
+        legacy_key = "|".join([
+            r["institution"], r["period"], frr.normalize_title(r["source"]["title"]),
+        ])
+        r["dedupKey"] = legacy_key
+        self.assertEqual(len(legacy_key.split("|")), 3, "构造前提：旧键应为 3 段")
+
+        out = frr.enrich_report_type(r)
+        parts = out["dedupKey"].split("|")
+        self.assertEqual(len(parts), 4, "刷新后应为 4 段规范键")
+        self.assertNotEqual(out["dedupKey"], legacy_key, "旧三段键应被无条件覆盖")
+        self.assertEqual(out["dedupKey"], frr._dedup_secondary_key(out),
+                         "刷新后 dedupKey 必须与规范次级键一致")
+        self.assertEqual(parts[1], "2026-04-20", "第二段应为发布日 publishTime 而非期")
+        self.assertEqual(parts[2], "深度报告", "第三段应为 reportType")
+        self.assertNotIn("26Q1", out["dedupKey"], "period 不应出现在刷新后的键中")
 
 
 if __name__ == "__main__":

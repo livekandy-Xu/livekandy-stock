@@ -224,7 +224,7 @@ def normalize_title(title):
     if not title:
         return ""
     t = title
-    t = re.sub(r"\(.*?\)", "", t)
+    t = re.sub(r"[\(（].*?[\)）]", "", t)   # 去半角/全角括号内容（含混用）
     t = re.sub(r"[：:].*$", "", t)
     t = re.sub(r"\s+", "", t)
     t = re.sub(r"[^\w一-鿿]", "", t)
@@ -320,9 +320,9 @@ def enrich_report_type(r):
     src = r.get("source") or {}
     if not r.get("reportType"):
         r["reportType"] = detect_report_type(src.get("title", ""))
-    if not r.get("dedupKey"):
-        # 规范次级键：机构|发布日|类型|归一标题（与 build_report / dedup_reports 同源）
-        r["dedupKey"] = _dedup_secondary_key(r)
+    # 无条件刷新为规范次级键：机构|发布日|类型|归一标题（与 dedup_reports 同源）
+    # 旧三段键（机构|期|归一标题）在此被覆盖，确保存量研报 --reprocess 后键格式统一。
+    r["dedupKey"] = _dedup_secondary_key(r)
     if not r.get("textKind"):
         r["textKind"] = probe_fulltext(r.get("dedupKey"), src.get("rawText") or "")
     return r
