@@ -302,27 +302,32 @@ function renderQuarterlyTrackCard(s) {
   }
 
   // 表头：报告期 + 每列一个官方下载链接（CNInfo/HKEX）+ 本地 .md 摘要下载按钮
+  // #5 重构：div 布局改为真实 <table>（table-layout:fixed + colgroup），数值列右对齐、
+  // 列宽固定、表头与数据列严格对齐，消除行间距/表头偏移错位。
   // 注意：symbol 形如 002594.SZ、period 形如 2026Q1，均不含单引号，可直接嵌入 onclick 属性。
-  var head = '<div class="qtrack-table"><div class="qtrack-head">' +
-    '<span class="qtrack-rowlabel">指标 \\ 报告期</span>' +
+  var colgroup = '<colgroup><col class="qtrack-col-label2" />' +
+    periods.map(function () { return '<col class="qtrack-col-period2" />'; }).join('') + '</colgroup>';
+  var head = '<table class="qtrack-table2">' + colgroup +
+    '<thead><tr class="qtrack-head2">' +
+    '<th class="qtrack-rowlabel2">指标 \\ 报告期</th>' +
     periods.map(function (r) {
       var mdBtn = '<button class="qtrack-dl qtrack-dl-md" type="button" title="下载该期摘要(.md)" ' +
         'onclick="qtrackDownloadMD(\'' + s.symbol + '\',\'' + (r.period || '') + '\')">⬇</button>';
       var dl = link.url
         ? ' <a class="qtrack-dl" href="' + link.url + '" target="_blank" rel="noopener" title="下载该期财报（' + rtEsc(link.label) + '）">⤓</a>'
         : '';
-      return '<span class="qtrack-col">' + rtEsc(r.label || r.period || '—') + mdBtn + dl + '</span>';
-    }).join('') + '</div>';
+      return '<th class="qtrack-col2">' + rtEsc(r.label || r.period || '—') + mdBtn + dl + '</th>';
+    }).join('') + '</tr></thead><tbody>';
 
   function metricRow(label, vals, yoys) {
-    return '<div class="qtrack-row">' +
-      '<span class="qtrack-rowlabel">' + label + '</span>' +
+    return '<tr class="qtrack-row2">' +
+      '<td class="qtrack-rowlabel2">' + label + '</td>' +
       periods.map(function (r, i) {
         var v = vals[i];
         var y = (yoys ? yoys[i] : null);
         var cls = (y != null) ? (' ' + yoyCls(y)) : '';
-        return '<span class="qtrack-col' + cls + '">' + colCell(v, y) + '</span>';
-      }).join('') + '</div>';
+        return '<td class="qtrack-col2' + cls + '">' + colCell(v, y) + '</td>';
+      }).join('') + '</tr>';
   }
 
   var revVals = periods.map(function (r) { return r.revenue_yi != null ? r.revenue_yi : null; });
@@ -356,7 +361,7 @@ function renderQuarterlyTrackCard(s) {
     '<div class="panel-card-title">财报跟踪（单季）<span class="src-tag">新浪单季利润表</span>' +
       '<button class="qtrack-toggle" onclick="qtrackToggleMode(\'' + rtEsc(s.symbol) + '\')">' +
       (mode === 'yoy' ? '数值' : '同比') + '</button></div>' +
-    head + body + '</div>' +
+    '<div class="qtrack-scroll">' + head + body + '</tbody></table></div>' +
     (narrHTML ? narrHTML : '') +
     '<div class="qtrack-foot">' + linkHTML + '</div>' +
     unconfirmedHTML +

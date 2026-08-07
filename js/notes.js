@@ -58,7 +58,11 @@ const NOTE_CARD_KEYS = {
   'marketMargin:main': 'A股融资融券余额',
   'detail:valuation': '内在估值', 'detail:trade': '买卖测算', 'detail:priceBuy': '买入价设定',
   'detail:priceSell': '卖出价设定', 'detail:eval': '买卖评估',
-  'buysell:sotp': 'SOTP 分部估值', 'sixgate': '六关质量'
+  'buysell:sotp': 'SOTP 分部估值', 'sixgate': '六关质量',
+  'fund:bizStructure': '核心业务结构', 'fund:earnings': '财报体检', 'fund:peers': '同业对比',
+  'fund:sellside': '卖方研究', 'fund:reportNotes': '财报研报点评', 'fund:fcf': '自由现金流',
+  'fund:ratios': '关键财务', 'fund:industry': '行业赛道',
+  'sent:turnover': '换手率热度', 'sent:overview': '情绪概览'
 };
 // 卡片 DOM id → { card: cardKey, mod: 模块说明按钮所用 SECTION_EXPLAIN 键 }
 // 用于 noteDecorateDetailTab / noteDecorateDetailStatic 自动注入卡片级徽标（含 cardId）。
@@ -90,7 +94,17 @@ const NOTE_CARD_ID_MAP = {
   'deviationBox': { card: 'detail:trade', mod: 'buysell' },
   'arrivalRatioBox': { card: 'detail:trade', mod: 'buysell' },
   'priceGrid': { card: 'detail:trade', mod: 'buysell' },
-  'masterValueBox': { card: 'sixgate', mod: 'sixgate' }
+  'masterValueBox': { card: 'sixgate', mod: 'sixgate' },
+  'bizStructureBox': { card: 'fund:bizStructure', mod: 'fundamental' },
+  'fundProfitQuality': { card: 'fund:ratios', mod: 'fundamental' },
+  'fundIndustryCard': { card: 'fund:industry', mod: 'fundamental' },
+  'peerCompareBox': { card: 'fund:peers', mod: 'fundamental' },
+  'sellsideBox': { card: 'fund:sellside', mod: 'fundamental' },
+  'reportNotesBox': { card: 'fund:reportNotes', mod: 'fundamental' },
+  'freeCashFlowBox': { card: 'fund:fcf', mod: 'fundamental' },
+  'earningsCheckBox': { card: 'fund:earnings', mod: 'fundamental' },
+  'sentTurnover5y': { card: 'sent:turnover', mod: 'sentiment' },
+  'sentRadar': { card: 'sent:overview', mod: 'sentiment' }
 };
 
 // 编辑器/筛选运行时状态（单脚本闭包内持久）
@@ -1071,6 +1085,19 @@ function noteJumpToContext(arg) {
   fn();
 }
 
+// 解析卡片的有效 id：卡片自身无 id 时，向上找最近的带 id 祖先（如外层容器 div）。
+// 与 section_explain.js 的 seResolveCardId 同义，使「页卡级」笔记可按外层容器 id 精确映射。
+function noteResolveCardId(card) {
+  if (!card) return '';
+  if (card.id) return card.id;
+  var p = card.parentElement;
+  while (p && p !== document.body) {
+    if (p.id) return p.id;
+    p = p.parentElement;
+  }
+  return '';
+}
+
 // ============= 卡片注入辅助（DOM 约定，T04） =============
 
 // 在容器标题栏注入徽标（找不到标题则附加定位徽标）
@@ -1161,7 +1188,7 @@ function noteDecorateDetailTab(tab) {
     if (card.querySelector('.note-card-badge')) return;
     let cardKey = '';
     let mod = defaultMod;
-    const idAttr = card.id || '';
+    const idAttr = noteResolveCardId(card);
     const reg = NOTE_CARD_ID_MAP[idAttr];
     if (reg) { cardKey = reg.card; mod = reg.card.split(':')[0]; }
     injectNoteContextInto(card, mod, symbol, cardKey);

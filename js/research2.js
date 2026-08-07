@@ -586,6 +586,15 @@ function r2EarningsCheck(s) {
 
   var card1 = judgeCard('营收增速', six.revenue_growth, medRg);
   var card2 = judgeCard('净利增速', six.profit_growth, medRg);
+  // #6 显式标注数据基准期：六关增速来自最新年报（annual_financials 最大年份）
+  var ecBaseYear = '';
+  if (s.annual_financials) {
+    var ecYears = Object.keys(s.annual_financials).filter(function (y) { return /^\d{4}$/.test(y); });
+    if (ecYears.length) ecBaseYear = ecYears.sort()[ecYears.length - 1];
+  }
+  var ecPeriodLabel = ecBaseYear
+    ? ('数据基准期：' + ecBaseYear + ' 年报（六关营收/净利增速）')
+    : '数据基准期：最新年报（六关财务）';
   // 毛利率 / 净利率 一并展示（真实）
   var qualRows = [];
   if (six.gross_margin != null) qualRows.push(['毛利率', r2f2(six.gross_margin) + '%']);
@@ -599,7 +608,8 @@ function r2EarningsCheck(s) {
     return '<span class="r2-ec-q"><b>' + q[0] + '</b>' + q[1] + '</span>';
   }).join('') + '</div>' : '';
 
-  return '<div class="r2-ec-cards">' + card1 + card2 + '</div>' + qualHtml +
+  return '<div class="r2-ec-period">' + ecPeriodLabel + '</div>' +
+    '<div class="r2-ec-cards">' + card1 + card2 + '</div>' + qualHtml +
     '<div class="note">「超预期/不及预期」为<b>实际增速 vs allStocks 样本中位数</b>的程序化代理（阈值 ±2pct），<b>非 vs 分析师一致预期</b>：卖方一致预期目前<b>已接入目标价与预期空间</b>（见「一致预期」卡，来自真实研报汇总），但<b>逐年营收 / 净利 / EPS 预测值</b>暂无可用数据源，因此无法据此做真正的「超/不及预期」判定。毛利率/净利率/ROE/现金流为年报真实指标。判定仅供横向比较，不构成买卖建议。</div>';
 }
 

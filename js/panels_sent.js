@@ -360,6 +360,17 @@ function renderTurnover5yCard(s) {
         '% · P75 ' + st.p75.toFixed(2) + '%</span>' +
     '</div>';
 
+  // #7 当前点读数：最新日期的换手率 / 成交额 / 分位一行展示
+  var curReadout =
+    '<div class="to5y-cur-readout">' +
+      '<span class="cap-sub-label">最新读数（' + to5yEsc(st.last.d) + '）</span>' +
+      '<span class="metric-ph-val">换手率 <b>' + st.last.t.toFixed(2) + '%</b></span>' +
+      '<span class="metric-ph-val">分位 <b>' + st.rankPct.toFixed(0) + '%</b></span>' +
+      (st.amtAvailable
+        ? '<span class="metric-ph-val">成交额 <b>' + to5yAmt(st.amtLast.a, unit) + '</b>（' + to5yEsc(st.amtLast.d) + ' · ' + st.amtRankPct.toFixed(0) + '% 分位）</span>'
+        : '<span class="metric-ph-val">成交额 <b>—</b>（源不可用）</span>') +
+    '</div>';
+
   // ② 成交额（右轴）：并列热度参考 —— 分位 badge 相对其自身 5 年分布，量纲不同故不进加权评分
   var amtBadge = st.amtAvailable
     ? '<span class="to5y-badge amt">成交额 当前 ' + st.amtRankPct.toFixed(0) + '% 分位（相对自身5年分布）</span>'
@@ -403,7 +414,7 @@ function renderTurnover5yCard(s) {
     ' · 换手率与成交额的分位、当前分位、日均/峰值均由本函数按上述真实样本实时计算，数据文件不预置结论。' +
     provHTML + '</div>';
 
-  return head + summary + amtSummary + turnover5ySVG(st) + legend + floatLine + amtNote + srcNote + '</div>';
+  return head + summary + curReadout + amtSummary + turnover5ySVG(st) + legend + floatLine + amtNote + srcNote + '</div>';
 }
 
 // 计算多维度情绪/热度（方向性维度参与综合评分，热度维度仅展示关注度）
@@ -594,9 +605,37 @@ function renderNewsModule(s) {
     } catch (e) {}
   }
 
+  // #8 月度趋势：按 items.time 聚合到 YYYY-MM（来源 EastMoney 新闻聚合）
+  var monthlyHTML = '';
+  var itemsAll = entry.items || [];
+  if (itemsAll.length) {
+    var byMonth = {};
+    itemsAll.forEach(function (n) {
+      var m = (n.time || '').slice(0, 7); // YYYY-MM
+      if (/^\d{4}-\d{2}$/.test(m)) byMonth[m] = (byMonth[m] || 0) + 1;
+    });
+    var months = Object.keys(byMonth).sort();
+    if (months.length) {
+      var maxM = Math.max.apply(null, months.map(function (m) { return byMonth[m]; }));
+      var bars = months.map(function (m) {
+        var c = byMonth[m];
+        var h = maxM > 0 ? Math.max(2, Math.round(c / maxM * 100)) : 2;
+        return '<div class="nc-mbar-wrap"><div class="nc-mbar" style="height:' + h + '%" data-tip="' + opEsc(m + '：' + c + ' 条') + '"></div>' +
+          '<div class="nc-mlabel">' + opEsc(m.slice(2)) + '</div></div>';
+      }).join('');
+      monthlyHTML = '<div class="cap-sub-label">新闻量月度趋势（按报道时间聚合 · 共 ' + itemsAll.length + ' 条 · EastMoney 新闻聚合）</div>' +
+        '<div class="nc-monthly">' + bars + '</div>';
+    } else {
+      monthlyHTML = '<div class="cap-sub-label">新闻量月度趋势</div><div class="placeholder-empty sm">报道时间字段缺失，月度趋势：待接入</div>';
+    }
+  } else {
+    monthlyHTML = '<div class="cap-sub-label">新闻量月度趋势</div><div class="placeholder-empty sm">月度趋势：待接入（无报道明细）</div>';
+  }
+
   return '<div class="panel-card" id="sentNewsModule">' + title +
     '<div class="nc-pills">' + pills + '</div>' +
     listHTML +
+    monthlyHTML +
     '<div class="src-note">数据来源：<b>新闻聚合（EastMoney），非百度官方指数</b> · 仅聚合报道量，不区分正负面。</div>' +
     sentHtml +
     '</div>';

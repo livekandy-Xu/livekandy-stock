@@ -2352,3 +2352,66 @@ body.hx-prov-off .hx-prov, body.hx-prov-off .hx-prov-tag{ display:none !importan
   .hx-prov-pop{ max-width:260px; }
   .hx-prov-chip-t{ max-width:120px; }
 }
+
+/* ============================================================
+   UI-REFINE 增量改造 CSS（追加至此，不改动既有类语义）
+   对应 8 项 UI/数据展示增强：#1 页卡说明分级 / #4 价格图防溢出(无需新类) /
+   #5 财报跟踪真实表格 / #6 财报体检基准期 / #7 换手率当前点读数 / #8 新闻月度趋势
+   ============================================================ */
+
+/* === UI-REFINE #1 === 页卡级说明：沿用 .section-explain-* 视觉语言，无需新增类；
+   本块仅为「说明/笔记」按钮在 .has-inline-entries 标题内的对齐兜底（已有样式足够，留空占位以保持语义清晰）。 */
+
+/* === UI-REFINE #5 === 财报跟踪（单季）真实 <table> 重构 */
+.qtrack-scroll{ max-width:100%; overflow-x:auto; padding-bottom:4px; }
+.qtrack-table2{
+  width:100%; min-width:680px; border-collapse:collapse; font-size:12px;
+  table-layout:fixed; background:var(--card);
+}
+.qtrack-table2 .qtrack-col-label2{ width:96px; }
+.qtrack-table2 .qtrack-col-period2{ width:auto; }
+.qtrack-table2 th, .qtrack-table2 td{
+  padding:5px 8px; border-bottom:1px solid var(--border); vertical-align:middle;
+}
+.qtrack-table2 thead th{
+  background:var(--bg-soft); color:var(--muted); font-weight:600;
+  border-bottom:2px solid var(--border-strong, var(--border)); text-align:right;
+}
+.qtrack-table2 .qtrack-rowlabel2{
+  position:sticky; left:0; z-index:2; background:var(--bg-soft);
+  text-align:left; font-weight:600; border-right:1px solid var(--border);
+  white-space:nowrap;
+}
+.qtrack-table2 .qtrack-col2{ text-align:right; font-family:var(--mono, ui-monospace, monospace); }
+.qtrack-table2 .qtrack-col2 small{ font-family:var(--sans); font-size:10.5px; margin-left:3px; }
+.qtrack-table2 tbody tr:hover td{ background:var(--tint-muted, rgba(0,0,0,.02)); }
+.qtrack-table2 .qtrack-dl{ margin-left:4px; }
+
+/* === UI-REFINE #6 === 财报体检（BEAT/MISS）数据基准期标签 */
+.r2-ec-period{
+  display:inline-block; margin:0 0 10px; padding:4px 10px;
+  font-size:12px; font-weight:600; color:var(--gold-strong, #9a6a16);
+  background:var(--gold-soft, #fbf2dc); border:1px solid rgba(176,125,30,.28);
+  border-radius:8px;
+}
+
+/* === UI-REFINE #7 === 换手率卡当前点读数 */
+.to5y-cur-readout{
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px;
+  margin:8px 0 4px; padding:8px 10px; background:var(--tint-muted, rgba(0,0,0,.025));
+  border:1px solid var(--border); border-radius:8px;
+}
+.to5y-cur-readout .metric-ph-val b{ color:var(--ink); font-family:var(--mono, ui-monospace, monospace); }
+
+/* === UI-REFINE #8 === 新闻量月度趋势（按 YYYY-MM 聚合的柱状） */
+.nc-monthly{
+  display:flex; align-items:flex-end; gap:4px; height:96px;
+  margin:6px 0 2px; padding:6px 2px; overflow-x:auto;
+}
+.nc-mbar-wrap{ display:flex; flex-direction:column; align-items:center; justify-content:flex-end; min-width:22px; flex:1 1 auto; height:100%; }
+.nc-mbar{
+  width:60%; min-width:8px; max-width:26px; border-radius:4px 4px 0 0;
+  background:linear-gradient(180deg, var(--blue, #2a6fdb), #7fa8e6);
+  transition:height .2s ease;
+}
+.nc-mlabel{ font-size:10px; color:var(--muted); margin-top:3px; white-space:nowrap; font-family:var(--mono, ui-monospace, monospace); }

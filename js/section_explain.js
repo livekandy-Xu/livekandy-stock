@@ -120,6 +120,175 @@ const SECTION_EXPLAIN = {
     logic: 'renderSixGateOverview("homeOverviewBox")：跨公司总览，对股票池逐个调用 calcSixGate 汇总六关(能力圈/好生意/护城河/管理层/安全边际/价格)评分与星级，列表式横向对比。',
     purpose: '在个股之外提供"全市场质量扫描"，一眼比较哪些标的六关更扎实，作为选股初筛与优先级排序。',
     value: '依赖各股 s.sixgate 财务字段，缺字段(港股/未拉取)的个股整关标 na 并拉低对比；为静态快照、随数据更新而变；仅质量初筛，需结合估值与情绪再深入。'
+  },
+  // —— 以下为「页卡级」细分说明（按功能区分，供 decorateSectionExplainDetailTab 的 overrides 映射）——
+  tech_pe: {
+    title: '5 年 PE 走势',
+    logic: 'renderTechPE5y：由 calcHistoryPE 推算的 5 年月度 PE(TTM) 走势（真实收盘价 ÷ 年内插值 EPS），叠加 5 年算术平均 PE 水平线与当前分位带；右轴叠加真实年度 ROE（东方财富年报口径，摊薄）。',
+    purpose: '回答「当前估值在历史区间的什么位置」——分位越低越便宜（≤20% 低估、≥80% 高估），PE 下行而 ROE 走平/上行常意味着「盈利能力未变差但估值变便宜」。',
+    value: 'PE 为程序化推算（非官方历史PE），对负 EPS / 亏损期剔除；ROE 为年报口径（季度ROE数据源暂缺，单季利润表不含净资产），故仅展示年度；分位为月度样本统计，仅供参考，不构成买卖建议。'
+  },
+  tech_kpi: {
+    title: 'KPI 速览',
+    logic: '技术面关键指标速览卡：汇总价格、量能、动能等前端本地计算的即时快照（来自 s.price_history），与评估温度计、动量因子同源。',
+    purpose: '用一屏关键数字快速感知当前技术状态，作为深入指标层（动量/方向/资金）的入口索引。',
+    value: '均为前端本地计算的派生指标，依赖价格序列完整性；样本不足时部分指标降级为「—」，绝不编造。'
+  },
+  tech_monthlyMini: {
+    title: '月度迷你',
+    logic: '近月价格/量能迷你趋势卡（sparkline），以紧凑 SVG 展示近期走势轮廓。',
+    purpose: '用极低信息密度给出「近期是在涨还是在跌」的第一印象，配合主图使用。',
+    value: '仅为形态示意，不含坐标轴与精确数值；精确值以主图/数据表为准。'
+  },
+  tech_momentum: {
+    title: '动量因子 · 股票活性',
+    logic: 'computeMomentum：纯前端本地计算活性分——年化波动率、平均振幅、近20/60日动量、量比，按权重合成 0~100 活性分档（高/中/低）。输入仅为 s.price_history，不新增任何外部抓取。',
+    purpose: '刻画股票「活跃程度与交易弹性」，作为技术面右侧确认与仓位弹性的参考，而非方向预测。',
+    value: '全部为本地启发式合成，对样本长度敏感（<20 日部分指标降级）；活性高≠会涨，仅表征交投热度，不构成交易依据。'
+  },
+  tech_signal: {
+    title: '技术方向判断',
+    logic: 'computeSignalBundle：MA/RSI/MACD/KDJ/BOLL/BIAS/ADX 多指标合成技术综合分（12 维），给出方向（看多/看空/中性）、强度与关键价位（近高/近低/枢轴 R1/S1）。无真实主力资金时方向为「技术推算」。',
+    purpose: '把多套技术信号汇总成一个可读的「当前技术面偏多还是偏空」判断与关键支撑/阻力位，辅助买卖时机。',
+    value: '纯滞后技术指标，对突发消息与基本面突变不敏感；技术推算路径未含真实主力资金，仅供参考，不构成买卖建议。'
+  },
+  tech_capital: {
+    title: '买卖资金分析',
+    logic: 'renderCapitalCard：真实资金流接入时展示主力净流入、超大/大/中/小单占比、量价配合；未接入时回落「技术推算」——基于价量推导主力相对强度与量能结构。北向（陆股通）当前为待接入。',
+    purpose: '看「钱往哪走」——主力净流入方向与资金结构，作为技术方向判断的右侧资金确认。',
+    value: '真实资金流为离线原型未稳定接入；技术推算为基于量价的代理估算（非真实逐笔席位），仅供方向参考；北向数据缺位时显式标注，不编造。'
+  },
+  tech_priceFund: {
+    title: '价格 vs 营收 / 净利润',
+    logic: 'renderTechPriceFundChart：把真实股价（年线）与公司年报营收/净利润（真实 annual_financials）放在同一图，看「价格是否跟随基本面」。',
+    purpose: '从价量-基本面映射角度验证估值合理性——价格长期应围绕盈利增长，背离时提示关注。',
+    value: '营收/净利取年报真实值，价格取真实收盘价年均值；上市未满 5 年标注；仅作相关性观察，不构成因果结论。'
+  },
+  tech_priceIndustry: {
+    title: '价格 vs 行业增长 / 通胀',
+    logic: 'renderTechPriceIndustryChart：真实股价季度均价，叠加以最早季度均价为基准、按各季 CPI 季复利外推的「仅随通胀」价位（蓝）与按行业增速季复利外推的「仅随行业增长」价位（紫）；行业增速缺省 10%/年、CPI 取真实国家统计局序列，均可逐年度手动调整。',
+    purpose: '看真实股价相对「只涨物价」和「只涨行业」两条参照线的位置，判断股价是否跑赢通胀/行业β。',
+    value: '投影线为基于公开增长假设的推算（非预测），受数据源限制按全部可用季度展示、未编造 10 年；同轴下真实线可能被压成近直线，已附精确对比表避免误读。'
+  },
+  tech_growth: {
+    title: '行业增长 / CPI 增长主题',
+    logic: '技术面 Tab 内的「行业增长卡」与「CPI 卡」：行业增长主题（真实/样本行业增速序列）与通胀（CPI）指标卡，数据来自宏观样本/真实序列。',
+    purpose: '从增长与通胀两条主线看宏观景气与价格环境，辅助判断行业β与估值分母（折现率）的变化。',
+    value: '卡片数据多为宏观样本或局部真实序列，口径与更新频率不一；增长/通胀主题卡为概览性指标，需结合「宏观经济」板块的完整指标使用。'
+  },
+  tech_cpi: {
+    title: 'CPI 通胀（增长主题）',
+    logic: 'renderCPICard：真实国家统计局 CPI 序列（年度/季度），与技术面内的行业增长卡并列，构成「增长 + 通胀」宏观主线。',
+    purpose: '看通胀环境高低，辅助判断折现率与估值分母的变化，作为技术面/估值的宏观背景。',
+    value: '取真实国家统计局序列，越界年回落最新真实值、不编造；为概览性指标，需结合「宏观经济」板块使用。'
+  },
+  tech_range: {
+    title: '行情与 52 周区间',
+    logic: 'renderFundRangeCard：当前价、52 周高低、相对区间位置、月线走势与近 5 年 PE 速览，数据来自 s.price_history（东财历史日K）。',
+    purpose: '给出「现在贵不贵、离高低点多远」的直观定位，是技术面与估值的连接卡。',
+    value: '价格/区间均为真实序列；港股/数据缺失时降级标注；仅作定位参考，不构成买卖依据。'
+  },
+  tech_margin: {
+    title: '融资融券',
+    logic: 'renderMarginCard：A股融资融券余额（akshare 市场级/个股序列）相对流通市值的水位，刻画杠杆资金情绪热度。',
+    purpose: '用杠杆资金相对流通市值的水位衡量市场情绪热度与潜在抛压，作为风险预警的宏观温度计。',
+    value: '口径为融资余额+融券余额占流通市值比例，港股无此口径；数据为月度采样、存在发布延迟，不构成投资建议。'
+  },
+  fund_overview: {
+    title: '公司概况与估值',
+    logic: '段①：renderFundOverviewCard（名称/代码/市场/行业阶段/主营业务 + 已溯源行业锚点） + 预期市盈率倒推(renderForwardPECard) + 分红回报(renderDividendCard)。',
+    purpose: '基本面入口：先看清「这是谁、做什么、现在市场给它什么估值预期」，再进入后续财务深掘。',
+    value: '行业阶段/锚点为样本或已溯源真实数据，分红与预期 PE 为程序化推算；港股口径差异，结论为信息汇总非建议。'
+  },
+  fund_ratios: {
+    title: '关键财务指标',
+    logic: '段③：renderProfitQualityCard 展示毛利率/ROE/负债率等真实年度财务指标，并联动 calcSixGate 的六关质量卡（能力圈/好生意/护城河/管理层/安全边际/价格）。',
+    purpose: '从盈利质量、资本回报、偿债风险三大维度刻画「这门生意赚不赚钱、稳不稳」，是估值的地基。',
+    value: '指标取年报真实值（港股常缺六关财务，相关卡不可渲染）；ROE 为年度口径（季度ROE数据源暂缺），仅供参考。'
+  },
+  fund_quarterly: {
+    title: '财报跟踪（单季）',
+    logic: 'renderQuarterlyTrackCard：新浪单季利润表（QUARTERLY_FINANCIALS），近 8 个报告期逐季展示营收/净利润/经营·投资·筹资现金流/资产负债率，含同比与官方披露下载。',
+    purpose: '把公司「每个季度的真实经营节奏」摆在面前，看营收/利润趋势与现金质量，捕捉边际变化。',
+    value: '数据来自新浪单季利润表（本地快照，非实时），同比=同季上一年；现金流/负债率缺失显式标「—」；港股单季口径待确认时提示，绝不编造。'
+  },
+  fund_dividend: {
+    title: '分红回报',
+    logic: 'renderDividendCard：股息率、分红比例、近若干年分红趋势，基于 annual_financials 真实分红与现价推算。',
+    purpose: '回答「持有能不能靠分红回血」，对价值/收息型策略尤为重要。',
+    value: '分红数据取年报真实值、股息率随现价波动；不分红或数据缺失时标注，不构成收益承诺。'
+  },
+  fund_industry: {
+    title: '同业对比与行业赛道',
+    logic: '段④：renderIndustryCard（同业估值/财务对比）+ renderPolicyPlaceholder（政策分析占位），看个股在行业内的相对位置与赛道景气。',
+    purpose: '把个股放进「同业坐标系」——相对同业贵不贵、强不强，判断相对估值与竞争地位。',
+    value: '同业样本/行业赛道多为样本或待接入，口径不一；结论为相对参考，不构成买卖建议。'
+  },
+  fund_bizSegments: {
+    title: '商业模式（分部结构）',
+    logic: '段⑦ 深度研究内的「商业模式」卡：基于 BUSINESS_SEGMENTS 真实分部数据，拆解收入/利润的业务分部构成与增长贡献。',
+    purpose: '看清「钱从哪个业务来、哪个业务在增长」，避免被整体 PE 掩盖结构性低估/高估。',
+    value: '分部数据真实但披露口径不一（港股差异大）；未含分部时降级，仅供参考。'
+  },
+  fund_earnings: {
+    title: '财报体检（BEAT/MISS）',
+    logic: 'r2EarningsCheck：用最新年报六关的营收/净利增速，对比 allStocks 样本中位数给出「超预期/不及预期/基本持平」的程序化代理（阈值 ±2pct），并展示毛利率/净利率/ROE 等真实质量指标。',
+    purpose: '用「实际增速 vs 市场样本」快速体检财报成色，作为基本面质量的横向扫描。',
+    value: '增速对比的是样本中位数而非分析师一致预期（卖方一致预期仅接入目标价/空间，逐年预测暂缺）；数据基准期为最新年报，结论仅供横向比较，不构成建议。'
+  },
+  fund_peers: {
+    title: '同业对比（深度研究）',
+    logic: '段⑦ 深度研究内的「同业对比」卡：与同业在估值/成长性/盈利质量上的结构性对照。',
+    purpose: '在深度研究框架内进一步定位个股相对同业的优劣，验证分部与整体判断。',
+    value: '对照样本口径不一，部分指标待接入；为相对参考，不构成买卖建议。'
+  },
+  fund_sellside: {
+    title: '卖方研究',
+    logic: '段⑦ 深度研究内的「卖方」卡：汇总卖方研报观点/评级/目标价（真实研报聚合），作为外部视角的交叉验证。',
+    purpose: '引入卖方专业视角，与内部估值/质量判断相互印证或提示分歧。',
+    value: '评级/目标价来自真实研报聚合，存在分析师乐观偏差与覆盖度差异；仅供交叉参考，非买卖依据。'
+  },
+  fund_reportNotes: {
+    title: '财报 & 研报点评',
+    logic: '段⑧：用户自填卡片（report_notes.js），可关联财报、记录核心观点与原文链接，自动记录时间，沉淀个人研判。',
+    purpose: '把外部财报/研报与个人解读归档到个股，形成可追溯的研究笔记。',
+    value: '内容为用户自填，主观且非公开；仅个人研究记录，不构成投资建议。'
+  },
+  fund_fcf: {
+    title: '自由现金流 FCF',
+    logic: 'renderFreeCashFlowCard：FCF = 经营活动现金流量净额 − 资本开支（capex），取新浪单季利润表中年报期（period 末 4 位 1231）的真实自由现金流，近 8 年展示。',
+    purpose: '用「真金白银」的自由现金流检验会计利润的含金量，看公司自我造血能力。',
+    value: '取年报期真实现金流量，缺失时诚实降级标「—」，绝不编造；为单一年度快照，需结合趋势判断。'
+  },
+  sent_turnover: {
+    title: '5 年换手率 · 成交额 · 热度',
+    logic: 'renderTurnover5yCard：真实日频换手率（成交量÷流通股）与成交额双轴走势，含 5 年 25~75 分位带与当前分位；分位/均值/峰值均按真实样本现场计算。',
+    purpose: '用换手率分位衡量当前交投热度（是否过热/过冷），成交额作为并列参考，辅助情绪择时。',
+    value: '换手率/成交额为真实日频数据；成交额缺失日断点处理不插值；分位为相对自身5年分布，不构成买卖建议。'
+  },
+  sent_news: {
+    title: '新闻量 · 报道列表',
+    logic: 'renderNewsModule：读 NEWS_COUNT.bySymbol 的四桶报道量（7/30/90/365 天）+ 报道列表（含原文链接），来源标注 EastMoney 新闻聚合。本增强另按 YYYY-MM 聚合月度趋势。',
+    purpose: '用量化的新闻覆盖密度感知「市场关注度」，并保留逐条报道供溯源。',
+    value: '仅聚合报道量、不区分正负面（非百度官方指数）；月度趋势由 items 时间字段聚合，无 items 时诚实降级为「月度趋势：待接入」。'
+  },
+  sent_heat: {
+    title: '热度总览',
+    logic: 'renderHeatCard：综合换手率/成交量/人气榜等真实热度维度，给出市场关注度的总览评分与分布。',
+    purpose: '一屏看「这只票现在热不热」，作为情绪面整体的温度计。',
+    value: '热度维度多为真实数据（东财），异常放量日运行时计算；为关注度描述，不预测涨跌。'
+  },
+  sent_overview: {
+    title: '市场情绪 · 多维度',
+    logic: 'renderSentimentRadar：把新闻情感、研报评级、舆论事件、概念热度、关联名人/管理层言论等多维情绪打分到一张雷达/综合视图。',
+    purpose: '把分散的情绪信号汇成一张「情绪画像」，辅助判断市场情绪是否配合估值与买点。',
+    value: '新闻/研报/名人多为样本数据（非实时），社媒真实接口受限；情绪分滞后且易被噪音放大，仅供参考。'
+  },
+  bizStructure: {
+    title: '核心业务结构与增长概览',
+    logic: 'renderBusinessStructure：基于最新财报的分部业务结构与增长概览（BUSINESS_SEGMENTS），展示各分部收入/利润贡献与增长驱动。',
+    purpose: '在内在估值层直观呈现「业务由什么构成、哪里在增长」，为分部估值(SOTP)与质量判断提供业务地图。',
+    value: '分部数据真实但披露口径不一（港股差异大）；未含分部时降级标「暂无分部业务数据」，仅供参考。'
   }
 };
 
@@ -127,6 +296,7 @@ const SECTION_EXPLAIN = {
 const SECTION_EXPLAIN_BY_ID = {
   intrinsicValueBox: 'valuation', reportValuationBox: 'valuation', peValuationBox: 'valuation',
   valuationRangeBox: 'valuation', provenanceBox: 'valuation', masterValueBox: 'sixgate',
+  bizStructureBox: 'bizStructure',
   sotpBox: 'sotp',
   priceGrid: 'buysell', deviationBox: 'buysell', evaluationBox: 'buysell', arrivalRatioBox: 'buysell'
 };
@@ -272,6 +442,20 @@ function positionSectionExplainDrawer(drawer, anchorEl) {
 
 // ---------- 卡片装饰（镜像 notes 的 noteDecorateXxx，在各板块渲染末尾调用） ----------
 
+// 解析卡片的有效 id：卡片自身无 id 时，向上找最近的带 id 祖先（如外层容器 div）。
+// 这样「页卡级」说明/笔记可按外层容器 id（如 techSignals / techPriceInd）精确映射，
+// 而无需每个 render 函数都给内部 panel-card 硬编码 id。
+function seResolveCardId(card) {
+  if (!card) return '';
+  if (card.id) return card.id;
+  var p = card.parentElement;
+  while (p && p !== document.body) {
+    if (p.id) return p.id;
+    p = p.parentElement;
+  }
+  return '';
+}
+
 // 详情页静态盒子（估值/买卖测算/六关/四大师/SOTP）——镜像 noteDecorateDetailStatic。
 function decorateSectionExplainDetailStatic() {
   const map = SECTION_EXPLAIN_BY_ID;
@@ -287,16 +471,33 @@ function decorateSectionExplainDetailTab(tab) {
   if (!pane) return;
   const defaultMod = (tab === 'tech') ? 'tech' : (tab === 'fund') ? 'fundamental' : 'sentiment';
   const overrides = (tab === 'tech')
-    ? { holderStructBox: 'holders', techGrowth: 'macro_growth', techCpi: 'macro_growth', indGrowthCard_: 'macro_growth' }
+    ? {
+        holderStructBox: 'holders', techGrowth: 'tech_growth', techCpi: 'tech_cpi',
+        indGrowthCard_: 'tech_growth', kpiStripBox: 'tech_kpi', monthlyMiniBox: 'tech_monthlyMini',
+        techPeBox: 'tech_pe', techSignals: 'tech_signal', techCapital: 'tech_capital',
+        momentumCard: 'tech_momentum', techPriceFund: 'tech_priceFund', techPriceInd: 'tech_priceIndustry',
+        fundRange: 'tech_range', marginBox: 'tech_margin'
+      }
     : (tab === 'fund')
-      ? { fundSixgate: 'sixgate', consensusBox: 'consensus' }
-      : {};
+      ? {
+          fundSixgate: 'sixgate', consensusBox: 'consensus', fundOverview: 'fund_overview',
+          fundProfitQuality: 'fund_ratios', fundQuarterlyTrack: 'fund_quarterly', fundDividend: 'fund_dividend',
+          fundIndustryCard: 'fund_industry', bizModelBox: 'fund_bizSegments', earningsCheckBox: 'fund_earnings',
+          peerCompareBox: 'fund_peers', sellsideBox: 'fund_sellside', reportNotesBox: 'fund_reportNotes',
+          freeCashFlowBox: 'fund_fcf'
+        }
+      : (tab === 'sent')
+        ? {
+            sentTurnover5y: 'sent_turnover', sentNewsModule: 'sent_news',
+            sentHeat: 'sent_heat', sentRadar: 'sent_overview'
+          }
+        : {};
   const cards = pane.querySelectorAll('.panel-card, .section-box');
   if (!cards) return;
   cards.forEach(function (card) {
     if (card.querySelector('.section-explain-btn')) return;
     let mod = defaultMod;
-    const idAttr = card.id || '';
+    const idAttr = seResolveCardId(card);
     Object.keys(overrides).forEach(function (k) {
       if (idAttr === k || idAttr.indexOf(k) === 0) mod = overrides[k];
     });

@@ -1614,6 +1614,8 @@ function renderTechPriceIndustryChart(s) {
   var allVals = [P0];
   cpiLine.forEach(function (v) { allVals.push(v); });
   indLine.forEach(function (v) { allVals.push(v); });
+  // #4 防溢出：把各季度真实股价点也纳入轴范围，否则真实价高于投影线时数据点溢出绘图区
+  quarters.forEach(function (qb) { allVals.push(qb.price); });
   var maxV = Math.max.apply(null, allVals);
   var minV = Math.min.apply(null, allVals);
   var vRange = (maxV - minV) || 1;

@@ -401,7 +401,11 @@ function renderTechPE5y(s) {
       + roePts[0].year + '–' + roePts[roePts.length - 1].year + ' 年报「净资产收益率(%)」（摊薄口径，来源东方财富，真实抓取非推算），'
       + '按年份定位到该年末所在月份；右轴为独立百分比刻度（'
       + roeAxis.lo.toFixed(roeAxis.step < 1 ? 1 : 0) + '%~' + roeAxis.hi.toFixed(roeAxis.step < 1 ? 1 : 0) + '%）。'
-      + 'PE 下行而 ROE 保持/上行，通常意味着「盈利能力未变差但估值变便宜」。</div>';
+      + 'PE 下行而 ROE 保持/上行，通常意味着「盈利能力未变差但估值变便宜」。</div>'
+      + '<div class="note src-tag-warn">口径说明：此处 ROE 为<b>年度口径</b>。'
+      + '季度 ROE 数据源暂缺——单季利润表（新浪）不含净资产字段，无法计算单季 ROE；'
+      + '季度净利率代理亦不可得：单季利润表营收/净利为<b>累计同比值</b>，二者相除得到的是累计净利率而非单季净利率，若展示会误导，故不展示。'
+      + '如需季度盈利节奏，请参考「财报跟踪（单季）」卡的营收/净利同比列。</div>';
   } else if (roeAll.length) {
     roeNoteHtml = '<div class="note">ROE 走势：暂无数据（年度 ROE 未落在近 5 年窗口内）</div>';
   } else {
