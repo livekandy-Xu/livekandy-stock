@@ -246,6 +246,20 @@ function init() {
     }
   });
   
+  // 持久化自选股基线（js/user_watchlist.js，受 git 跟踪）：
+  // 即使 localStorage / user_data.json 缺失（换机器 / 清浏览器缓存），这 49 只也恒在。
+  // 与默认 16 只一视同仁：展示、分析、面板渲染完全平等；仅港股/A股数据源接口 + 展示币种有别。
+  if (typeof USER_WATCHLIST !== 'undefined' && Array.isArray(USER_WATCHLIST)) {
+    USER_WATCHLIST.forEach(e => {
+      if (!e || !e.symbol || removed.has(e.symbol)) return;
+      if (allStocks.find(s => s.symbol === e.symbol)) return;   // 已被 REAL/EXTRA 覆盖则不重复
+      const stk = buildStockFromCustomDetail(e.symbol, {});
+      if (e.name) stk.name = e.name;
+      if (e.market) { stk.market = e.market; stk.currency = e.market === 'hk' ? 'HK$' : '¥'; }
+      allStocks.push(stk);
+    });
+  }
+
   // Load custom stocks from watchlist
   const wlRaw = localStorage.getItem('stockinsight_watchlist');
   if (wlRaw) {

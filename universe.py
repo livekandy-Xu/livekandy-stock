@@ -79,6 +79,7 @@ def _offline_name_map():
         os.path.join("js", "margin_data.js"),
         "real_data.js",
         "extra_stocks.js",
+        os.path.join("js", "user_watchlist.js"),
     )
     pat_key = re.compile(r'"(\d{4,6}\.(?:SH|SZ|HK))"\s*:\s*\{\s*"name"\s*:\s*"([^"]+)"')
     pat_pair = re.compile(r'"symbol"\s*:\s*"(\d{4,6}\.(?:SH|SZ|HK))"\s*,\s*"name"\s*:\s*"([^"]+)"')
@@ -189,7 +190,7 @@ def load_full_universe():
     """返回全量股票列表（默认持仓 + 自选股 + 自定义股），按出现顺序去重。"""
     out = []
     seen = set()
-    for fname in ("real_data.js", "extra_stocks.js"):
+    for fname in ("real_data.js", "extra_stocks.js", "js/user_watchlist.js"):
         for s in _parse_js_symbols(_read(os.path.join(HERE, fname))):
             if s["symbol"] in seen:
                 continue

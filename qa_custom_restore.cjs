@@ -44,7 +44,8 @@ function parseDeep(v) {
   return v;
 }
 
-function run(store) {
+function run(store, srcOverride) {
+  const SRC_USED = srcOverride || SRC_FILES;
   const ls = {
     getItem: k => (k in store ? store[k] : null),
     setItem: (k, v) => { store[k] = String(v); },
@@ -67,7 +68,7 @@ function run(store) {
     }
   };
   ctx.window = ctx;
-  const src = SRC_FILES.map(f => fs.readFileSync(f, 'utf8')).join('\n');
+  const src = SRC_USED.map(f => fs.readFileSync(f, 'utf8')).join('\n');
   const stubs = 'function renderSidebar(){} function renderStockList(){} function renderDetail(){}' +
     ' function renderStockListWithSearch(){} function initResearchTrackForStock(){}';
   const expose = 'globalThis.__api = { init: init, stocks: function(){ return allStocks; },' +
@@ -182,6 +183,18 @@ const store5 = Object.assign({}, baseStore);
 store5['stockinsight_custom_stocks'] = '{not-json';
 const stocks5 = run(store5).stocks;
 check('custom_stocks 损坏时降级为仅默认股（不抛错）', stocks5.length === 16, 'got ' + stocks5.length);
+
+// ---- 场景 6：持久化基线（仅受 git 跟踪的 user_watchlist.js，无 localStorage/user_data.json）----
+// 验证：换机器 / 清浏览器缓存后，49 只自选股仍恒在（不依赖 user_data.json / localStorage）。
+const seedSyms = [...fs.readFileSync('js/user_watchlist.js', 'utf8')
+  .matchAll(/"symbol"\s*:\s*"([^"]+)"/g)].map(m => m[1]);
+const persistSrc = SRC_FILES.concat(['js/user_watchlist.js']);
+const stocks6 = run({}, persistSrc).stocks;           // 空 store：无 watchlist / custom_stocks
+const bySym6 = {}; stocks6.forEach(s => bySym6[s.symbol] = (bySym6[s.symbol] || 0) + 1);
+const miss6 = seedSyms.filter(s => !bySym6[s]);
+check('持久化基线：仅受跟踪文件(无localStorage)，49 只自选股全部出现',
+  miss6.length === 0 && stocks6.length === 65, JSON.stringify(miss6) + ' total=' + stocks6.length);
+check('持久化基线：无 symbol 重复', Object.keys(bySym6).filter(k => bySym6[k] > 1).length === 0);
 
 console.log('\n结果: PASS ' + pass + ' / FAIL ' + fail);
 process.exit(fail === 0 ? 0 : 1);
