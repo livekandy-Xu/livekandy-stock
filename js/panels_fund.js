@@ -268,6 +268,129 @@ function qtrackToggleMode(sym) {
   if (st && host) host.outerHTML = renderQuarterlyTrackCard(st);
 }
 
+// ============= 单季差分（数据诚实性 · 方案 2） =============
+// 事实：QUARTERLY_FINANCIALS 里的 revenue_yi / net_profit_yi(profit_yi) /
+// net_cash_flow_{operate,invest,finance}_yi 均为**累计 YTD 值**（同年内
+// 0331 < 0630 < 0930 < 1231 单调递增，全样本实证），数据自带的
+// yoy_revenue / yoy_profit 亦为 **YTD 同比**。
+// 卡片标题写「单季」却展示 YTD 原值＝口径错误 → 本 helper 把累计值差分为真实单季值：
+//   Q1 = 原值(0331)；Q2 = H1(0630) − Q1；Q3 = Q3累计(0930) − H1；Q4 = FY(1231) − Q3累计
+// 同比亦改为「单季同比」= 本期单季 vs 去年同季单季，与「同季上一年」文案口径一致。
+// ⚠️ 诚实红线：同年前一期 / 去年同季缺失，或报告期非规范 MMDD → 返回 null（展示「—」），
+//    绝不用 YTD 原值冒充单季值、绝不用 YTD 同比冒充单季同比。
+// ⚠️ asset_liab_ratio 是**时点快照**（资产负债表存量，非流量），不可差分，由调用方保留原值。
+
+// 累计口径下「同年前一期」的 MMDD 映射；仅这 4 个 MMDD 为规范报告期
+var QTRACK_PREV_MMDD = { '0630': '0331', '0930': '0630', '1231': '0930' };
+
+// 安全取数：null / '' / NaN / 非有限值 → null
+function qtrackNum(v) {
+  if (v == null || v === '') return null;
+  var n = Number(v);
+  return isFinite(n) ? n : null;
+}
+
+// 净利润取数（net_profit_yi 优先，profit_yi 兜底），与改造前的回退链一致
+function qtrackNetProfitRaw(row) {
+  if (!row) return null;
+  var np = qtrackNum(row.net_profit_yi);
+  if (np != null) return np;
+  return qtrackNum(row.profit_yi);
+}
+
+// period -> row 全量查找表（用全量 rows，不只展示的 8 期，保证同比能跨年回溯）
+function qtrackBuildIndex(rows) {
+  var idx = {};
+  if (!Array.isArray(rows)) return idx;
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (!r || r.period == null) continue;
+    var key = String(r.period);
+    if (idx[key] === undefined) idx[key] = r;   // 同期重复时以先出现者为准
+  }
+  return idx;
+}
+
+// 差分：两个累计值相减，任一缺失 → null；结果抹掉浮点尾差（保留 6 位）
+function qtrackSub(curV, prevV) {
+  if (curV == null || prevV == null) return null;
+  return Math.round((curV - prevV) * 1e6) / 1e6;
+}
+
+// 取某报告期的「单季四项 + 营收/净利单季值」；不可得的项为 null。
+// 返回 { revenue, netProfit, opCF, invCF, finCF }
+function qtrackSingleOf(idx, period) {
+  var out = { revenue: null, netProfit: null, opCF: null, invCF: null, finCF: null };
+  var p = (period == null) ? '' : String(period);
+  if (p.length !== 8) return out;                       // 非 YYYYMMDD → 不可判口径
+  var cur = idx[p];
+  if (!cur) return out;
+  var mmdd = p.slice(4, 8);
+
+  // Q1：累计值本身即单季值
+  if (mmdd === '0331') {
+    out.revenue = qtrackNum(cur.revenue_yi);
+    out.netProfit = qtrackNetProfitRaw(cur);
+    out.opCF = qtrackNum(cur.net_cash_flow_operate_yi);
+    out.invCF = qtrackNum(cur.net_cash_flow_invest_yi);
+    out.finCF = qtrackNum(cur.net_cash_flow_finance_yi);
+    return out;
+  }
+
+  var prevMMDD = QTRACK_PREV_MMDD[mmdd];
+  if (!prevMMDD) return out;                            // 非规范 MMDD（如港股 0930 之外的财年末）→ 全 null
+  var prev = idx[p.slice(0, 4) + prevMMDD];
+  if (!prev) return out;                                // 同年前一期缺失 → 全 null（不得用 YTD 冒充单季）
+
+  out.revenue = qtrackSub(qtrackNum(cur.revenue_yi), qtrackNum(prev.revenue_yi));
+  out.netProfit = qtrackSub(qtrackNetProfitRaw(cur), qtrackNetProfitRaw(prev));
+  out.opCF = qtrackSub(qtrackNum(cur.net_cash_flow_operate_yi), qtrackNum(prev.net_cash_flow_operate_yi));
+  out.invCF = qtrackSub(qtrackNum(cur.net_cash_flow_invest_yi), qtrackNum(prev.net_cash_flow_invest_yi));
+  out.finCF = qtrackSub(qtrackNum(cur.net_cash_flow_finance_yi), qtrackNum(prev.net_cash_flow_finance_yi));
+  return out;
+}
+
+// 单季同比：(本期单季 − 去年同季单季) / |去年同季单季| × 100
+// 基数缺失 → null；基数为 0 → null（除零）；基数为负 → null
+//   （亏损基数下的"增长率"符号会反转、量级失真，属于误导性数字，按诚实红线显式标「—」）
+function qtrackYoyPct(curV, prevV) {
+  if (curV == null || prevV == null) return null;
+  if (prevV <= 0) return null;
+  var pct = (curV - prevV) / prevV * 100;
+  return isFinite(pct) ? pct : null;
+}
+
+// 由累计 YTD 值差分出真实单季值。rows = 该 sym 全量降序数组，targetPeriod 如 '20260630'。
+// 返回 { revenue, netProfit, opCF, invCF, finCF, revYoy, npYoy }（任一不可得为 null，永不抛异常）
+function qtrackDiffSingle(rows, targetPeriod) {
+  var res = {
+    revenue: null, netProfit: null, opCF: null, invCF: null, finCF: null,
+    revYoy: null, npYoy: null
+  };
+  try {
+    var p = (targetPeriod == null) ? '' : String(targetPeriod);
+    if (p.length !== 8) return res;
+    var idx = qtrackBuildIndex(rows);
+    var cur = qtrackSingleOf(idx, p);
+    res.revenue = cur.revenue;
+    res.netProfit = cur.netProfit;
+    res.opCF = cur.opCF;
+    res.invCF = cur.invCF;
+    res.finCF = cur.finCF;
+
+    // 单季同比：去年同季（year-1 + 相同 MMDD）同样走差分
+    var year = parseInt(p.slice(0, 4), 10);
+    if (!isFinite(year)) return res;
+    var prevSingle = qtrackSingleOf(idx, String(year - 1) + p.slice(4, 8));
+    res.revYoy = qtrackYoyPct(cur.revenue, prevSingle.revenue);
+    res.npYoy = qtrackYoyPct(cur.netProfit, prevSingle.netProfit);
+  } catch (e) {
+    // 数据异常时退化为全 null（显示「—」），绝不抛错打断卡片渲染
+    if (typeof console !== 'undefined' && console.warn) console.warn('qtrackDiffSingle 失败：', e);
+  }
+  return res;
+}
+
 function renderQuarterlyTrackCard(s) {
   if (typeof QUARTERLY_FINANCIALS === 'undefined' || !QUARTERLY_FINANCIALS ||
       !QUARTERLY_FINANCIALS.bySymbol || !Array.isArray(QUARTERLY_FINANCIALS.bySymbol[s.symbol])) {
@@ -330,15 +453,19 @@ function renderQuarterlyTrackCard(s) {
       }).join('') + '</tr>';
   }
 
-  var revVals = periods.map(function (r) { return r.revenue_yi != null ? r.revenue_yi : null; });
-  var revYoy = periods.map(function (r) { return r.yoy_revenue != null ? r.yoy_revenue : null; });
-  var npVals = periods.map(function (r) {
-    return (r.net_profit_yi != null) ? r.net_profit_yi : (r.profit_yi != null ? r.profit_yi : null);
-  });
-  var npYoy = periods.map(function (r) { return r.yoy_profit != null ? r.yoy_profit : null; });
-  var opVals = periods.map(function (r) { return r.net_cash_flow_operate_yi != null ? r.net_cash_flow_operate_yi : null; });
-  var invVals = periods.map(function (r) { return r.net_cash_flow_invest_yi != null ? r.net_cash_flow_invest_yi : null; });
-  var finVals = periods.map(function (r) { return r.net_cash_flow_finance_yi != null ? r.net_cash_flow_finance_yi : null; });
+  // ★ 口径修正：源数据的营收/净利/现金流均为累计 YTD 值，本卡标题为「单季」→ 统一经
+  // qtrackDiffSingle 差分为真实单季值（同比亦为单季同比，替代数据自带的 YTD 同比 yoy_revenue/yoy_profit）。
+  // 索引用 **全量 rows**（而非展示的 8 期），保证去年同季能跨年回溯到。不可得的项为 null → 显示「—」。
+  var singles = periods.map(function (r) { return qtrackDiffSingle(rows, r.period); });
+
+  var revVals = singles.map(function (q) { return q.revenue; });
+  var revYoy = singles.map(function (q) { return q.revYoy; });
+  var npVals = singles.map(function (q) { return q.netProfit; });
+  var npYoy = singles.map(function (q) { return q.npYoy; });
+  var opVals = singles.map(function (q) { return q.opCF; });
+  var invVals = singles.map(function (q) { return q.invCF; });
+  var finVals = singles.map(function (q) { return q.finCF; });
+  // 资产负债率是时点快照（存量指标），不可差分 → 保持原值
   var alrVals = periods.map(function (r) { return r.asset_liab_ratio != null ? r.asset_liab_ratio : null; });
 
   var body = '';
@@ -366,6 +493,8 @@ function renderQuarterlyTrackCard(s) {
     '<div class="qtrack-foot">' + linkHTML + '</div>' +
     unconfirmedHTML +
     '<div class="src-note">数据来源：<b>新浪单季利润表 + 官方披露（CNInfo/HKEX）</b> · 同比=同季上一年；' +
+    '单季营收/净利/现金流 = 累计值差分得出（Q2=H1−Q1、Q3=前三季−H1、Q4=全年−前三季），' +
+    '资产负债率为时点快照、不差分（原始值）；差分所需的同年前一期或去年同季缺失时显示「—」，不以累计值冒充单季。' +
     '现金流/负债率缺失时显示「—」（港股源未稳定提供）。' + fundQuarterProvTag(s.symbol, '最新一期：') + '</div>' +
     '</div>';
 }
@@ -398,26 +527,29 @@ function qtrackDownloadMD(symbol, period) {
     return (typeof v === 'number') ? v.toFixed(2) : String(v);
   }
 
-  var npVal = (row.net_profit_yi != null) ? row.net_profit_yi
-    : (row.profit_yi != null ? row.profit_yi : null);
+  // ★ 与卡片同源的单季差分（源数据为累计 YTD）：营收/净利/三项现金流均取单季值，
+  // 同比取单季同比；不可得显示「—」，绝不用累计值冒充单季。资产负债率为时点快照，取原值。
+  var q = qtrackDiffSingle(rows, row.period);
 
   var md = '';
   md += '# ' + name + '（' + symbol + '）财报摘要 · ' + (row.label || row.period || period) + '\n\n';
-  md += '> 数据来源：新浪单季利润表（本地快照，非实时）\n\n';
+  md += '> 数据来源：新浪单季利润表（本地快照，非实时）\n';
+  md += '> 口径：营收/净利/现金流为**单季值**，由累计值差分得出（Q2=H1−Q1、Q3=前三季−H1、Q4=全年−前三季）；\n';
+  md += '> 同比=同季上一年（单季 vs 单季）；资产负债率为时点快照、不差分。差分所需相邻期缺失时标「—」。\n\n';
   md += '| 指标 | 数值 |\n';
   md += '| --- | --- |\n';
   md += '| 报告期 | ' + (row.period || '—') + ' |\n';
-  md += '| 营业收入(亿) | ' + fmt(row.revenue_yi) + ' |\n';
-  md += '| 净利润(亿) | ' + fmt(npVal) + ' |\n';
-  md += '| 营收同比(%) | ' + fmt(row.yoy_revenue) + ' |\n';
-  md += '| 净利润同比(%) | ' + fmt(row.yoy_profit) + ' |\n';
-  md += '| 经营现金流(亿) | ' + fmt(row.net_cash_flow_operate_yi) + ' |\n';
-  md += '| 投资现金流(亿) | ' + fmt(row.net_cash_flow_invest_yi) + ' |\n';
-  md += '| 筹资现金流(亿) | ' + fmt(row.net_cash_flow_finance_yi) + ' |\n';
-  md += '| 资产负债率(%) | ' + fmt(row.asset_liab_ratio) + ' |\n';
+  md += '| 营业收入(亿·单季) | ' + fmt(q.revenue) + ' |\n';
+  md += '| 净利润(亿·单季) | ' + fmt(q.netProfit) + ' |\n';
+  md += '| 营收同比(%·单季) | ' + fmt(q.revYoy) + ' |\n';
+  md += '| 净利润同比(%·单季) | ' + fmt(q.npYoy) + ' |\n';
+  md += '| 经营现金流(亿·单季) | ' + fmt(q.opCF) + ' |\n';
+  md += '| 投资现金流(亿·单季) | ' + fmt(q.invCF) + ' |\n';
+  md += '| 筹资现金流(亿·单季) | ' + fmt(q.finCF) + ' |\n';
+  md += '| 资产负债率(%·时点) | ' + fmt(row.asset_liab_ratio) + ' |\n';
   md += '| 报告披露日 | ' + (row.report_date || '—') + ' |\n';
   md += '\n---\n';
-  md += '_由 StockInsight 本地生成 · 字段口径：' + (row.source || '新浪单季利润表') + '_\n';
+  md += '_由 StockInsight 本地生成 · 字段口径：' + (row.source || '新浪单季利润表') + '（累计值差分为单季）_\n';
 
   try {
     var blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
