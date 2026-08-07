@@ -97,6 +97,90 @@ function saveCustomStockData(s) {
   } catch(e) {}
 }
 
+// ============= CUSTOM STOCKS (LOCAL) =============
+// 健壮读取 stockinsight_custom_stocks：
+//  · 正常形态为 dict { symbol: {行情快照字段} }；
+//  · 历史上曾被双重 JSON.stringify（parse 一层后仍是字符串），故循环解析直到拿到对象；
+//  · 兼容早期 list 形态（[{symbol,...}]），统一归一成 dict。
+// 解析失败一律返回空对象——宁可不显示，绝不臆造数据。
+function loadCustomStocksMap() {
+  let v = null;
+  try { v = localStorage.getItem('stockinsight_custom_stocks'); } catch (e) { return {}; }
+  let depth = 0;
+  while (typeof v === 'string' && depth < 4) {
+    try { v = JSON.parse(v); } catch (e) { return {}; }
+    depth++;
+  }
+  if (!v || typeof v !== 'object') return {};
+  if (Array.isArray(v)) {
+    const map = {};
+    v.forEach(it => { if (it && it.symbol) map[it.symbol] = it; });
+    return map;
+  }
+  return v;
+}
+
+// 名称解析：自定义股快照本身不含 name，按「快照 → 离线抓取文件」顺序回落。
+// 全部来自真实抓取结果；都查不到时如实显示代码本身，绝不编造公司名。
+function resolveStockName(symbol, detail) {
+  if (detail && detail.name) return detail.name;
+  try {
+    if (typeof LIVE_FINANCIALS !== 'undefined' && LIVE_FINANCIALS && LIVE_FINANCIALS.bySymbol) {
+      const e = LIVE_FINANCIALS.bySymbol[symbol];
+      if (e && e.name) return e.name;
+    }
+  } catch (e) { /* 数据文件缺失时忽略 */ }
+  try {
+    if (typeof MARGIN_DATA !== 'undefined' && MARGIN_DATA && MARGIN_DATA.bySymbol) {
+      const e = MARGIN_DATA.bySymbol[symbol];
+      if (e && e.name) return e.name;
+    }
+  } catch (e) { /* 数据文件缺失时忽略 */ }
+  return symbol;
+}
+
+// 由 symbol 推导市场与币种（唯一按市场区分的两处：数据源与展示币种）。
+function marketOfSymbol(symbol) {
+  if (/\.HK$/i.test(symbol)) return 'hk';
+  if (/\.SH$/i.test(symbol)) return 'sh';
+  return 'sz';
+}
+
+// 把 stockinsight_custom_stocks 的一条快照映射成与内置股同构的个股对象。
+function buildStockFromCustomDetail(symbol, d) {
+  const detail = d || {};
+  const market = marketOfSymbol(symbol);
+  const price = detail.current_price || 0;
+  return {
+    id: 'custom_' + symbol,
+    symbol: symbol,
+    name: resolveStockName(symbol, detail),
+    market: market,
+    code: symbol.split('.')[0],
+    currency: market === 'hk' ? 'HK$' : '¥',
+    is_custom: true,
+    current_price: price,
+    prev_close: detail.prev_close || 0,
+    pe_ttm: detail.pe_ttm || 0,
+    pb: detail.pb || 0,
+    eps_ttm: detail.eps_ttm || 0,
+    total_market_cap_yi: detail.total_market_cap_yi || 0,
+    total_shares_yi: detail.total_shares_yi || 0,
+    dps_ttm: detail.dps_ttm || 0,
+    dividend_yield: detail.dividend_yield || 0,
+    buy_price: price * 0.85 || 0,
+    buy_method: 'direct',
+    sell_price: price * 1.3 || 0,
+    sell_method: 'direct',
+    buy_source: 'auto',
+    sell_source: 'auto',
+    dividends: detail.dividends || [],
+    annual_dividends: detail.annual_dividends || {},
+    price_history: detail.price_history || null,
+    has_full_data: detail.has_full_data || false
+  };
+}
+
 // ============= FULL DATA MERGE =============
 // 把持久化的完整数据（stockinsight_full_data）合并回内存个股，
 // 使「获取/更新完整数据」的结果在重启后仍然有效（所有股票均适用）。
@@ -204,6 +288,20 @@ function init() {
       });
     } catch(e) {}
   }
+
+  // ---- 自定义股兜底恢复：直接以 stockinsight_custom_stocks 为准源 ----
+  // 背景：用户历史添加的自定义股详情全部落在 stockinsight_custom_stocks（dict: symbol -> 快照），
+  // 但 stockinsight_watchlist 只在写入成功时才带 is_custom 条目；一旦 watchlist 被旧快照覆盖 /
+  // 写入失败，这些股票虽然本地有完整数据，却完全不会出现在列表里（表现为"数据没了"）。
+  // 这里遍历 custom_stocks 全部条目，按 symbol 去重并入 allStocks，与内置股一视同仁：
+  // 港股/A股仅在「数据源接口 + 展示币种」上有区别，是否显示、如何分析完全平等。
+  const customMap = loadCustomStocksMap();
+  Object.keys(customMap).forEach(sym => {
+    if (!/^\d{4,6}\.(SH|SZ|HK)$/i.test(sym)) return;      // 非法键跳过，不污染列表
+    if (removed.has(sym)) return;                          // 用户主动移除的保持移除
+    if (allStocks.find(s => s.symbol === sym)) return;      // 已由 REAL/EXTRA/watchlist 覆盖，不重复
+    allStocks.push(buildStockFromCustomDetail(sym, customMap[sym]));
+  });
 
   // Merge persisted live quotes so built-in (non-custom) refreshed prices survive reload
   const pq = (typeof loadPersistedQuotes === 'function') ? loadPersistedQuotes() : {};

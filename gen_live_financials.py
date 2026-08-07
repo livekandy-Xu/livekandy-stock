@@ -8,12 +8,20 @@
   · 港股 —— akshare `stock_financial_hk_analysis_indicator_em`（东财港股年度财务指标）
 铁律：只写真实抓到的字段，抓不到就整只跳过并在末尾汇总，绝不为凑数编造。
 
-运行：py-backend/.venv/Scripts/python.exe gen_live_financials.py
+写文件策略：与既有 js/live_financials.js 按 symbol 做 union 合并（本次抓到的优先），
+源限流/不可用时只会「不更新」，绝不会让已有股票凭空消失（防回归硬保证）。
+
+运行：
+  py-backend/.venv/Scripts/python.exe gen_live_financials.py
+  py-backend/.venv/Scripts/python.exe gen_live_financials.py --only 601717.SH,688256.SH   # 定点补抓
+  py-backend/.venv/Scripts/python.exe gen_live_financials.py --missing                    # 只抓文件里还缺的
 """
 import sys
 import os
 import json
 import math
+import re
+import time
 import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,6 +33,12 @@ from universe import load_full_universe  # noqa: E402
 
 # 保留最近多少个年报期进入 annual_financials
 ANNUAL_YEARS = 5
+
+# 抓取节流与重试：东财在高频连续请求下会返回空响应（表现为 JSONDecodeError），
+# 导致「明明源可用却整批 SKIP」的假性缺失。加请求间隔 + 指数退避重试后可稳定拿全。
+REQUEST_INTERVAL = 0.35
+MAX_RETRY = 3
+RETRY_BACKOFF = 1.8
 
 # 历史条目：曾写入 live_financials.js 但当前已不在 universe 的股票，继续刷新以免净减少
 EXTRA_SYMBOLS = ['601717.SH']
@@ -136,6 +150,53 @@ def fetch_hk(sym):
     return sixgate, annual, currency
 
 
+def _with_retry(fn, sym):
+    """对单只股票的抓取做节流 + 重试；仍失败则抛出最后一次异常，由调用方如实记录。"""
+    last = None
+    for attempt in range(MAX_RETRY):
+        try:
+            return fn(sym)
+        except Exception as exc:  # 空响应 / 网络抖动 / 限流
+            last = exc
+            if attempt < MAX_RETRY - 1:
+                time.sleep(RETRY_BACKOFF * (attempt + 1))
+    raise last
+
+
+def load_existing(path):
+    """读出既有 live_financials.js 的 bySymbol（用于 union 合并，保证只增不减）。"""
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            text = f.read()
+    except OSError:
+        return {}
+    marker = 'const LIVE_FINANCIALS = '
+    i = text.find(marker)
+    if i < 0:
+        return {}
+    j = i + len(marker)
+    while j < len(text) and text[j] in ' \t\r\n':
+        j += 1
+    if j >= len(text) or text[j] != '{':
+        return {}
+    depth = 0
+    end = j
+    for k in range(j, len(text)):
+        if text[k] == '{':
+            depth += 1
+        elif text[k] == '}':
+            depth -= 1
+            if depth == 0:
+                end = k
+                break
+    try:
+        obj = json.loads(text[j:end + 1])
+    except Exception:
+        return {}
+    by = obj.get('bySymbol')
+    return by if isinstance(by, dict) else {}
+
+
 def legacy_symbols(path):
     """读出既有 live_financials.js 中的 symbol（含已移出 universe 的历史条目），只增不减。"""
     out = []
@@ -166,19 +227,42 @@ def main():
                          'market': 'hk' if sym.endswith('.HK') else 'a',
                          'code': sym.split('.')[0]})
     print(f'[universe] 共 {len(universe)} 只（含历史条目）')
+    full_universe = list(universe)  # 覆盖率统计始终以全量宇宙为分母，不受 --only/--missing 影响
 
-    by_symbol = {}
+    # union 基线：既有文件内容全部保留，本次抓到的按 symbol 覆盖（新数据优先）。
+    # 这样即便源临时不可用/限流，也只会「不更新」，绝不会让已有股票凭空消失。
+    existing = load_existing(out_path)
+    by_symbol = dict(existing)
+    print(f'[baseline] 既有文件覆盖 {len(existing)} 只（本次采用 union 合并，只增不减）')
+
+    # --only SYM,SYM / --missing：定点补抓，避免对已成功的股票重复请求（源侧限流时尤为重要）
+    only_arg = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--only=')), None)
+    if only_arg is None and '--only' in sys.argv[1:]:
+        idx = sys.argv.index('--only')
+        only_arg = sys.argv[idx + 1] if idx + 1 < len(sys.argv) else None
+    if only_arg:
+        wanted = {s.strip().upper() for s in only_arg.split(',') if s.strip()}
+        universe = [u for u in universe if u['symbol'].upper() in wanted]
+        print(f'[--only] 本次仅抓 {len(universe)} 只：{[u["symbol"] for u in universe]}')
+    elif '--missing' in sys.argv[1:]:
+        universe = [u for u in universe if u['symbol'] not in existing]
+        print(f'[--missing] 本次仅抓文件中缺失的 {len(universe)} 只：{[u["symbol"] for u in universe]}')
+    if not universe:
+        print('[skip] 没有需要抓取的股票，文件保持不变。')
+        return
+    fetched = []
     skipped = []
     now = datetime.datetime.now().replace(microsecond=0).isoformat()
 
     for u in universe:
         sym, name, market = u['symbol'], u['name'], u['market']
         try:
+            time.sleep(REQUEST_INTERVAL)
             if market == 'hk':
-                sixgate, annual, currency = fetch_hk(sym)
+                sixgate, annual, currency = _with_retry(fetch_hk, sym)
                 source = '东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）'
             else:
-                sixgate, annual = fetch_a_share(sym)
+                sixgate, annual = _with_retry(fetch_a_share, sym)
                 currency = 'CNY'
                 source = '东财财报摘要（akshare stock_financial_abstract）'
             if not annual:
@@ -192,27 +276,34 @@ def main():
                 'source': source,
                 'lastFetched': now,
             }
+            fetched.append(sym)
             print(f'  [OK] {sym} {name} 期={sixgate["fetched_period"]} '
                   f'roe={sixgate["roe"]} gm={sixgate["gross_margin"]} 年度={list(annual.keys())}')
         except Exception as exc:  # 单只失败不影响其余，如实记录
-            skipped.append((sym, name, str(exc)[:120]))
-            print(f'  [SKIP] {sym} {name} -> {exc}')
+            kept = ' (保留既有数据)' if sym in existing else ''
+            skipped.append((sym, name, str(exc)[:120], bool(kept)))
+            print(f'  [SKIP] {sym} {name}{kept} -> {exc}')
 
-    payload = {'bySymbol': by_symbol}
+    # 排序输出，diff 更稳定
+    payload = {'bySymbol': {k: by_symbol[k] for k in sorted(by_symbol)}}
+    covered = sum(1 for u in full_universe if u['symbol'] in by_symbol)
     header = (
         f'// Auto-generated live financials (sixgate / annual_financials) - {now}\n'
         f'// 由 gen_live_financials.py 生成：A股取东财财报摘要、港股取东财年度财务指标（akshare）。\n'
-        f'// 覆盖 {len(by_symbol)}/{len(universe)} 只（universe.load_full_universe）；抓不到的股票整只不写入，绝不编造。\n'
+        f'// 覆盖 {covered}/{len(full_universe)} 只（universe.load_full_universe）；抓不到的股票整只不写入，绝不编造。\n'
+        f'// 本次新抓 {len(fetched)} 只，与既有数据按 symbol union 合并（只增不减），文件内共 {len(by_symbol)} 只。\n'
     )
     with open(out_path, 'w', encoding='utf-8') as f:
         f.write(header + 'const LIVE_FINANCIALS = ' + json.dumps(payload, ensure_ascii=False, indent=2) + ';\n')
 
+    lost = [s for s in existing if s not in by_symbol]
     print(f'\n[OK] 已写入 {out_path}')
-    print(f'覆盖 {len(by_symbol)}/{len(universe)} 只')
+    print(f'universe 覆盖 {covered}/{len(full_universe)} 只；文件内共 {len(by_symbol)} 只；本次新抓 {len(fetched)} 只')
+    print(f'[防回归] 相对既有文件丢失 {len(lost)} 只 {lost if lost else ""}')
     if skipped:
-        print('未覆盖：')
-        for sym, name, err in skipped:
-            print(f'  - {sym} {name}: {err}')
+        print('本次未抓到：')
+        for sym, name, err, kept in skipped:
+            print(f'  - {sym} {name}{" [沿用既有数据]" if kept else " [文件内仍缺失]"}: {err}')
 
 
 if __name__ == '__main__':
