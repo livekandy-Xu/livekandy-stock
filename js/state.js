@@ -260,6 +260,21 @@ function init() {
     });
   }
 
+  // 运行时新增自选股基线（js/user_watchlist_runtime.js，受 git 跟踪）：
+  // 用户在 UI 里新增的股票由 data_server.py 在保存用户数据时自动写入该文件并本地提交，
+  // 因此换机器 / 重新部署 / 清浏览器缓存后依然恒在（user_data.json 不入库，会丢）。
+  // 与上面的 USER_WATCHLIST 种子一视同仁：合并逻辑、展示、分析、面板渲染完全平等。
+  if (typeof USER_WATCHLIST_RUNTIME !== 'undefined' && Array.isArray(USER_WATCHLIST_RUNTIME)) {
+    USER_WATCHLIST_RUNTIME.forEach(e => {
+      if (!e || !e.symbol || removed.has(e.symbol)) return;
+      if (allStocks.find(s => s.symbol === e.symbol)) return;   // 已被 REAL/EXTRA/种子覆盖则不重复
+      const stk = buildStockFromCustomDetail(e.symbol, {});
+      if (e.name) stk.name = e.name;
+      if (e.market) { stk.market = e.market; stk.currency = e.market === 'hk' ? 'HK$' : '¥'; }
+      allStocks.push(stk);
+    });
+  }
+
   // Load custom stocks from watchlist
   const wlRaw = localStorage.getItem('stockinsight_watchlist');
   if (wlRaw) {

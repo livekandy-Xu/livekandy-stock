@@ -598,6 +598,235 @@ def persist_quarterly(symbol, rows):
         print(f"  [warn] persist_quarterly failed: {e}")
 
 
+# ============== 运行时自选股持久化（跨机器基线） ==============
+# 背景：用户在 UI 里新增的自选股原本只落在 localStorage + user_data.json，而后者不入库
+# （见 .gitignore），换机器 / 重新部署 / 清仓即丢。这里在每次保存用户数据时，把「非种子的
+# 自定义股」抽出来写进受 git 跟踪的 js/user_watchlist_runtime.js 并做本地提交，使运行时
+# 新增的股票与 js/user_watchlist.js 的种子一视同仁地成为跨机器持久化基线。
+RUNTIME_WATCHLIST_REL = "js/user_watchlist_runtime.js"
+RUNTIME_WATCHLIST_FILE = os.path.join(ROOT, "js", "user_watchlist_runtime.js")
+SEED_WATCHLIST_FILE = os.path.join(ROOT, "js", "user_watchlist.js")
+_RT_COMMIT_MIN_INTERVAL = 60.0   # 两次成功提交的最小间隔（秒）：高频保存时只落盘、不刷屏提交
+
+_rt_lock = threading.Lock()      # 串行化「写文件 + git 提交」，避免并发保存请求交错
+_rt_last_content = ""            # 上次已落盘的文件内容；内容无变化则不重复写盘
+_rt_last_commit_ts = 0.0         # 上次提交「尝试」的时间戳（成功/失败都记，失败也据此节流，避免非 git 环境每次保存都起子进程）
+_rt_pending_commit = False       # 有已落盘但尚未提交成功的改动；置位后由后续任意一次保存补提交
+
+_RT_SYMBOL_RE = re.compile(r"^\d{4,6}\.(?:SH|SZ|HK)$")
+
+_RUNTIME_WATCHLIST_HEADER = (
+    "// js/user_watchlist_runtime.js — 运行时新增自选股（跨机器持久化基线，受 git 跟踪）\n"
+    "//\n"
+    "// 本文件由 data_server.py 自动写入并本地提交：内容为用户在 UI 里新增、且不属于\n"
+    "// js/user_watchlist.js 种子的自选股。与种子一视同仁：展示、分析、面板渲染完全平等，\n"
+    "// 唯一区别仅在于「数据源接口 + 展示币种」（港股 .HK 与 A股 .SZ/.SH 不同）。\n"
+    "// name 取自前端条目 / stockinsight_custom_stocks 的真实名称；解析不到时回落为代码本身。\n"
+    "// 手工编辑有效，但下次后端保存用户数据时会以前端自选列表为准整体重写。\n"
+    "\n"
+)
+
+
+def _rt_parse_deep(value, max_depth=4):
+    """健壮解析 localStorage 快照值：历史上出现过被多重 JSON.stringify 的情况。
+
+    连续 json.loads 直到拿到 list/dict 或达到深度上限；解析不出结构则返回 None。
+    与 universe.py._parse_json_deep / state.js.loadCustomStocksMap 同口径。
+    """
+    depth = 0
+    while isinstance(value, str) and depth < max_depth:
+        try:
+            value = json.loads(value)
+        except Exception:
+            return None
+        depth += 1
+    if isinstance(value, (list, dict)):
+        return value
+    return None
+
+
+def _rt_seed_symbols():
+    """解析 js/user_watchlist.js 的种子 symbol 集合（纯正则，不 eval/exec JS）。"""
+    out = set()
+    try:
+        with open(SEED_WATCHLIST_FILE, "r", encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except Exception:
+        return out
+    for m in re.finditer(r'"symbol"\s*:\s*"([^"]+)"', text):
+        out.add(m.group(1))
+    return out
+
+
+def _rt_market_of(symbol, given=None):
+    """市场归属：优先用前端条目自带的 market，否则按 symbol 后缀推导。"""
+    if isinstance(given, str) and given.strip().lower() in ("hk", "sh", "sz"):
+        return given.strip().lower()
+    up = symbol.upper()
+    if up.endswith(".HK"):
+        return "hk"
+    if up.endswith(".SH"):
+        return "sh"
+    return "sz"
+
+
+def _rt_resolve_name(symbol, item, custom_map):
+    """名称解析：自选条目 name -> custom_stocks 快照 name -> 代码本身。绝不编造公司名。"""
+    name = item.get("name") if isinstance(item, dict) else None
+    if isinstance(name, str) and name.strip() and name.strip() != symbol:
+        return name.strip()
+    detail = custom_map.get(symbol) if isinstance(custom_map, dict) else None
+    if isinstance(detail, dict):
+        alt = detail.get("name")
+        if isinstance(alt, str) and alt.strip() and alt.strip() != symbol:
+            return alt.strip()
+    return symbol  # 两处都查不到：如实回落为代码，由前端照常展示
+
+
+def _collect_runtime_watchlist(data):
+    """从保存负载中提取「运行时新增的自定义股」列表（按 symbol 升序去重）。
+
+    data 形态为 {state: {localStorage 键值（字符串）}, savedAt: ...}（前端 pushUserStateToServer），
+    兼容扁平形态（顶层直接就是 state）。种子股与内置股（is_custom 为假）一律排除。
+
+    返回 list 表示「本次负载给出的完整运行时清单」（可以是空列表 = 运行时股已被全部移除）；
+    返回 None 表示「本次负载没有有效自选信号」，调用方应跳过写盘以免误清空已固化的基线。
+    """
+    if not isinstance(data, dict):
+        return None
+    inner = data.get("state")
+    state = inner if isinstance(inner, dict) else data
+    watchlist = _rt_parse_deep(state.get("stockinsight_watchlist"))
+    # 「没有信号」与「确实一只都没有」必须区分：负载缺失/损坏/空列表时返回 None，
+    # 上层据此完全跳过写盘，避免一次异常保存把已固化的运行时基线清空（自选股恒有内置 16 只，
+    # 正常保存的 watchlist 绝不可能为空）。真正移除运行时股时 watchlist 仍非空，能正常收敛。
+    if not isinstance(watchlist, list) or not watchlist:
+        return None
+    seed = _rt_seed_symbols()
+    if not seed:
+        return None   # 种子文件读失败：此时无法判定谁是种子，宁可不写，也不把 49 只种子误固化
+    custom_map = _rt_parse_deep(state.get("stockinsight_custom_stocks"))
+    if not isinstance(custom_map, dict):
+        custom_map = {}
+    out = []
+    seen = set()
+    for item in watchlist:
+        if not isinstance(item, dict):
+            continue
+        symbol = str(item.get("symbol") or "").strip()
+        if not symbol or not _RT_SYMBOL_RE.match(symbol):
+            continue
+        if symbol in seed or symbol in seen:
+            continue          # 种子已在受跟踪文件里，无需重复固化
+        if not item.get("is_custom"):
+            continue          # 内置样本股（real_data.js / extra_stocks.js）不进运行时基线
+        seen.add(symbol)
+        out.append({
+            "symbol": symbol,
+            "name": _rt_resolve_name(symbol, item, custom_map),
+            "market": _rt_market_of(symbol, item.get("market")),
+            "is_custom": True,
+        })
+    out.sort(key=lambda e: e["symbol"])   # 稳定排序：避免前端列表顺序抖动引发无谓写盘/提交
+    return out
+
+
+def _rt_git_commit(count):
+    """best-effort 本地提交（只提交本文件，不 push）。失败仅打印告警，返回是否成功。
+
+    只做本地 commit：本仓库的 push 凭据不在服务进程里，push 必失败且非本功能目标。
+    用 pathspec 限定提交范围，避免把用户工作区中已 stage 的其它改动一并带进这次自动提交。
+    """
+    try:
+        add = subprocess.run(["git", "add", RUNTIME_WATCHLIST_REL],
+                             cwd=ROOT, capture_output=True, timeout=30)
+        if add.returncode != 0:
+            print(f"  [warn] runtime-watchlist git add 失败: {add.stderr.decode('utf-8', 'replace').strip()}")
+            return False
+        # 已无待提交内容（内容与 HEAD 一致，通常是进程重启后的补提交探测）：视为成功，避免
+        # 反复触发「nothing to commit」告警。用退出码判断而非匹配文案，不受 git 语言环境影响。
+        staged = subprocess.run(["git", "diff", "--cached", "--quiet", "--", RUNTIME_WATCHLIST_REL],
+                                cwd=ROOT, capture_output=True, timeout=30)
+        if staged.returncode == 0:
+            return True
+        msg = f"chore: persist runtime watchlist ({count} stocks)"
+        cm = subprocess.run(["git", "commit", "-m", msg, "--", RUNTIME_WATCHLIST_REL],
+                            cwd=ROOT, capture_output=True, timeout=60)
+        if cm.returncode != 0:
+            detail = (cm.stdout.decode("utf-8", "replace") + cm.stderr.decode("utf-8", "replace")).strip()
+            print(f"  [warn] runtime-watchlist git commit 未完成: {detail[:200]}")
+            return False
+        print(f"  [runtime-watchlist] 已本地提交（{count} 只）")
+        return True
+    except Exception as e:
+        print(f"  [warn] runtime-watchlist git commit 异常: {e}")
+        return False
+
+
+def _rt_maybe_commit_locked(count):
+    """在已持有 _rt_lock 的前提下，按节流尝试提交「已落盘但尚未提交成功」的改动。
+
+    必须由每一条通往 return 的路径统一调用（包括内容无变化的早退路径）：否则一旦某次改动
+    落在节流窗口内、或提交失败，而此后前端只是周期性重复保存相同内容，这次改动就再也拿不到
+    提交机会（只能等下一次「内容变化」被连带提交）。这里用 _rt_pending_commit 兜住这种情况。
+    """
+    global _rt_pending_commit, _rt_last_commit_ts
+    if not _rt_pending_commit:
+        return
+    now = time.time()
+    if now - _rt_last_commit_ts < _RT_COMMIT_MIN_INTERVAL:
+        return   # 节流窗口内：保持 pending，随后任意一次保存都会再来一次
+    _rt_last_commit_ts = now         # 尝试即记时：提交失败时同样节流，避免每次保存都起 git 子进程
+    if _rt_git_commit(count):
+        _rt_pending_commit = False   # 失败则保持 pending，由后续保存自动重试
+
+
+def persist_runtime_watchlist(data):
+    """把运行时 UI 新增的自选股固化到受 git 跟踪的 js/user_watchlist_runtime.js 并本地提交。
+
+    全程 best-effort：任何异常都在本函数内吞掉并打印，绝不影响 /api/save_user_data 的返回。
+    - 内容相对上次无变化时不重复写盘（但仍会补提交此前欠下的改动）；
+    - 写盘走 tmp + os.replace 原子替换（与其它 persist_* 一致）；
+    - 提交做 60s 节流：窗口内只落盘并置 pending，之后任意一次保存都会把它补提交。
+    """
+    global _rt_last_content, _rt_pending_commit
+    try:
+        runtime_list = _collect_runtime_watchlist(data)
+        if runtime_list is None:
+            return   # 负载无有效自选信号（缺失/损坏/空）：保持已固化的基线不动
+        body = (_RUNTIME_WATCHLIST_HEADER
+                + "window.USER_WATCHLIST_RUNTIME = "
+                + json.dumps(runtime_list, ensure_ascii=False, indent=2)
+                + ";\n")
+        with _rt_lock:
+            if body == _rt_last_content:
+                _rt_maybe_commit_locked(len(runtime_list))   # 内容没变，但可能还欠着一次提交
+                return
+            if not _rt_last_content and os.path.exists(RUNTIME_WATCHLIST_FILE):
+                # 进程刚启动：先与磁盘现有内容比对，避免重启后的第一次保存产生空提交。
+                # 但上一进程可能正是「已落盘、未提交」就退出的，故仍挂 pending 探测一次；
+                # 若确无待提交内容，_rt_git_commit 会识别为已是最新并直接成功返回。
+                try:
+                    with open(RUNTIME_WATCHLIST_FILE, "r", encoding="utf-8", errors="replace") as f:
+                        if f.read() == body:
+                            _rt_last_content = body
+                            _rt_pending_commit = True
+                            _rt_maybe_commit_locked(len(runtime_list))
+                            return
+                except Exception:
+                    pass
+            tmp = RUNTIME_WATCHLIST_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(body)
+            os.replace(tmp, RUNTIME_WATCHLIST_FILE)
+            _rt_last_content = body
+            _rt_pending_commit = True
+            print(f"  [runtime-watchlist] 已写入 {len(runtime_list)} 只运行时自选股")
+            _rt_maybe_commit_locked(len(runtime_list))
+    except Exception as e:
+        print(f"  [warn] persist_runtime_watchlist failed: {e}")
+
+
 def fetch_stock_full_data(code, market):
     """Fetch complete data for a single stock"""
     print(f"\n[FETCH] Full data: {market}{code}...")
@@ -1557,6 +1786,9 @@ class StockInsightNoteHandler(http.server.SimpleHTTPRequestHandler):
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False)
             os.replace(tmp, USER_DATA_FILE)  # 原子替换，避免写一半被读
+            # 增量：把「运行时 UI 新增的自选股」同步进受 git 跟踪的基线文件并本地提交。
+            # best-effort（函数内部吞掉全部异常），失败不影响本次保存的成功返回。
+            persist_runtime_watchlist(data)
             self._send_json(200, {"ok": True, "savedAt": datetime.now().isoformat(), "bytes": os.path.getsize(USER_DATA_FILE)})
         except Exception as e:
             import traceback
