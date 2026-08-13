@@ -6,6 +6,10 @@ Updates real_data.js with annual_financials field."""
 import sys, os, json, time, urllib.request, re
 from datetime import datetime
 
+# 去代理：本机 HTTP_PROXY/HTTPS_PROXY=127.0.0.1:7897 会让出站请求全部失败
+os.environ.pop("HTTP_PROXY", None)
+os.environ.pop("HTTPS_PROXY", None)
+
 if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
@@ -23,7 +27,7 @@ def sina_profit_report(code):
     prefix = get_prefix(code)
     paper_code = f"{prefix}{code}"
     url = "https://quotes.sina.cn/cn/api/openapi.php/CompanyFinanceService.getFinanceReport2022"
-    params = f"paperCode={paper_code}&source=lrb&type=0&page=1&num=10"
+    params = f"paperCode={paper_code}&source=lrb&type=0&page=1&num=20"
     req = urllib.request.Request(f"{url}?{params}", headers={"User-Agent": UA})
     
     try:
@@ -78,7 +82,7 @@ def _sina_report_list(code, source):
     prefix = get_prefix(code)
     paper_code = f"{prefix}{code}"
     url = "https://quotes.sina.cn/cn/api/openapi.php/CompanyFinanceService.getFinanceReport2022"
-    params = f"paperCode={paper_code}&source={source}&type=0&page=1&num=10"
+    params = f"paperCode={paper_code}&source={source}&type=0&page=1&num=20"
     req = urllib.request.Request(f"{url}?{params}", headers={"User-Agent": UA})
     try:
         resp = urllib.request.urlopen(req, timeout=15)
@@ -483,6 +487,13 @@ def main():
     for sym, rows in quarterly_by_symbol.items():
         qf_data["bySymbol"][sym] = rows
     write_quarterly(qf_data, qf_path)
+
+    # T05：JS 落盘后并网写入 market.db（best-effort，失败不影响抓取）
+    try:
+        import db_write_market
+        db_write_market.sync_quarterly_financials()
+    except Exception as _e:
+        print(f"  [warn] market.db 同步失败（不影响 JS 落盘）: {_e}")
     print(f"Quarterly financials written for {len(quarterly_by_symbol)} A-share symbols -> js/quarterly_financials.js")
 
     size_kb = os.path.getsize(real_data_path) / 1024

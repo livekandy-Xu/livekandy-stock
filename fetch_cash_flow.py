@@ -8,7 +8,7 @@
 对其中每个 A 股代码用 akshare 东方财富现金流量表补全现金流字段与 FCF，
 原样保留营收/净利/yoy 等字段。幂等：重复运行只会刷新现金流部分。
 
-覆盖范围：universe.load_full_universe()（默认持仓 + 自选股 + 自定义股）中的 A 股，
+覆盖范围：universe.load_full_universe()（合并全部股票）中的 A 股，
 与 quarterly_financials.js 内已有 A 股取并集——保证自选/自定义股不再被漏掉，
 同时不丢弃文件中已存在但已移出自选的历史条目。
 港股（.HK）单季现金流东财无对应接口，整只跳过、诚实不写，绝不用 A 股口径冒充。
@@ -23,6 +23,10 @@ import os
 import re
 import sys
 import time
+
+# 去代理：本机 HTTP_PROXY/HTTPS_PROXY=127.0.0.1:7897 会让出站请求全部失败
+os.environ.pop("HTTP_PROXY", None)
+os.environ.pop("HTTPS_PROXY", None)
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 QF_PATH = os.path.join(ROOT, "js", "quarterly_financials.js")
@@ -131,6 +135,13 @@ def main():
         time.sleep(0.5)
     # 全部在内存 obj 上累加，最后一次落盘（json.dumps 会改文件长度，不能按旧 j/k 多次写）
     _save_quarterly(QF_PATH, txt, j, k, obj)
+
+    # T05：JS 落盘后并网写入 market.db（best-effort，失败不影响抓取）
+    try:
+        import db_write_market
+        db_write_market.sync_quarterly_financials()
+    except Exception as _e:
+        print(f"  [warn] market.db 同步失败（不影响 JS 落盘）: {_e}")
     print(f"现金流补全完成：本次补全 {done}，已完整跳过 {filled_ok}，无单季数据 {skip}，抓取失败 {fail}")
 
 

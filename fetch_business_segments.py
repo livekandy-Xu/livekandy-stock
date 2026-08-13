@@ -7,19 +7,31 @@ import gzip
 import sys
 import os
 
+# 去代理：本机 HTTP_PROXY/HTTPS_PROXY=127.0.0.1:7897 会让出站请求全部失败
+os.environ.pop("HTTP_PROXY", None)
+os.environ.pop("HTTPS_PROXY", None)
+
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
     'Referer': 'https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/Index',
     'Accept-Encoding': 'gzip',
 }
 
-# A-share stocks only (HK stocks don't have this data)
-STOCKS = {
-    'SZ002594': {'name': '比亚迪', 'symbol': '002594.SZ'},
-    'SH601318': {'name': '中国平安', 'symbol': '601318.SH'},
-    'SH600887': {'name': '伊利股份', 'symbol': '600887.SH'},
-    'SZ002027': {'name': '分众传媒', 'symbol': '002027.SZ'},
-}
+# 受管股票列表：取自 universe.load_full_universe()（仅 A 股；港股无此分部数据）。
+# 不再硬编码子集，确保「更新全部数据」覆盖全量 A 股。
+def build_stock_map():
+    out = {}
+    try:
+        from universe import load_full_universe
+        for u in load_full_universe():
+            sym = u["symbol"]
+            if sym.endswith(".HK"):
+                continue
+            code = ("SH" if sym.endswith("SH") else "SZ") + sym.split(".")[0]
+            out[code] = {"name": u["name"], "symbol": sym}
+    except Exception as _e:
+        sys.stderr.write("[segments] universe 加载失败: %s\n" % _e)
+    return out
 
 def fetch_business_segments(code):
     """Fetch business segment data from EastMoney."""
@@ -125,7 +137,9 @@ def fetch_business_segments(code):
 
 def main():
     all_segments = {}
-    
+    STOCKS = build_stock_map()
+    print(f'[segments] 共 {len(STOCKS)} 只 A 股（取自 universe）')
+
     for code, info in STOCKS.items():
         print(f'Fetching {info["name"]} ({code})...')
         segments = fetch_business_segments(code)
@@ -156,7 +170,14 @@ const BUSINESS_SEGMENTS = {json.dumps(all_segments, ensure_ascii=False, indent=2
     
     with open(output_path, 'w', encoding='utf-8') as f:
         f.write(js_content)
-    
+
+    # T05：JS 落盘后并网写入 market.db（best-effort，失败不影响抓取）
+    try:
+        import db_write_market
+        db_write_market.sync_business_segments()
+    except Exception as _e:
+        print(f'  [warn] market.db 同步失败（不影响 JS 落盘）: {_e}')
+
     print(f'Written to {output_path}')
     print(f'Total stocks with segment data: {len(all_segments)}')
 

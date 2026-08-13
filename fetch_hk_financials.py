@@ -4,6 +4,10 @@
 import sys, os, json, re, subprocess
 from datetime import datetime
 
+# 去代理：本机 HTTP_PROXY/HTTPS_PROXY=127.0.0.1:7897 会让出站请求全部失败
+os.environ.pop("HTTP_PROXY", None)
+os.environ.pop("HTTPS_PROXY", None)
+
 if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
@@ -261,6 +265,13 @@ def main():
     for sym, rows in hk_quarterly_by_symbol.items():
         qf_data["bySymbol"][sym] = rows
     write_quarterly(qf_data, qf_path)
+
+    # T05：JS 落盘后并网写入 market.db（best-effort，失败不影响抓取）
+    try:
+        import db_write_market
+        db_write_market.sync_quarterly_financials()
+    except Exception as _e:
+        print(f"  [warn] market.db 同步失败（不影响 JS 落盘）: {_e}")
     print(f"HK quarterly financials written for {len(hk_quarterly_by_symbol)} symbols -> js/quarterly_financials.js")
 
     size_kb = os.path.getsize(real_data_path) / 1024
