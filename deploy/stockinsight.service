@@ -1,0 +1,33 @@
+# StockInsight 数据服务 systemd 单元（Linux 部署）
+# 用法：
+#   1) 将本文件放到 /etc/systemd/system/stockinsight.service
+#   2) 修改 WorkingDirectory / ExecStart 中的路径与 venv python 路径
+#   3) sudo systemctl daemon-reload && sudo systemctl enable --now stockinsight
+# 说明：
+#   - 用 WorkingDirectory 下的 venv python 运行 deploy/supervise.py（自带崩溃重启 + 健康巡检）
+#   - 如需公网，前置 Caddy 反代（见 Caddyfile），并设置 DEPLOY_PUBLIC=1 开启 Secure Cookie
+#   - 不要以 root 运行；请改为专用低权限用户（如 stock）
+[Unit]
+Description=StockInsight Data Server (supervised)
+After=network.target
+
+[Service]
+Type=simple
+User=stock
+WorkingDirectory=/opt/stockinsight
+Environment=PORT=8090
+Environment=DEPLOY_PUBLIC=0
+# 关键：pop 本机代理，避免 akshare 出站失败（数据诚信铁律）
+Environment=HTTP_PROXY=
+Environment=HTTPS_PROXY=
+ExecStart=/opt/stockinsight/.venv/bin/python /opt/stockinsight/deploy/supervise.py 8090
+Restart=always
+RestartSec=5
+# supervise.py 已自带子进程级联停止；这里确保整体退出干净
+KillSignal=SIGTERM
+TimeoutStopSec=20
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

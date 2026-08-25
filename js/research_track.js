@@ -86,6 +86,114 @@ function rtEsc(s) {
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+// T6/R1：NeoData 研报全文安全清洗。
+// 风险：rawText 含 <footer> 免责声明 / markdown 表格 / 可能的 script/style 残留。
+// 策略：① 去 <footer>/<script>/<style> 噪声 → ② 整体 hxEsc 转义（任何残留标签不执行）→
+//        ③ 转义文本上做 markdown-lite（标题/表格/段落）→ ④ 超 8000 字截断 + 「展开全部」。
+// 绝不编造；XSS 防护优先。
+var RT_FULLTEXT_LIMIT = 8000;
+function rtSanitizeFullText(raw, noTruncate, rid) {
+  if (!raw) return '<span class="rt-muted">原文未存档</span>';
+  var s = String(raw);
+  // ① 去噪
+  s = s.replace(/<footer[\s\S]*?<\/footer>/gi, '')
+       .replace(/<script[\s\S]*?<\/script>/gi, '')
+       .replace(/<style[\s\S]*?<\/style>/gi, '');
+  // ② 整体转义（与 provenance_ui.hxEsc 同口径，缺则内联兜底）
+  if (typeof hxEsc === 'function') s = hxEsc(s);
+  else s = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  // ③ markdown-lite（在已转义文本上）
+  var lines = s.split(/\r?\n/);
+  var out = [];
+  var tableBuf = [];
+  function flushTable() {
+    if (tableBuf.length) {
+      out.push('<pre class="rt-ft-table">' + tableBuf.join('\n') + '</pre>');
+      tableBuf = [];
+    }
+  }
+  lines.forEach(function (ln) {
+    var t = ln.trim();
+    if (/^\|.*\|$/.test(t)) { tableBuf.push(t); return; }   // 表格行缓冲（保留对齐感，不解析单元格）
+    flushTable();
+    if (/^#{1,6}\s+/.test(t)) {
+      var lvl = (t.match(/^#+/) || ['#'])[0].length;
+      var htag = (lvl >= 2) ? 'h5' : 'h4';
+      out.push('<' + htag + '>' + t.replace(/^#+\s+/, '') + '</' + htag + '>');
+    } else if (t === '') {
+      out.push('<br>');
+    } else {
+      out.push('<p class="rt-ft-p">' + t + '</p>');
+    }
+  });
+  flushTable();
+  var fullHtml = out.join('');
+  // ④ 长度上限（默认 8000 字，文件级截断 + 展开全部）
+  if (!noTruncate && raw.length > RT_FULLTEXT_LIMIT) {
+    var headHtml = rtSanitizeFullText(raw.slice(0, RT_FULLTEXT_LIMIT), true, rid);
+    return headHtml
+      + '<div class="rt-ft-more">…（已截断，原文共 ' + raw.length + ' 字）</div>'
+      + '<button type="button" class="rt-ft-expand" onclick="rtExpandFullText(\'' + rtEsc(rid || '') + '\', this)">展开全部 ' + raw.length + ' 字</button>';
+  }
+  return fullHtml;
+}
+
+// T6/R1：点击「展开全部」后，从已加载的研报对象取回原文全量重渲染（仍走 rtSanitizeFullText 转义路径，无 XSS）。
+function rtExpandFullText(rid, btn) {
+  var r = (_rtReportById && _rtReportById[rid]) || null;
+  if (!r || !btn || !btn.parentNode) return;
+  var src = r.source || {};
+  btn.parentNode.innerHTML = rtSanitizeFullText(src.rawText, true);
+}
+
+// 规范化外链：抓取源（东方财富/腾讯自选股）的 source.url 有时只给裸主机名（无协议头），
+// 直接当 href 会被浏览器当作相对路径解析成 http://localhost:xxxx/xxx（本地地址）而打不开。
+// 缺 http(s):// 协议头时自动补 https://，使其指向外站原文。
+function rtNormUrl(u) {
+  if (u == null) return "";
+  u = String(u).trim();
+  if (u === "" || u === "#") return "";
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) return u;        // 已有协议头
+  if (u.indexOf("//") === 0) return "https:" + u;          // //host 形式
+  return "https://" + u.replace(/^\/+/, "");                // 裸主机名 / 路径
+}
+
+// 币种符号映射（新数据 currency 字段为 CNY/HKD/USD，需转符号显示）
+function rtCurSym(c) {
+  if (c === "HKD") return "HK$";
+  if (c === "USD") return "$";
+  if (c === "CNY") return "¥";
+  return c || "¥";
+}
+
+// 归一化单篇研报到前端兼容字段（新数据源：publishDate / pdfUrl / eps / observationPoints，无 period/source.publishTime/valuationMethod）
+// 仅做字段补全，绝不编造；缺失字段保持 null/—。
+function rtNormReport(r) {
+  if (!r || r.__norm) return r;
+  r.__norm = true;
+  if (!r.period && r.publishDate) r.period = toPeriod(r.publishDate);
+  if (!r.source) r.source = {};
+  if (!r.source.publishTime) r.source.publishTime = r.publishDate || "";
+  if (!r.confidence) {
+    if (r.coreView && r.coreView.confidence) r.confidence = r.coreView.confidence;
+    else if (r.pdfUrl) r.confidence = "high";
+    else if (r.textKind === "dehydrated") r.confidence = "mid";
+    else r.confidence = "mid";
+  }
+  return r;
+}
+
+// 来源标签（按 provider 动态：eastmoney → 东方财富；tencent → 腾讯自选股）
+function rtProviderLabel(entry) {
+  var reps = (entry && entry.reports) || [];
+  var em = false, tx = false;
+  reps.forEach(function (r) { var p = r.source && r.source.provider; if (p === "eastmoney") em = true; if (p === "tencent") tx = true; });
+  if (em && tx) return "真实研报·东财/腾讯";
+  if (em) return "真实研报·东方财富";
+  if (tx) return "真实研报·腾讯自选股";
+  return "真实研报";
+}
+
 function rtStripRisk(s) {
   return String(s == null ? "" : s)
     .replace(/^[\d]+[.、)）\s]*/, "")
@@ -93,9 +201,53 @@ function rtStripRisk(s) {
     .trim();
 }
 
+// 「重点机构」识别规则：免费源（东财A股 / 腾讯港股）里头部券商真实机构名多为全名，
+// 用子串+别名映射匹配（如「中信证券股份有限公司」含「中信」；「摩根士丹利」=大摩；「高盛高华/Goldman」=高盛）。
+// 注：A股免费档基本不含中信/中金/招商等头部（见 MEMORY 红线条款），本规则在港股腾讯源中能命中，A股为空属诚实降级，绝不编造。
+var KEY_INST_RULES = [
+  { key: "中信",     test: function (n) { return n.indexOf("中信") >= 0; } },
+  { key: "中金",     test: function (n) { return n.indexOf("中金") >= 0 || n.indexOf("国际金融") >= 0; } },
+  { key: "招商",     test: function (n) { return n.indexOf("招商") >= 0; } },
+  { key: "华泰",     test: function (n) { return n.indexOf("华泰") >= 0; } },
+  { key: "国泰君安", test: function (n) { return n.indexOf("国泰君安") >= 0; } },
+  { key: "国盛",     test: function (n) { return n.indexOf("国盛") >= 0; } },
+  { key: "天风",     test: function (n) { return n.indexOf("天风") >= 0; } },
+  { key: "高盛",     test: function (n) { return n.indexOf("高盛") >= 0 || /goldman/i.test(n); } },
+  { key: "大摩",     test: function (n) { return n.indexOf("摩根士丹利") >= 0; } },
+  { key: "小摩",     test: function (n) { return n.indexOf("摩根大通") >= 0; } },
+  { key: "瑞银",     test: function (n) { return n.indexOf("瑞银") >= 0 || /ubs/i.test(n); } }
+];
+function rtInstIsKey(inst) {
+  if (!inst) return false;
+  var n = String(inst);
+  for (var i = 0; i < KEY_INST_RULES.length; i++) if (KEY_INST_RULES[i].test(n)) return true;
+  return false;
+}
 function rtInstOrder(inst) {
-  var i = DEFAULT_INSTITUTIONS.indexOf(inst);
-  return i < 0 ? 999 : i;
+  if (!inst) return 999;
+  var n = String(inst);
+  for (var i = 0; i < KEY_INST_RULES.length; i++) if (KEY_INST_RULES[i].test(n)) return i;
+  return 999;
+}
+// 运行时并入 NeoData 头部机构 enrichment（fetch_research_neodata.py 生成）。
+// 仅执行一次；按 id 去重，绝不覆盖东财/腾讯已有数据。
+var _rtNeodataMerged = false;
+function rtMergeNeodata(entry) {
+  if (_rtNeodataMerged || typeof RESEARCH_REPORTS_NEODATA === "undefined") return;
+  _rtNeodataMerged = true;
+  var neo = (RESEARCH_REPORTS_NEODATA.bySymbol) || {};
+  for (var sym in neo) {
+    var reps = (neo[sym].reports) || [];
+    if (!RESEARCH_REPORTS.bySymbol[sym]) RESEARCH_REPORTS.bySymbol[sym] = { reports: [] };
+    var gexist = {};
+    RESEARCH_REPORTS.bySymbol[sym].reports.forEach(function (r) { if (r && r.id) gexist[r.id] = 1; });
+    reps.forEach(function (r) { if (r && r.id && !gexist[r.id]) RESEARCH_REPORTS.bySymbol[sym].reports.push(r); });
+    if (entry && entry.reports && entry !== RESEARCH_REPORTS.bySymbol[sym]) {
+      var eexist = {};
+      entry.reports.forEach(function (r) { if (r && r.id) eexist[r.id] = 1; });
+      reps.forEach(function (r) { if (r && r.id && !eexist[r.id]) entry.reports.push(r); });
+    }
+  }
 }
 
 function rtPeriodNum(p) {
@@ -124,10 +276,11 @@ function rtReportTypeBadge(t) {
   return '<span class="rt-type-badge ' + cls + '">' + rtEsc(t) + "</span>";
 }
 
-// T7：原文形态标注（summary=原文摘要；fulltext=全文）
+// T7：原文形态标注（fulltext=已下全文；abstract=东方财富摘要；dehydrated=腾讯脱水）
 function rtTextKindLabel(kind) {
-  if (kind === "fulltext") return '<span class="rt-kind-full">全文</span>';
-  return '<span class="rt-kind-sum" title="点击来源链接查看完整原文">原文摘要</span>';
+  if (kind === "fulltext") return '<span class="rt-kind-full" title="已下载并解析东方财富 PDF 全文">全文PDF</span>';
+  if (kind === "dehydrated") return '<span class="rt-kind-dehyd" title="腾讯自选股脱水研报（免费接口不提供单篇原文深链）">脱水</span>';
+  return '<span class="rt-kind-sum" title="东方财富原文摘要；可点「查看原文」跳转真实 PDF">摘要</span>';
 }
 
 // diff 方向箭头：dir=up/down/flat；delta 为数值（带符号显示）；from/to 为文本（评级变化时展示）
@@ -151,8 +304,8 @@ var _rtExpanded = {};              // sym_inst -> '1'/'0'：表格是否展开�
 var _rtFilterExpanded = {};        // symbol -> '1'/'0'：机构筛选是否展开 11 家
 var _rtPrevById = {};              // report.id -> 上一期 report（供 diff/抽屉使用）
 var _rtReportById = {};            // report.id -> report（供抽屉按 id 取数）
-var _rtDrawerEl = null;            // 当前打开的抽屉 DOM（备用）
 var _rtFetching = {};              // symbol -> true：该股票研报正在抓取中（loading 态）
+var _rtSortMode = "time";          // 研报排列：'time'=按时间次序(默认) / 'inst'=按机构(公司)分组
 
 // ---------- T3 主入口：研报跟踪卡片 ----------
 function renderResearchTrackCard(s) {
@@ -172,9 +325,10 @@ function renderResearchTrackCard(s) {
   var hasData = !!entry && entry.initialized !== false && !entry.empty;
 
   var html = '<div class="rt-card" id="rtCard_' + rtEsc(sym) + '">';
-  html += '<div class="panel-card-title">研报跟踪 <span class="src-tag">NeoData·真实</span>' +
+  html += '<div class="panel-card-title">研报跟踪 <span class="src-tag">' + rtProviderLabel(entry) + '</span>' +
     (typeof noteCardContextHTML === 'function' ? noteCardContextHTML('sent', sym, 'sent:research') : '') +
-    (typeof getSectionExplainBtnHTML === 'function' ? getSectionExplainBtnHTML('sentiment') : '') + '</div>';
+    (typeof getSectionExplainBtnHTML === 'function' ? getSectionExplainBtnHTML('sentiment') : '') +
+    (typeof getSectionDataRigorBtnHTML === 'function' ? getSectionDataRigorBtnHTML('sentiment', sym) : '') + '</div>';
 
   // 顶部元信息行：最后抓取时间 + 单股「抓取新研报」按钮（仅数据态显示该按钮）
   html += '<div class="rt-meta-row">' +
@@ -195,7 +349,7 @@ function renderResearchTrackCard(s) {
     html += rtDataHTML(sym, entry);
   }
 
-  // 全局操作行：一键为所有未抓取股票补齐研报（默认股/自选股/自定义股一视同仁）
+  // 全局操作行：一键为所有未抓取股票补齐研报（全部股票一视同仁）
   html += '<div class="rt-global-row">' +
     '<button class="rt-update-all-btn" onclick="rtUpdateAllUnfetched()">📡 更新全部未抓取股票的研报</button></div>';
 
@@ -212,39 +366,52 @@ function rtEmptyHTML(sym, name, initialized) {
     return '<div class="placeholder-empty rt-empty-body">'
       + '<div class="rt-empty-icon">📄</div>'
       + '<div class="rt-empty-title">暂无研报数据</div>'
-      + '<div class="rt-empty-sub">该股票尚未抓取券商研报。点击初始化将从 NeoData 拉取真实研报（不编造）。</div>'
+      + '<div class="rt-empty-sub">该股票尚未抓取券商研报。点击初始化将从东方财富/腾讯自选股拉取真实研报（不编造）。</div>'
       + btn + "</div>";
   }
   return '<div class="placeholder-empty rt-empty-body">'
     + '<div class="rt-empty-icon">📭</div>'
     + '<div class="rt-empty-title">已初始化 · 暂无研报</div>'
     + '<div class="rt-empty-sub">已为「' + rtEsc(name) + '」建立研报位，但暂未抓到真实研报。请运行 '
-    + '<code>python fetch_research_reports.py ' + rtEsc(code) + " " + rtEsc(name) + "</code> 后刷新，或点击重新抓取。</div>"
+    + '<code>python fetch_research_reports_em.py --symbol ' + rtEsc(code) + " " + rtEsc(name) + "</code> 后刷新，或点击重新抓取。</div>"
     + btn + "</div>";
 }
 
 // 有数据态
 function rtDataHTML(sym, entry) {
+  rtMergeNeodata(entry);   // 并入 NeoData 头部机构研报（仅一次，按 id 去重）
   var reports = entry.reports || [];
+  reports.forEach(rtNormReport);   // 补全 period/publishTime/confidence（绝不编造，仅派生）
   var html = "";
   // 构建 report 索引，供抽屉/对比按 id 取数
   _rtReportById = _rtReportById || {};
   reports.forEach(function (r) { if (r && r.id) _rtReportById[r.id] = r; });
-  html += rtConsensusHTML(sym, entry.consensus, reports);
-  html += rtFilterHTML(sym, reports);
-  var groups = rtGroupByInstitution(reports);
-  var showInsts = (_rtInstFilter === "ALL") ? Object.keys(groups) : [_rtInstFilter];
-  showInsts.sort(function (a, b) { return rtInstOrder(a) - rtInstOrder(b); });
-  if (!showInsts.length) {
-    html += '<div class="placeholder-empty sm">该机构暂无研报数据</div>';
+  var consensus = entry.consensus || { lastUpdated: (typeof RESEARCH_REPORTS !== "undefined" && RESEARCH_REPORTS.meta ? RESEARCH_REPORTS.meta.generatedAt : null) };
+  html += rtConsensusHTML(sym, consensus, reports);
+  html += rtSortToggleHTML(sym);
+  var filtered = rtFilterReportsByInst(reports);
+  if (_rtSortMode === "time") {
+    html += rtTimeViewHTML(sym, filtered);
+  } else {
+    html += rtFilterHTML(sym, reports);
+    var groups = rtGroupByInstitution(filtered);
+    var _counts = {};
+    filtered.forEach(function (r) { if (r.institution) _counts[r.institution] = (_counts[r.institution] || 0) + 1; });
+    var showInsts = (_rtInstFilter === "ALL") ? Object.keys(groups)
+      : (_rtInstFilter === "__KEY__") ? Object.keys(groups).filter(function (inst) { return rtInstIsKey(inst); })
+      : [_rtInstFilter];
+    showInsts.sort(function (a, b) { return (_counts[b] || 0) - (_counts[a] || 0) || (a < b ? -1 : a > b ? 1 : 0); });
+    if (!showInsts.length) {
+      html += '<div class="placeholder-empty sm">该机构暂无研报数据</div>';
+    }
+    showInsts.forEach(function (inst) {
+      var list = groups[inst];
+      if (!list || !list.length) return;
+      html += rtInstitutionGroupHTML(sym, inst, list);
+    });
   }
-  showInsts.forEach(function (inst) {
-    var list = groups[inst];
-    if (!list || !list.length) return;
-    html += rtInstitutionGroupHTML(sym, inst, list);
-  });
   html += '<div class="rt-foot">低置信度（<span class="rt-low-conf-inline">?</span>）表示机构归属或字段解析较弱'
-    + '（NeoData 未暴露券商元数据，归属为最佳努力推断）。所有数据均来自 NeoData 真实研报，未编造。</div>';
+    + '（解析较弱的字段以「?」标注）。所有数据均来自东方财富（A股）/腾讯自选股（港股）真实研报，未编造。</div>';
   return html;
 }
 
@@ -319,7 +486,7 @@ function rtConsensusHTML(sym, c, reports) {
     + '<span class="rt-cv3-sep">·</span>'
     + '<span class="rt-cv3-cell">平均目标价 <b>' + rtEsc(avgTp) + "</b></span>"
     + '<span class="rt-cv3-sep">·</span>'
-    + '<span class="rt-cv3-cell">NeoData</span>'
+    + '<span class="rt-cv3-cell">东财/腾讯</span>'
     + '<span class="rt-cv3-sep">·</span>'
     + '<span class="rt-cv3-cell">更新 ' + rtEsc(upd) + "</span>"
     + "</div>"
@@ -327,36 +494,42 @@ function rtConsensusHTML(sym, c, reports) {
   return html;
 }
 
-// 由单篇研报构造 provenance 信封（raw entry.reports 的 source 含 broker/publishTime）
+// 由单篇研报构造 provenance 信封（真实字段：institution / publishDate）
 function rtReportSrc(r) {
   if (!r) return null;
   var s = r.source || {};
-  var ref = (s.broker || r.institution || "研报") + (s.publishTime ? " " + s.publishTime : "");
-  return { type: "research_report", ref: ref.trim() || "研报", date: s.publishTime || null, url: s.url || null, confidence: r.confidence || "medium" };
+  var ref = (r.institution || "研报") + (r.publishDate ? " " + r.publishDate : "");
+  return { type: "research_report", ref: ref.trim() || "研报", date: r.publishDate || null, url: s.url || r.pdfUrl || null, confidence: r.confidence || "medium" };
 }
 
-// 机构筛选器（v3：默认仅显示有数据的机构 + 「全部」；右侧展开按钮切换 11 家，localStorage 记忆）
+// 机构筛选器（v3：按真实机构全名统计；默认显示篇数 Top8 + 「全部」，展开显示全部机构）
 function rtFilterHTML(sym, reports) {
   var counts = {};
   (reports || []).forEach(function (r) {
     if (r.institution) counts[r.institution] = (counts[r.institution] || 0) + 1;
   });
+  var allInsts = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
   var expanded = (_rtFilterExpanded[sym] === "1")
-    || (function () { try { return localStorage.getItem("rtFilterExpand_" + sym) === "1"; } catch (e) { return false; } })();
+    || (function () { try { return stateGet("rtFilterExpand_" + sym) === "1"; } catch (e) { return false; } })();
   _rtFilterExpanded[sym] = expanded ? "1" : "0";
-  var hasData = DEFAULT_INSTITUTIONS.filter(function (i) { return (counts[i] || 0) > 0; });
-  var shown = expanded ? DEFAULT_INSTITUTIONS : hasData;
+  var TOP = 8;
+  var shown = expanded ? allInsts : allInsts.slice(0, TOP);
 
   var html = '<div class="rt-filter">';
   html += rtFilterChip("ALL", "全部", sym, (reports || []).length);
+  // 「重点机构」快捷筛选：仅显示命中 KEY_INST_RULES 的机构组（与 rtInstIsKey 对应）
+  var keyCount = (reports || []).filter(function (r) { return rtInstIsKey(r.institution); }).length;
+  if (keyCount > 0) {
+    html += rtFilterChip("__KEY__", "★ 重点机构", sym, keyCount, "中信/中金/招商/华泰/国泰君安/国盛/天风/高盛/大摩/小摩/瑞银：" + keyCount + " 篇");
+  }
   shown.forEach(function (inst) {
     var cnt = counts[inst] || 0;
-    var title = cnt > 0 ? (inst + "：" + cnt + " 篇研报")
-      : (inst + "：暂无数据（NeoData 未返回 / 机构归属未识别，不编造）");
-    html += rtFilterChip(inst, inst, sym, cnt, title);
+    html += rtFilterChip(inst, inst, sym, cnt, inst + "：" + cnt + " 篇研报");
   });
-  html += '<button class="rt-filter-toggle" onclick="rtToggleFilterExpand(\'' + rtEsc(sym) + '\')">'
-    + (expanded ? "▴ 收起" : "▾ 展开全部 11 家") + "</button>";
+  if (allInsts.length > TOP) {
+    html += '<button class="rt-filter-toggle" onclick="rtToggleFilterExpand(\'' + rtEsc(sym) + '\')">'
+      + (expanded ? "▴ 收起" : "▾ 展开全部 " + allInsts.length + " 家") + "</button>";
+  }
   html += "</div>";
   return html;
 }
@@ -365,7 +538,7 @@ function rtFilterHTML(sym, reports) {
 function rtToggleFilterExpand(sym) {
   var cur = _rtFilterExpanded[sym] === "1";
   _rtFilterExpanded[sym] = cur ? "0" : "1";
-  try { localStorage.setItem("rtFilterExpand_" + sym, _rtFilterExpanded[sym]); } catch (e) {}
+  try { stateSet("rtFilterExpand_" + sym, _rtFilterExpanded[sym]); } catch (e) {}
   rtRerender(sym);
 }
 
@@ -395,13 +568,12 @@ function rtGroupByInstitution(reports) {
 
 // 单机构分组（v3：横向表格 + 整表上方 1 条 vs 上期趋势线）
 function rtInstitutionGroupHTML(sym, inst, list) {
+  var star = rtInstIsKey(inst) ? '<span class="rt-pill-star" title="重点机构（中信/中金/招商/华泰/国泰君安/国盛/天风/高盛/大摩/小摩/瑞银）">★</span>' : "";
   var html = '<div class="rt-group">';
   html += '<div class="rt-group-head">'
+    + star
     + '<span class="rt-pill rt-pill-inst">' + rtEsc(inst) + "</span>"
     + '<span class="rt-pill rt-pill-cnt">' + list.length + " 篇</span>";
-  if (inst === "大摩") {
-    html += '<span class="rt-pill rt-pill-ms" title="大摩（摩根士丹利）：NeoData 未暴露券商元数据，归属为最佳努力推断">Morgan Stanley</span>';
-  }
   html += "</div>";
   // J5 OQ5：整表上方 1 条 vs 上期趋势线（最近一期 vs 上一期）
   var desc = list.slice().sort(function (a, b) {
@@ -452,9 +624,6 @@ function rtDiffStripHTML(diff, r) {
   if (net > 0) parts.push('<span class="rt-ds-item rt-ds-up">＋' + net + " 风险</span>");
   else if (net < 0) parts.push('<span class="rt-ds-item rt-ds-down">－' + Math.abs(net) + " 风险</span>");
   else parts.push('<span class="rt-ds-item rt-ds-flat">风险 0</span>');
-  // 估值法变化
-  if (diff.valChanged) parts.push('<span class="rt-ds-item rt-ds-val">Δ估值法</span>');
-  else parts.push('<span class="rt-ds-item rt-ds-flat">估值法 —</span>');
   return '<div class="rt-diff-strip">' + parts.join('<span class="rt-ds-sep">｜</span>') + "</div>";
 }
 
@@ -535,9 +704,9 @@ function initFetchResearch(symbol, name, silent, onDone) {
       RESEARCH_REPORTS.bySymbol[symbol] = { initialized: true, empty: true, reports: [] };
     }
     if (!silent && typeof showToast === "function") {
-      showToast(hasGood
-        ? "研报实时抓取未返回新数据，保留已有研报"
-        : "请运行 python fetch_research_reports.py " + (symbol || "").split(".")[0] + " " + (name || "") + " 后刷新");
+        showToast(hasGood
+          ? "研报实时抓取未返回新数据，保留已有研报"
+          : "请运行 python fetch_research_reports_em.py --symbol " + (symbol || "").split(".")[0] + " " + (name || "") + " 后刷新");
     }
     rtRerender(symbol);
     done(false, existing);
@@ -558,7 +727,7 @@ function initFetchResearch(symbol, name, silent, onDone) {
         if (!silent && typeof showToast === "function") showToast("研报数据已更新");
         done(true, j.data);
       } else {
-        var err = (j && j.tokenExpired) ? "NeoData 令牌已过期，请重新授权后重试" : (j && j.error ? j.error : "no-data");
+        var err = (j && j.tokenExpired) ? "抓取服务令牌已过期，请重新授权后重试" : (j && j.error ? j.error : "no-data");
         if (!silent && typeof showToast === "function") showToast(err);
         fallback(err);
       }
@@ -588,7 +757,7 @@ function rtFetchNewResearch(symbol, name) {
 }
 
 // 全局「更新全部未抓取股票的研报」：统计未抓取数量并提示，复用 ensureResearchForAll
-// 对【默认股 / 自选股 / 自定义股】一视同仁地补齐（与窗口 load 时的自动补齐逻辑一致）。
+// 对全部股票一视同仁地补齐（与窗口 load 时的自动补齐逻辑一致）。
 function rtUpdateAllUnfetched() {
   var n = 0;
   if (typeof allStocks !== "undefined" && Array.isArray(allStocks)
@@ -607,11 +776,11 @@ function rtUpdateAllUnfetched() {
 // 新股票接入挂载点（由 js/data.js 的 addStockByCode 调用）：建空结构使卡片显示
 // 「已初始化·暂无研报」，不阻塞加股流程；若后端可用则 best-effort 异步抓取。
 //
-// 2026-08-04 重构：取消「默认持仓 vs 后加股票」的差别对待。
-// 统一入口 ensureResearchForStock 对【默认股 / 自选股 / 自定义股】一视同仁：
+// 2026-08-04 重构：取消股票分层差别对待。
+// 统一入口 ensureResearchForStock 对全部股票一视同仁：
 //   - 已有真实研报 -> 跳过（不重复抓）
 //   - 缺失 / 曾失败残留 empty:true -> 本会话 best-effort 抓取一次（_rtAutoAttempted 节流防循环）
-// 这样打开任意股票详情（含自选股）都会自动尝试补齐研报，不再「默认股有、自选股无」。
+// 这样打开任意股票详情都会自动尝试补齐研报，不再出现部分股票缺研报的情况。
 var _rtAutoAttempted = {};
 
 function ensureResearchForStock(s) {
@@ -629,7 +798,7 @@ function ensureResearchForStock(s) {
   }
 }
 
-// 对全部持仓（默认 + 自选 + 自定义）统一补抓研报，消除差别对待。
+// 对全部持仓统一补抓研报，消除差别对待。
 // 仅对「缺数据」的股票发起抓取，并对并发做轻量错峰，避免一次性打爆 NeoData。
 function ensureResearchForAll() {
   if (typeof allStocks === "undefined" || !Array.isArray(allStocks)) return;
@@ -652,7 +821,7 @@ function initResearchTrackForStock(stock) {
   ensureResearchForStock(stock);
 }
 
-// 应用启动后对所有持仓统一补抓一次（默认股/自选股/自定义股一视同仁）。
+// 应用启动后对所有持仓统一补抓一次（全部股票一视同仁）。
 // 监听一次 load 即可，此时 allStocks 已构建、RESEARCH_REPORTS 已加载。
 if (typeof window !== "undefined") {
   window.addEventListener("load", function () { ensureResearchForAll(); });
@@ -668,60 +837,25 @@ function rtMmDd(pt) {
   return m ? (m[1] + "-" + m[2]) : (pt || "—");
 }
 
-// 横向表格：默认 5 列（period 降序），6 行字段。整列 hover 高亮。
-function rtTableHTML(sym, inst, list) {
-  if (!list || !list.length) return "";
-  // 降序排序（最近在前），并构建「上一期」映射（供 diff 与抽屉）
-  var sorted = list.slice().sort(function (a, b) {
-    var p = rtPeriodNum(b.period) - rtPeriodNum(a.period);
-    if (p !== 0) return p;
-    var pa = (a.source && a.source.publishTime) || "", pb = (b.source && b.source.publishTime) || "";
-    return pb < pa ? -1 : pb > pa ? 1 : 0;
-  });
-  _rtPrevById = _rtPrevById || {};
-  sorted.forEach(function (r, i) {
-    _rtPrevById[r.id] = (i + 1 < sorted.length) ? sorted[i + 1] : null;
-  });
-  var key = sym + "_" + inst;
-  var expanded = (_rtExpanded[key] === "1")
-    || (function () { try { return localStorage.getItem("rtExpanded_" + sym + "_" + inst) === "1"; } catch (e) { return false; } })();
-  _rtExpanded[key] = expanded ? "1" : "0";
-  var shown = expanded ? sorted : sorted.slice(0, 5);
-  var total = sorted.length;
-  if (!shown.length) return "";
+// 表行开标签辅助（字段名 + 整列 hover 用 data-col=0）
+function rtRowOpen(label) {
+  return '<tr class="rt-tr-field" data-field="' + rtEsc(label) + '"><th class="rt-rowlabel" data-col="0">' + rtEsc(label) + "</th>";
+}
 
-  var html = '<div class="rt-table-wrap">';
-  html += '<table class="rt-table" onmouseover="rtTableHover(event)" onmouseout="rtTableHoverOut(event)">';
+// 季度标签：'26Q2' -> '2026 Q2'；其它/无法解析原样返回
+function rtPeriodLabel(p) {
+  var m = /^(\d{2})Q(\d)$/.exec(p || "");
+  if (!m) return p || "—";
+  return "20" + m[1] + " Q" + m[2];
+}
 
-  // 表头双行：上行 period，下行 MM-DD
-  html += '<thead><tr class="rt-table-head1">';
-  html += '<th class="rt-table-corner" data-col="0">字段 \\ 期</th>';
-  shown.forEach(function (r, i) {
-    html += '<th data-col="' + (i + 1) + '">' + rtEsc(r.period || "—") + "</th>";
-  });
-  html += '</tr><tr class="rt-table-head2">';
-  html += '<th class="rt-table-corner2" data-col="0"></th>';
-  shown.forEach(function (r, i) {
-    html += '<th class="rt-table-date" data-col="' + (i + 1) + '">' + rtEsc(rtMmDd(r.source && r.source.publishTime)) + "</th>";
-  });
-  html += "</tr></thead><tbody>";
-
-  // 行 1：季度
-  html += '<tr class="rt-tr-field" data-field="季度"><th class="rt-rowlabel" data-col="0">季度</th>';
-  shown.forEach(function (r, i) {
-    html += '<td data-col="' + (i + 1) + '">' + rtEsc(r.period || "—") + "</td>";
-  });
-  html += "</tr>";
-
-  // 行 1b：研报类型（T7）
-  html += '<tr class="rt-tr-field" data-field="类型"><th class="rt-rowlabel" data-col="0">类型</th>';
-  shown.forEach(function (r, i) {
-    html += '<td class="rt-td-type" data-col="' + (i + 1) + '">' + rtReportTypeBadge(r.reportType) + "</td>";
-  });
-  html += "</tr>";
-
-  // 行 2：评级（徽章 + diff 角标）
-  html += '<tr class="rt-tr-field" data-field="评级"><th class="rt-rowlabel" data-col="0">评级</th>';
+// 字段行（评级/目标价/3年EPS/研报标题/风险点/观察点/作者/原文）——从 rtTableHTML 抽出，
+// 供「按公司」与「按时间（季度分组）」两视图复用，保证字段口径完全一致。
+// 入参 shown：已排序、已切片、已设置 _rtPrevById 的研报列表；依赖模块全局 _rtPrevById/computeDiff。
+function rtFieldRowsHTML(shown) {
+  var html = "";
+  // 行 1：评级（徽章 + diff 角标）
+  html += rtRowOpen("评级");
   shown.forEach(function (r, i) {
     var diff = computeDiff(_rtPrevById[r.id], r);
     html += '<td data-col="' + (i + 1) + '">' + rtRatingBadge(r.rating)
@@ -729,37 +863,43 @@ function rtTableHTML(sym, inst, list) {
       + (r.confidence === "low" ? '<span class="rt-low-conf" title="低置信度：机构归属或字段解析较弱">?</span>' : "") + "</td>";
   });
   html += "</tr>";
-
-  // 行 3：目标价（币种数字 + diff）；缺失时诚实标注「— 未披露」（K3）
-  html += '<tr class="rt-tr-field" data-field="目标价"><th class="rt-rowlabel" data-col="0">目标价</th>';
+  // 行 2：目标价（币种符号 + diff）；缺失时诚实标注「— 未披露」（K3）
+  html += rtRowOpen("目标价");
   shown.forEach(function (r, i) {
     var diff = computeDiff(_rtPrevById[r.id], r);
     var tp = r.targetPrice;
     var tpCell;
     if (tp && tp.value != null) {
-      tpCell = rtEsc(tp.currency || "¥") + Number(tp.value).toFixed(2);
+      tpCell = rtCurSym(tp.currency) + Number(tp.value).toFixed(2);
     } else {
-      // K3：缺失不编造，明确标注「未披露」并附 tooltip
       tpCell = '<span class="rt-tp-missing" title="券商原文未给数字目标价，以原研报为准">— 未披露</span>';
     }
     html += '<td data-col="' + (i + 1) + '">'
       + tpCell
-      + rtDiffArrow(diff.tpDir, diff.tpDelta, tp && tp.currency ? tp.currency : "¥") + "</td>";
+      + rtDiffArrow(diff.tpDir, diff.tpDelta, tp && tp.currency ? rtCurSym(tp.currency) : "¥") + "</td>";
   });
   html += "</tr>";
-
-  // 行 4：估值方法（长可换行，valChanged 加 Δ）
-  html += '<tr class="rt-tr-field" data-field="估值方法"><th class="rt-rowlabel" data-col="0">估值方法</th>';
+  // 行 3：3 年 EPS（当年/次年/后年；A股来自东方财富盈利预测，缺失诚实标 —）
+  html += rtRowOpen("3年EPS");
   shown.forEach(function (r, i) {
-    var diff = computeDiff(_rtPrevById[r.id], r);
-    html += '<td class="rt-td-vm" data-col="' + (i + 1) + '">'
-      + (r.valuationMethod ? rtEsc(r.valuationMethod) : "—")
-      + (diff.valChanged ? '<span class="rt-diff-flat" title="估值方法变化">Δ</span>' : "") + "</td>";
+    var eps = r.eps;
+    if (!eps) { html += '<td data-col="' + (i + 1) + '"><span class="rt-muted">—</span></td>'; return; }
+    var parts = [["当年", eps.thisYear], ["次年", eps.nextYear], ["后年", eps.nextTwoYear]]
+      .map(function (p) { return p[0] + ":" + (p[1] != null ? Number(p[1]).toFixed(2) : "—"); });
+    html += '<td class="rt-td-eps" data-col="' + (i + 1) + '">' + parts.join(" / ") + "</td>";
   });
   html += "</tr>";
-
-  // 行 5：风险点（每条 chip [+1]/[-1]/[·]，总条数 chip 弹抽屉）
-  html += '<tr class="rt-tr-field" data-field="风险点"><th class="rt-rowlabel" data-col="0">风险点</th>';
+  // 行 4：研报标题（真实原文标题 + 原文形态标注 + 来源 provenance）
+  html += rtRowOpen("研报标题");
+  shown.forEach(function (r, i) {
+    var title = (r.source && r.source.title) ? r.source.title : "未命名研报";
+    html += '<td class="rt-td-title" data-col="' + (i + 1) + '">' + rtEsc(title)
+      + " " + rtTextKindLabel(r.textKind)
+      + (typeof hxProvTag === "function" ? hxProvTag(rtReportSrc(r), { prefix: "来源：" }) : "") + "</td>";
+  });
+  html += "</tr>";
+  // 行 5：风险点（每条 chip [+1]/[-1]/[·]；结构化列表已完整展现，不再弹抽屉）
+  html += rtRowOpen("风险点");
   shown.forEach(function (r, i) {
     var diff = computeDiff(_rtPrevById[r.id], r);
     var risks = r.riskPoints || [];
@@ -772,25 +912,96 @@ function rtTableHTML(sym, inst, list) {
       var mark = added ? "+1" : (removed ? "-1" : "·");
       chips += '<span class="rt-risk-chip rt-risk-' + cls + '">[' + mark + "] " + rtEsc(rk) + "</span>";
     });
-    html += '<td class="rt-td-risk" data-col="' + (i + 1) + '" onclick="openResearchDrawer(\''
-      + rtEsc(r.id) + "','risk')\" title=\"点击查看风险点详情\">"
+    html += '<td class="rt-td-risk" data-col="' + (i + 1) + '">'
       + (chips || '<span class="rt-muted">无披露</span>')
-      + '<div class="rt-risk-total" onclick="openResearchDrawer(\'' + rtEsc(r.id) + "','risk')\">[" + risks.length + " 项▾]</div>"
+      + (risks.length ? '<div class="rt-risk-total">[' + risks.length + " 项]</div>" : "")
       + "</td>";
   });
   html += "</tr>";
-
-  // 行 6：核心观点（概要 + 展开摘要链接 + 原文形态标注 T7）
-  html += '<tr class="rt-tr-field" data-field="核心观点"><th class="rt-rowlabel" data-col="0">核心观点</th>';
+  // 行 6：观察点（honest — 当缺失；真实抓取极少）
+  html += rtRowOpen("观察点");
   shown.forEach(function (r, i) {
-    var cv = (r.coreView && r.coreView.text) ? r.coreView.text : "";
-    var summ = cv ? cv.slice(0, 60) + (cv.length > 60 ? "…" : "") : "—";
-    html += '<td class="rt-td-cv" data-col="' + (i + 1) + '">' + rtEsc(summ)
-      + " " + rtTextKindLabel(r.textKind)
-      + '<a class="rt-cv-expand" onclick="openResearchDrawer(\'' + rtEsc(r.id) + "','coreView')\">▾ 展开摘要</a>"
-      + (typeof hxProvTag === "function" ? hxProvTag(rtReportSrc(r), { prefix: "来源：" }) : "") + "</td>";
+    var obs = r.observationPoints || [];
+    html += '<td class="rt-td-obs" data-col="' + (i + 1) + '">'
+      + (obs.length ? rtEsc(obs.join("；")) : '<span class="rt-muted">—</span>') + "</td>";
   });
   html += "</tr>";
+  // 行 7：作者（A股有；港股脱水为空 → —）
+  html += rtRowOpen("作者");
+  shown.forEach(function (r, i) {
+    html += '<td class="rt-td-author" data-col="' + (i + 1) + '">'
+      + (r.author ? rtEsc(r.author) : '<span class="rt-muted">—</span>') + "</td>";
+  });
+  html += "</tr>";
+  // 行 8：原文（A股东财 → 真实 PDF 深链；NeoData 头部机构 → 诚实标全文无深链；港股脱水 → 无原文链）
+  html += rtRowOpen("原文");
+  shown.forEach(function (r, i) {
+    var prov = (r.source && r.source.provider) || "";
+    var url = rtNormUrl(r.pdfUrl || (r.source && r.source.url));
+    if (r.pdfUrl) {
+      html += '<td data-col="' + (i + 1) + '"><a class="rt-org-link" href="' + rtEsc(url)
+        + '" target="_blank" rel="noopener noreferrer">查看研报原文 ↗</a></td>';
+    } else if (prov === "neodata") {
+      html += '<td data-col="' + (i + 1) + '"><span class="rt-muted" title="NeoData 头部机构全文（腾讯系免费聚合搜索；无独立 PDF 深链，评级/目标价/风险点为真实解析）">全文·无原文深链</span></td>';
+    } else if (r.textKind === "dehydrated") {
+      html += '<td data-col="' + (i + 1) + '"><span class="rt-muted" title="腾讯自选股脱水研报，免费接口不提供单篇原文深链">脱水·无原文链</span></td>';
+    } else {
+      html += '<td data-col="' + (i + 1) + '"><span class="rt-muted">—</span></td>';
+    }
+  });
+  html += "</tr>";
+  return html;
+}
+
+// 横向表格：默认 5 列（发布日期降序），结构化字段行。整列 hover 高亮。
+// 真实字段（publishDate / pdfUrl / 评级 / 目标价 / eps / 核心观点 / 风险点 / 观察点 / 作者）。
+function rtTableHTML(sym, inst, list) {
+  if (!list || !list.length) return "";
+  // 降序排序（最近在前），并构建「上一期」映射（供 diff 与抽屉）
+  var sorted = list.slice().sort(function (a, b) {
+    // 重点机构优先（与「之前逻辑重点获取7家机构」意图一致）
+    var ka = rtInstIsKey(a.institution) ? 0 : 1, kb = rtInstIsKey(b.institution) ? 0 : 1;
+    if (ka !== kb) return ka - kb;
+    var oa = rtInstOrder(a.institution), ob = rtInstOrder(b.institution);
+    if (oa !== ob) return oa - ob;
+    var pa = a.publishDate || (a.source && a.source.publishTime) || "", pb = b.publishDate || (b.source && b.source.publishTime) || "";
+    if (pa !== pb) return pb < pa ? -1 : pb > pa ? 1 : 0;
+    var p = rtPeriodNum(b.period) - rtPeriodNum(a.period);
+    return p;
+  });
+  _rtPrevById = _rtPrevById || {};
+  sorted.forEach(function (r, i) {
+    rtNormReport(r);   // 防御：确保 period/publishTime 派生到位
+    _rtPrevById[r.id] = (i + 1 < sorted.length) ? sorted[i + 1] : null;
+  });
+  var key = sym + "_" + inst;
+  var expanded = (_rtExpanded[key] === "1")
+    || (function () { try { return stateGet("rtExpanded_" + sym + "_" + inst) === "1"; } catch (e) { return false; } })();
+  _rtExpanded[key] = expanded ? "1" : "0";
+  var shown = expanded ? sorted : sorted.slice(0, 5);
+  var total = sorted.length;
+  if (!shown.length) return "";
+
+  var html = '<div class="rt-table-wrap">';
+  html += '<table class="rt-table" onmouseover="rtTableHover(event)" onmouseout="rtTableHoverOut(event)">';
+
+  // 表头双行：上行 period，下行 MM-DD（取自真实 publishDate）
+  html += '<thead><tr class="rt-table-head1">';
+  html += '<th class="rt-table-corner" data-col="0">字段 \\ 期</th>';
+  shown.forEach(function (r, i) {
+    html += '<th data-col="' + (i + 1) + '">' + rtEsc(r.period || "—") + "</th>";
+  });
+  html += '</tr><tr class="rt-table-head2">';
+  html += '<th class="rt-table-corner2" data-col="0"></th>';
+  shown.forEach(function (r, i) {
+    var d = r.publishDate || (r.source && r.source.publishTime) || "";
+    html += '<th class="rt-table-date" data-col="' + (i + 1) + '">' + rtEsc(rtMmDd(d)) + "</th>";
+  });
+  html += "</tr></thead><tbody>";
+
+  // 字段行（评级/目标价/3年EPS/研报标题/风险点/观察点/作者/原文）——抽出到 rtFieldRowsHTML，
+  // 与「按时间（季度分组）」视图复用，保证两视图字段口径完全一致。
+  html += rtFieldRowsHTML(shown);
 
   html += "</tbody></table>";
 
@@ -826,99 +1037,103 @@ function rtToggleExpand(sym, inst) {
   var key = sym + "_" + inst;
   var cur = _rtExpanded[key] === "1";
   _rtExpanded[key] = cur ? "0" : "1";
-  try { localStorage.setItem("rtExpanded_" + sym + "_" + inst, _rtExpanded[key]); } catch (e) {}
+  try { stateSet("rtExpanded_" + sym + "_" + inst, _rtExpanded[key]); } catch (e) {}
   rtRerender(sym);
 }
 
-// 研报详情抽屉（J3）：右侧 380px，金色竖条；× / 遮罩 / ESC 关闭
-function openResearchDrawer(reportOrId, field) {
-  var r = (typeof reportOrId === "object") ? reportOrId
-    : (_rtReportById && _rtReportById[reportOrId]) || null;
-  if (!r) return;
-  var prev = (_rtPrevById && _rtPrevById[r.id]) || null;
-  var diff = computeDiff(prev, r);
-
-  var cv = (r.coreView && r.coreView.text) ? r.coreView.text : "";
-  var html = '<div class="rt-drawer-sec"><h4>核心观点 '
-    + ((r.coreView && r.coreView.confidence === "low") ? '<span class="rt-cv-note">AI 抽取·仅供参考</span>' : "")
-    + "</h4><div class=\"rt-drawer-cv\">" + rtEsc(cv || "暂无核心观点") + "</div>"
-    + (typeof hxProvTag === "function" ? hxProvTag(rtReportSrc(r), { prefix: "来源：" }) : "") + "</div>";
-
-  html += '<div class="rt-drawer-sec"><h4>估值方法</h4><div class="rt-drawer-vm">'
-    + (r.valuationMethod ? rtEsc(r.valuationMethod) : "—")
-    + (diff.valChanged ? ' <span class="rt-diff-flat" title="估值方法变化">Δ</span>' : "") + "</div></div>";
-
-  var risks = r.riskPoints || [];
-  html += '<div class="rt-drawer-sec"><h4>风险点' + (risks.length ? ("（" + risks.length + " 项）") : "") + "</h4>";
-  if (risks.length) {
-    html += '<ul class="rt-drawer-risk">';
-    risks.forEach(function (rk) {
-      var k = rtStripRisk(rk);
-      var added = diff.risksAdded && diff.risksAdded.indexOf(k) >= 0;
-      var removed = diff.risksRemoved && diff.risksRemoved.indexOf(k) >= 0;
-      var cls = added ? "rt-risk-up" : (removed ? "rt-risk-down" : "");
-      var mark = added ? "＋" : (removed ? "－" : "·");
-      html += '<li class="' + cls + '">' + mark + " " + rtEsc(rk) + "</li>";
-    });
-    html += "</ul>";
-  } else {
-    html += '<div class="rt-muted">无披露</div>';
-  }
-  html += "</div>";
-
-  var src = r.source || {};
-  var hasRaw = !!src.rawText;
-  html += '<div class="rt-drawer-sec rt-drawer-src"><h4>来源 ' + rtTextKindLabel(r.textKind) + '</h4>';
-  if (src.url && src.url !== "#") {
-    html += '<a href="' + rtEsc(src.url) + '" target="_blank" rel="noopener noreferrer">' + rtEsc(src.title || "未命名研报") + " ↗</a>";
-  } else {
-    html += "<span>" + rtEsc(src.title || "未命名研报") + "</span>";
-  }
-  if (r.textKind !== "fulltext") {
-    html += '<div class="rt-drawer-note">原文摘要（NeoData 仅返回摘要），点击上方链接查看完整原文。</div>';
-  }
-  html += '<div class="rt-drawer-meta">docId: ' + rtEsc(src.docId || "—")
-    + (src.publishTime ? (" · " + rtEsc(src.publishTime)) : "") + "</div>";
-  // K1：下载研报原文（总有此按钮，即使有外链也允许备份）
-  html += '<div class="rt-drawer-actions">'
-    + '<button type="button" class="rt-dl-btn" onclick="rtDownloadDoc(\'' + rtEsc(r.id) + '\')">⬇ 下载研报原文</button>'
-    + "</div></div>";
-  // K3：原文已存档时加数据备注
-  if (hasRaw) {
-    html += '<div class="rt-drawer-sec rt-drawer-note">数据备注：原文已存档（docId: '
-      + rtEsc(src.docId || "—") + '），目标价以原研报为准</div>';
-  }
-
-  var overlay = document.createElement("div");
-  overlay.className = "rt-drawer-overlay";
-  var panel = document.createElement("div");
-  panel.className = "rt-drawer";
-  panel.innerHTML = '<div class="rt-drawer-head"><span class="rt-drawer-title">研报详情 · '
-    + rtEsc(r.institution || "") + " " + rtEsc(r.period || "") + '</span>'
-    + '<span class="rt-drawer-close" title="关闭">×</span></div>'
-    + '<div class="rt-drawer-body">' + html + "</div>";
-  document.body.appendChild(overlay);
-  document.body.appendChild(panel);
-
-  requestAnimationFrame(function () { overlay.classList.add("rt-open"); panel.classList.add("rt-open"); });
-
-  function closeDrawer() {
-    overlay.classList.remove("rt-open");
-    panel.classList.remove("rt-open");
-    setTimeout(function () {
-      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-      if (panel.parentNode) panel.parentNode.removeChild(panel);
-    }, 260);
-    document.removeEventListener("keydown", onKey);
-  }
-  function onKey(e) { if (e.key === "Escape") closeDrawer(); }
-  overlay.addEventListener("click", closeDrawer);
-  panel.querySelector(".rt-drawer-close").addEventListener("click", closeDrawer);
-  document.addEventListener("keydown", onKey);
-  _rtDrawerEl = panel;
+// ---------- 排序切换：按时间 / 按机构(公司) ----------
+function rtSortToggleHTML(sym) {
+  var t = (_rtSortMode === "time") ? " active" : "";
+  var i = (_rtSortMode === "inst") ? " active" : "";
+  return '<div class="rt-sort-toggle">'
+    + '<span class="rt-sort-label">排序</span>'
+    + '<button class="rt-sort-btn' + t + '" onclick="rtSetSortMode(\'time\',\'' + rtEsc(sym) + '\')">按时间</button>'
+    + '<button class="rt-sort-btn' + i + '" onclick="rtSetSortMode(\'inst\',\'' + rtEsc(sym) + '\')" title="按券商机构分组">按公司</button>'
+    + '</div>';
+}
+function rtSetSortMode(mode, sym) {
+  _rtSortMode = (mode === "inst") ? "inst" : "time";
+  rtRerender(sym);
+}
+// 机构筛选（与按机构模式共用）：ALL / 重点机构 / 单机构
+function rtFilterReportsByInst(reports) {
+  if (_rtInstFilter === "ALL") return reports;
+  if (_rtInstFilter === "__KEY__") return (reports || []).filter(function (r) { return rtInstIsKey(r.institution); });
+  return (reports || []).filter(function (r) { return r.institution === _rtInstFilter; });
 }
 
-// K1：下载研报原文为 Markdown（元数据头 + 原文 rawText）。总是可用（有外链也允许备份）。
+// ---------- 按时间次序视图（默认）：按季度归类 + 每季一个横向表格（结构同「按公司」，便于横向对比） ----------
+// 与「按公司」视图的差异仅在分组维度：此处按 period（季度）分组，表头双行 = 机构名 + MM-DD 发布日期。
+// diff 语义：同机构跨季度上一期（与本季本期对比），跨机构不对比（无意义）。
+function rtTimeViewHTML(sym, reports) {
+  if (!reports || !reports.length) return '<div class="placeholder-empty sm">该筛选条件下暂无研报数据</div>';
+  reports.forEach(rtNormReport);
+  // 1) 建同机构跨季度 prev 映射（供 diff：本期 vs 同机构上一期）
+  _rtPrevById = _rtPrevById || {};
+  var byInst = {};
+  reports.forEach(function (r) {
+    if (!r.institution || !r.id) return;
+    (byInst[r.institution] = byInst[r.institution] || []).push(r);
+  });
+  Object.keys(byInst).forEach(function (inst) {
+    byInst[inst].sort(function (a, b) { return rtPeriodNum(a.period) - rtPeriodNum(b.period); });
+    for (var i = 0; i < byInst[inst].length; i++) {
+      _rtPrevById[byInst[inst][i].id] = (i > 0) ? byInst[inst][i - 1] : null;
+    }
+  });
+  // 2) 按 period 分组（降序：最新季度在前；无 period 归「其它」置末）
+  var byPeriod = {};
+  reports.forEach(function (r) {
+    var p = r.period || "其它";
+    (byPeriod[p] = byPeriod[p] || []).push(r);
+  });
+  var periods = Object.keys(byPeriod).sort(function (a, b) {
+    if (a === "其它") return 1;
+    if (b === "其它") return -1;
+    return rtPeriodNum(b) - rtPeriodNum(a);
+  });
+  // 3) 每个季度一个横向表格（复用 .rt-table 结构 + rtFieldRowsHTML 字段行，与「按公司」视图口径一致）
+  var html = '<div class="rt-timeview">';
+  periods.forEach(function (p) {
+    var list = byPeriod[p];
+    // 组内排序：重点机构优先 → 机构序 → 发布日期降序
+    var sorted = list.slice().sort(function (a, b) {
+      var ka = rtInstIsKey(a.institution) ? 0 : 1, kb = rtInstIsKey(b.institution) ? 0 : 1;
+      if (ka !== kb) return ka - kb;
+      var oa = rtInstOrder(a.institution), ob = rtInstOrder(b.institution);
+      if (oa !== ob) return oa - ob;
+      var pa = (a.source && a.source.publishTime) || a.publishDate || "";
+      var pb = (b.source && b.source.publishTime) || b.publishDate || "";
+      return pb < pa ? -1 : pb > pa ? 1 : 0;
+    });
+    html += '<div class="rt-group">';
+    html += '<div class="rt-group-head">'
+      + '<span class="rt-pill rt-pill-period">' + rtEsc(rtPeriodLabel(p)) + '</span>'
+      + '<span class="rt-pill rt-pill-cnt">' + sorted.length + ' 篇</span>';
+    html += '</div>';
+    html += '<div class="rt-table-wrap">';
+    html += '<table class="rt-table" onmouseover="rtTableHover(event)" onmouseout="rtTableHoverOut(event)">';
+    // 表头双行：上行机构名，下行 MM-DD（真实发布日期）
+    html += '<thead><tr class="rt-table-head1"><th class="rt-table-corner" data-col="0">字段 \\ 期</th>';
+    sorted.forEach(function (r, i) {
+      html += '<th data-col="' + (i + 1) + '">' + rtEsc(r.institution || "—") + '</th>';
+    });
+    html += '</tr><tr class="rt-table-head2"><th class="rt-table-corner2" data-col="0"></th>';
+    sorted.forEach(function (r, i) {
+      var d = r.publishDate || (r.source && r.source.publishTime) || "";
+      html += '<th class="rt-table-date" data-col="' + (i + 1) + '">' + rtEsc(rtMmDd(d)) + '</th>';
+    });
+    html += '</tr></thead><tbody>';
+    html += rtFieldRowsHTML(sorted);
+    html += '</tbody></table>';
+    html += '</div>'; // rt-table-wrap
+    html += '</div>'; // rt-group
+  });
+  html += '</div>';
+  return html;
+}
+
+// K1：下载研报摘要备份为 Markdown（元数据头 + 原文 rawText）。总是可用（有外链也允许备份）。
 // 入参可为 report 对象或 report.id（按 _rtReportById 解析）。绝不编造：缺字段以「—」占位。
 function rtDownloadDoc(arg) {
   var r = (typeof arg === "object") ? arg : (_rtReportById && _rtReportById[arg]) || null;
@@ -931,9 +1146,9 @@ function rtDownloadDoc(arg) {
   lines.push("**标题**：" + (src.title || "未命名研报"));
   lines.push("**机构**：" + (r.institution || "—"));
   lines.push("**docId**：" + (src.docId || "—"));
-  lines.push("**发布时间**：" + (src.publishTime || "—"));
+  lines.push("**发布时间**：" + (r.publishDate || "—"));
   lines.push("**评级**：" + (r.rating || "—"));
-  var tpStr = (tp.value != null) ? (tp.currency || "") + Number(tp.value).toFixed(2) : "— 未披露";
+  var tpStr = (tp.value != null) ? rtCurSym(tp.currency) + Number(tp.value).toFixed(2) : "— 未披露";
   lines.push("**目标价**：" + tpStr);
   lines.push("**核心观点**：" + ((r.coreView && r.coreView.text) ? r.coreView.text : "—"));
   lines.push("**风险点**：");

@@ -111,6 +111,19 @@ function renderPEChartSVG(series) {
   const lastCY = yC(series[n - 1].close).toFixed(1);
   const tip = '历史PE(TTM) ' + peMin.toFixed(1) + '~' + peMax.toFixed(1) + '，当前 ' + series[n - 1].pe.toFixed(2);
 
+  // 逐月全高命中列（悬停读数）：鼠标在绘图区任意高度时，按横轴月份显示该月全部数据（PE + 价格）
+  const colW = Math.max(2, (W - PL - PR) / (n <= 1 ? 1 : (n - 1)));
+  let colHits = '';
+  series.forEach(function (r, i) {
+    const cx = x(i);
+    let rx = cx - colW / 2;
+    if (rx < PL) rx = PL;
+    if (rx + colW > W - PR) rx = W - PR - colW;
+    colHits += '<rect x="' + rx.toFixed(1) + '" y="' + PT + '" width="' + colW.toFixed(1)
+      + '" height="' + (H - PT - PB) + '" fill="transparent" class="svg-colhit" data-tip="'
+      + peTipAttr(r.date.slice(0, 7) + '\nPE：' + r.pe.toFixed(2) + '\n价格：' + r.close.toFixed(2)) + '"/>';
+  });
+
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" preserveAspectRatio="xMidYMid meet" class="pe-chart-svg">'
     + '<line x1="' + PL + '" y1="' + PT + '" x2="' + PL + '" y2="' + (H - PB) + '" class="pe-grid"/>'
     + '<line x1="' + (W - PR) + '" y1="' + PT + '" x2="' + (W - PR) + '" y2="' + (H - PB) + '" class="pe-grid"/>'
@@ -119,6 +132,7 @@ function renderPEChartSVG(series) {
     + '<polyline points="' + pePts.trim() + '" fill="none" stroke="#e8743b" stroke-width="1.6" data-tip="' + tip + '"/>'
     + '<circle cx="' + lastX + '" cy="' + lastPeY + '" r="3" fill="#e8743b"/>'
     + '<circle cx="' + lastX + '" cy="' + lastCY + '" r="3" fill="#4e9af1"/>'
+    + colHits
     + '</svg>';
 }
 
@@ -425,7 +439,10 @@ function renderTechPE5y(s) {
     + '</div>'
     + '<div class="note">分位 = 5 年月度 PE 中 ≤ 当前 PE 的占比，越低越便宜（≤20% 低估区间；≥80% 高估区间）。'
     + '平均 PE 虚线为 5 年算术平均；当前 vs 平均的偏离度可作估值温度参考。'
-    + '推算口径：年报归母净利润÷总股数得年度EPS，年内线性插值得到每日 EPS，PE = 收盘价 ÷ EPS。仅供参考，非官方历史PE。</div>'
+    + '推算口径：年报归母净利润÷总股数得年度EPS，年内线性插值得到每日 EPS，PE = 收盘价 ÷ EPS。仅供参考，非官方历史PE。'
+    + '数据来源：价格取自实时行情快照（price_history）；ROE 取自真实年报（东方财富，经 /api/fetch_roe 抓取落 MySQL `roe_history`）。</div>'
     + roeNoteHtml
+    + '<div class="mod-refresh-row"><button class="mod-refresh-btn" onclick="refreshModule(\'roe\', \'' + s.symbol + '\', \'' + opEsc((s && s.name) || '') + '\', this)">🔄 刷新ROE</button>'
+    + '<span class="mod-refresh-hint">后端 /api/fetch_roe（东方财富年报ROE重抓）</span></div>'
     + '</div>';
 }

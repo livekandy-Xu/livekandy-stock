@@ -331,7 +331,7 @@ function r2BizNarrative(s, seg, moatStars) {
   var archetype;
   if (topRatio >= 0.7) archetype = '核心主业聚焦型（' + (topName || '单一主业') + ' 占营收 ' + (topRatio * 100).toFixed(0) + '%）';
   else if (topRatio >= 0.45) archetype = '主航道 + 延展型（核心业务占 ' + (topRatio * 100).toFixed(0) + '%）';
-  else archetype = '多元业务组合型（无明显单一主业）';
+  else archetype = '多元业务组合型（主业分散、无单一主导）';
   // 盈利画像
   var profTxt = netMargin != null
     ? (netMargin >= 30 ? '高毛利（净利率 ' + netMargin.toFixed(1) + '%）'
@@ -498,31 +498,55 @@ function r2Consensus(s) {
     var yoy = (prev && prev.profit) ? (d.profit - prev.profit) / prev.profit * 100 : null;
     return { tag: y + 'A', revenue: d.revenue, profit: d.profit, eps: eps, yoy: yoy, actual: true };
   });
-  // 前瞻年份列（待接入）
+  // 前瞻年份列：接真实逐年一致预期（A股同花顺 / 港股经济通，EPS）；净利 = EPS × 总股本（与实际列同口径）；营收逐年无免费源→待接入
+  var symKey = s.symbol || s.id;
   var fwdYears = ['2026E', '2027E', '2028E'];
-  // 仅当最新实际年 < 2025 时，才追加未覆盖年份；否则统一展示 3 个前瞻占位
-  var fwdCols = fwdYears.map(function (y) { return { tag: y, actual: false }; });
+  var fwdYearMap = { '2026E': '2026', '2027E': '2027', '2028E': '2028' };
+  var cf = (typeof CONSENSUS_FORECAST !== 'undefined' && CONSENSUS_FORECAST[symKey]) ? CONSENSUS_FORECAST[symKey] : null;
+  var lastActualProfit = actualCols.length ? actualCols[actualCols.length - 1].profit : null;
+  var fwdCols = fwdYears.map(function (y) {
+    var d = cf && cf[fwdYearMap[y]] ? cf[fwdYearMap[y]] : null;
+    if (!d || d.eps == null) return { tag: y, actual: false, hasData: false };
+    var profit = (shares && d.eps != null) ? d.eps * shares : null;  // 亿（元/A 或 港元/HK）
+    return { tag: y, actual: false, hasData: true, eps: d.eps, profit: profit, inst: d.inst || null };
+  });
+  // 前瞻 YoY：2026E vs 最新实际年；2027E vs 2026E；2028E vs 2027E
+  for (var fi = 0; fi < fwdCols.length; fi++) {
+    if (fwdCols[fi].hasData && fwdCols[fi].profit != null) {
+      var prev = (fi === 0) ? lastActualProfit : (fwdCols[fi - 1].hasData ? fwdCols[fi - 1].profit : null);
+      fwdCols[fi].yoy = (prev != null) ? (fwdCols[fi].profit - prev) / prev * 100 : null;
+    }
+  }
 
   var allCols = actualCols.concat(fwdCols);
-  function cell(v, actual, unit) {
-    if (!actual) return '<td class="r2-td-pending">待接入</td>';
-    if (v == null) return '<td>—</td>';
-    return '<td>' + (unit === '%' ? r2pct(v) : r2f2(v)) + (unit === '亿' ? '亿' : '') + '</td>';
+  // cell：实际列按真实值渲染；前瞻列有数据则渲染（EPS/净利/YoY），营收无免费源走「待接入」
+  function cell2(c, field, unit) {
+    if (c.actual) {
+      var v = c[field];
+      if (v == null) return '<td>—</td>';
+      return '<td>' + (unit === '%' ? r2pct(v) : r2f2(v)) + (unit === '亿' ? '亿' : '') + '</td>';
+    }
+    if (c.hasData && c[field] != null) {
+      return '<td>' + (unit === '%' ? r2pct(c[field]) : r2f2(c[field])) + (unit === '亿' ? '亿' : '') + '</td>';
+    }
+    return '<td class="r2-td-pending">待接入</td>';
   }
   var headCells = allCols.map(function (c) {
-    return '<th class="' + (c.actual ? 'r2-th-actual' : 'r2-th-pending') + '">' + c.tag + '</th>';
+    var cls = c.actual ? 'r2-th-actual' : (c.hasData ? 'r2-th-forecast' : 'r2-th-pending');
+    var sub = (c.hasData && c.inst != null) ? '<div class="r2-th-sub">' + c.inst + '家</div>' : '';
+    return '<th class="' + cls + '">' + c.tag + sub + '</th>';
   }).join('');
   var revRow = '<tr><td class="r2-row-h">营收(亿)</td>' + allCols.map(function (c) {
-    return c.actual ? cell(c.revenue, true, '亿') : cell(null, false);
+    return cell2(c, 'revenue', '亿');
   }).join('') + '</tr>';
   var profRow = '<tr><td class="r2-row-h">净利(亿)</td>' + allCols.map(function (c) {
-    return c.actual ? cell(c.profit, true, '亿') : cell(null, false);
+    return cell2(c, 'profit', '亿');
   }).join('') + '</tr>';
   var epsRow = '<tr><td class="r2-row-h">EPS</td>' + allCols.map(function (c) {
-    return c.actual ? cell(c.eps, true) : cell(null, false);
+    return cell2(c, 'eps');
   }).join('') + '</tr>';
   var yoyRow = '<tr><td class="r2-row-h">净利YoY</td>' + allCols.map(function (c) {
-    return c.actual ? cell(c.yoy, true, '%') : cell(null, false);
+    return cell2(c, 'yoy', '%');
   }).join('') + '</tr>';
 
   // 一致预期摘要：从 hxFacts 研报源探测真实一致预期字段（目标价 / 空间 / 评级），逐条标来源；
@@ -546,71 +570,281 @@ function r2Consensus(s) {
     consHtml = '<div class="r2-consensus-summary">' +
       '<div class="r2-consensus-h">一致预期摘要（真实研报聚合）</div>' +
       '<div class="r2-consensus-kvs">' + tp + up + rating + '</div>' +
-      '<div class="note">目标价 / 预期空间来自研报一致预期聚合（' + repN + ' 份机构研报' + updated + '），评级分布为空时标注「暂无」。前瞻逐年的营收/净利/EPS 预测不在当前数据集中，保留「待接入」。</div>' +
+      '<div class="note">目标价 / 预期空间来自研报一致预期聚合（' + repN + ' 份机构研报' + updated + '）。前瞻逐年 EPS 已接入真实一致预期（A股同花顺 / 港股经济通，截至 ' + (typeof CONSENSUS_FORECAST_ASOF !== 'undefined' ? CONSENSUS_FORECAST_ASOF : '') + '），净利=一致预期EPS×总股本推算；营收逐年无免费源，保留「待接入」。</div>' +
       r2Prov([cSrc]) +
       '</div>';
   }
 
   return '<div class="r2-table-wrap"><table class="r2-table"><thead><tr><th>指标</th>' + headCells + '</tr></thead>' +
     '<tbody>' + revRow + profRow + epsRow + yoyRow + '</tbody></table></div>' +
-    '<div class="note">实际列（A）来自年报真实营收/净利，EPS=净利/总股本，YoY 为同比。前瞻列（E）为分析师逐年营收/净利/EPS 预测，<b>当前数据集未含逐年一致预期，保留「待接入」</b>，绝不编造预测值。接数后由真实预期填充。</div>' +
+    '<div class="note">实际列（A）来自年报真实营收/净利，EPS=净利/总股本，YoY 为同比。前瞻列（E）的 EPS 为真实逐年一致预期（A股同花顺 / 港股经济通，截至 ' + (typeof CONSENSUS_FORECAST_ASOF !== 'undefined' ? CONSENSUS_FORECAST_ASOF : '') + '），净利=一致预期EPS×总股本（推算，与实际列同口径）；<b>营收逐年无免费源，保留「待接入」</b>。一致预期含分析师乐观偏差，仅供参考，不构成投资建议。</div>' +
     consHtml;
 }
 
 // =====================================================================
-// 模块7：财报体检 BEAT/MISS（阶段2 — 实际增速 vs 样本中位，真实代理）
+// 模块7：财报体检 BEAT/MISS（#134/#136 — 年报五类提要 + 季报三大报表 + 双基准）
+// 分析逻辑在 js/report_analysis.js（ReportAnalysis）；本段只负责组装 HTML。
+// 年报：BEAT/MISS 双基准徽章 + 业务发展/行业情况/战略规划/公司治理/资金流向 五类原文提要（原文入口统一归集至底部「财报原文」）。
+// 季报：近 4 季 利润表/现金流量表/资产负债表 关键指标（原文入口统一归集至底部「财报原文」）。
+// 铁律：所有数字来自系统真实数据；抽不到/缺数据走 hxRenderGap（r2Gap）诚实留空，绝不编造。
 // =====================================================================
-function r2EarningsCheck(s) {
-  var six = s.sixgate;
-  var stats = r2Sample();
-  if (!six || (six.revenue_growth == null && six.profit_growth == null)) {
-    return '<div class="note">该个股暂无六关财务（港股或未拉取年报），无法做财报体检。</div>';
-  }
-  var medRg = stats ? r2MedianOf(stats.rg.sorted) : null;
 
-  function judgeCard(label, val, median) {
-    if (val == null) return '<div class="r2-ec-card"><div class="r2-ec-k">' + label + '</div><div class="r2-ec-v">—</div><div class="r2-ec-sub">无数据</div></div>';
-    var delta = (median != null) ? (val - median) : null;
-    var verdict, vcls;
-    if (delta == null) { verdict = '样本中位缺失'; vcls = 'r2-ec-mid'; }
-    else if (delta > 2) { verdict = '超预期'; vcls = 'r2-ec-beat'; }
-    else if (delta < -2) { verdict = '不及预期'; vcls = 'r2-ec-miss'; }
-    else { verdict = '基本持平'; vcls = 'r2-ec-mid'; }
-    return '<div class="r2-ec-card">' +
-      '<div class="r2-ec-k">' + label + '</div>' +
-      '<div class="r2-ec-v ' + (val >= 0 ? 'up' : 'down') + '">' + r2pct(val) + '</div>' +
-      '<div class="r2-ec-sub">样本中位 ' + (median != null ? r2pct(median) : '—') + '</div>' +
-      '<div class="r2-ec-verdict ' + vcls + '">' + verdict + '</div>' +
+// 五类提要顺序与中文标签（与 gen_report_narrative.py SECTION_DEFS 一致）
+var RA_SECTION_ORDER = ['bizDev', 'industry', 'strategy', 'governance', 'capital'];
+var RA_SECTION_LABELS = {
+  bizDev: '业务发展', industry: '行业情况', strategy: '战略规划',
+  governance: '公司治理', capital: '资金流向'
+};
+
+// 单枚 BEAT/MISS 基准徽章
+function raVerdictBadge(label, actual, bench, verdict, sub) {
+  var vcls = verdict === 'beat' ? 'ec-bm-beat' : verdict === 'miss' ? 'ec-bm-miss'
+    : verdict === 'inline' ? 'ec-bm-mid' : 'ec-bm-na';
+  var vtxt = verdict === 'beat' ? '超预期' : verdict === 'miss' ? '不及预期'
+    : verdict === 'inline' ? '基本持平' : '基准缺失';
+  var fmt = function (v) {
+    if (v == null) return '—';
+    return (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
+  };
+  return '<div class="ec-bm-card">' +
+    '<div class="ec-bm-k">' + r2esc(label) + '</div>' +
+    '<div class="ec-bm-v ' + (actual != null && actual >= 0 ? 'up' : 'down') + '">' + fmt(actual) + '</div>' +
+    '<div class="ec-bm-bench">基准 ' + fmt(bench) + '</div>' +
+    '<div class="ec-bm-verdict ' + vcls + '">' + vtxt + '</div>' +
+    (sub ? '<div class="ec-bm-sub">' + r2esc(sub) + '</div>' : '') +
+    '</div>';
+}
+
+// 年报五类关键提要（纯原文摘录）
+function raRenderNarrative(sym) {
+  var nar = (typeof ReportAnalysis !== 'undefined') ? ReportAnalysis.narrative(sym) : null;
+  if (!nar) return r2Gap('REPORT_NARRATIVE', '该股票年报原文尚未归档，五类提要暂不可生成');
+  if (nar.status === 'no_filing') return r2Gap('年报归档', '未检索到该股票年报归档记录');
+  if (nar.status === 'no_text') {
+    var g = (typeof REPORT_NARRATIVE !== 'undefined' && REPORT_NARRATIVE.gaps)
+      ? REPORT_NARRATIVE.gaps[sym] : '';
+    return r2Gap('年报正文', g || '年报已归档但正文不可用（PDF 扫描件 / 乱码 / 解析失败）');
+  }
+  var parts = [];
+  var meta = '';
+  if (nar.title) meta += '《' + r2esc(nar.title) + '》';
+  if (nar.annDate) meta += '（披露 ' + r2esc(nar.annDate) + '）';
+  if (meta) parts.push('<div class="ec-nar-meta">' + meta +
+    (nar.source ? ' · 来源：' + r2esc(nar.source) : '') + '</div>');
+
+  RA_SECTION_ORDER.forEach(function (key) {
+    var sec = nar.sections ? nar.sections[key] : null;
+    var label = RA_SECTION_LABELS[key] || key;
+    var body;
+    if (!sec || sec.status !== 'ok' || !sec.points || !sec.points.length) {
+      var why = sec ? sec.status : 'not_found';
+      body = r2Gap(key, '年报该章节未定位或未归档（' + r2esc(why) + '）');
+    } else {
+      body = (sec.heading ? '<div class="ec-pts-src">原文章节：' + r2esc(sec.heading) + '</div>' : '') +
+        '<ul class="ec-pts">' + sec.points.map(function (p) {
+          return '<li>' + r2esc(p.text) + '</li>';
+        }).join('') + '</ul>';
+    }
+    parts.push('<div class="ec-nc"><div class="ec-nc-h">' + r2esc(label) + '</div>' + body + '</div>');
+  });
+  return parts.join('');
+}
+
+// 近 4 季关键提要（横向对比，派生自三大报表真实数据；缺口诚实留空）
+// 与年报「五类关键提要」呼应：年报是原文摘录，季报是数值轨迹扫描，二者形态不同但都提供「一眼看懂」的速读层。
+function raRenderQuarterlySummary(sym) {
+  var qs = (typeof ReportAnalysis !== 'undefined') ? ReportAnalysis.quarterly(sym, 4) : [];
+  if (!qs.length) return r2Gap('QUARTERLY_FINANCIALS', '该股票季报三大报表数据暂缺');
+
+  function qv(getter) { return qs.map(getter); }
+  var rev = qv(function (q) { return q.revenue_yi; });
+  var revYoy = qv(function (g) { return g.yoy_revenue; });
+  var np = qv(function (q) { return q.net_profit_yi; });
+  var npYoy = qv(function (g) { return g.yoy_profit; });
+  var ocf = qv(function (q) { return q.net_cash_flow_operate_yi; });
+  var fcf = qv(function (q) { return q.free_cash_flow_yi; });
+  var alr = qv(function (q) { return q.asset_liab_ratio; });
+
+  function sum(a) { var s = 0, c = 0; a.forEach(function (v) { if (v != null) { s += v; c++; } }); return c ? s : null; }
+  function chip(p, t, cls) { return '<span class="ec-qchip ' + (cls || '') + '">' + r2esc(p) + ' ' + t + '</span>'; }
+  function yoyChips(arr) {
+    return arr.map(function (y, i) {
+      var p = qs[i] ? (qs[i].label || qs[i].period || '') : '';
+      return chip(p, y == null ? '—' : (y >= 0 ? '+' : '') + y.toFixed(1) + '%', y == null ? 'na' : (y >= 0 ? 'up' : 'down'));
+    });
+  }
+  function valChips(arr) {
+    return arr.map(function (v, i) {
+      var p = qs[i] ? (qs[i].label || qs[i].period || '') : '';
+      return chip(p, v == null ? '—' : v.toFixed(0), v == null ? 'na' : (v >= 0 ? 'up' : 'down'));
+    });
+  }
+  function metricCard(title, latest, latestYoy, chips, cum, cumLabel) {
+    return '<div class="ec-qmetric">' +
+      '<div class="ec-qm-h">' + r2esc(title) + '</div>' +
+      '<div class="ec-qm-val">' + (latest == null ? '—' : latest.toFixed(1)) + '<span class="ec-qm-unit">亿</span></div>' +
+      (latestYoy != null ? '<div class="ec-qm-yoy ' + (latestYoy >= 0 ? 'up' : 'down') + '">单季同比 ' + (latestYoy >= 0 ? '+' : '') + latestYoy.toFixed(1) + '%</div>' : '') +
+      '<div class="ec-qm-traj">' + chips.join('') + '</div>' +
+      (cum != null ? '<div class="ec-qm-cum">' + r2esc(cumLabel || '近4季合计') + ' ' + cum.toFixed(1) + ' 亿</div>' : '') +
       '</div>';
   }
 
-  var card1 = judgeCard('营收增速', six.revenue_growth, medRg);
-  var card2 = judgeCard('净利增速', six.profit_growth, medRg);
-  // #6 显式标注数据基准期：六关增速来自最新年报（annual_financials 最大年份）
-  var ecBaseYear = '';
-  if (s.annual_financials) {
-    var ecYears = Object.keys(s.annual_financials).filter(function (y) { return /^\d{4}$/.test(y); });
-    if (ecYears.length) ecBaseYear = ecYears.sort()[ecYears.length - 1];
-  }
-  var ecPeriodLabel = ecBaseYear
-    ? ('数据基准期：' + ecBaseYear + ' 年报（六关营收/净利增速）')
-    : '数据基准期：最新年报（六关财务）';
-  // 毛利率 / 净利率 一并展示（真实）
-  var qualRows = [];
-  if (six.gross_margin != null) qualRows.push(['毛利率', r2f2(six.gross_margin) + '%']);
-  if (six.net_margin != null) qualRows.push(['净利率', r2f2(six.net_margin) + '%']);
-  // ROE 统一口径（方案 3.4）：走 r2Roe → hxDerive，与「同业对比 / 深入商业分析」同源，
-  // 保证同一基本面页面只出现一个 ROE 值（不再与 sixgate.roe 并存两个口径）
-  var roeU2 = r2Roe(s);
-  if (roeU2.available) qualRows.push(['ROE', r2f2(roeU2.value) + '%']);
-  if (six.ocf_to_profit != null) qualRows.push(['经营现金流/净利', r2f2(six.ocf_to_profit)]);
-  var qualHtml = qualRows.length ? '<div class="r2-ec-qual">' + qualRows.map(function (q) {
-    return '<span class="r2-ec-q"><b>' + q[0] + '</b>' + q[1] + '</span>';
-  }).join('') + '</div>' : '';
+  var cards = [
+    metricCard('单季营收', rev[0], revYoy[0], yoyChips(revYoy), sum(rev), '近4季合计'),
+    metricCard('单季归母净利', np[0], npYoy[0], yoyChips(npYoy), sum(np), '近4季合计'),
+    metricCard('经营现金流净额', ocf[0], null, valChips(ocf), sum(ocf), '近4季合计'),
+    metricCard('自由现金流净额', fcf[0], null, valChips(fcf), sum(fcf), '近4季合计')
+  ];
 
-  return '<div class="r2-ec-period">' + ecPeriodLabel + '</div>' +
-    '<div class="r2-ec-cards">' + card1 + card2 + '</div>' + qualHtml +
-    '<div class="note">「超预期/不及预期」为<b>实际增速 vs allStocks 样本中位数</b>的程序化代理（阈值 ±2pct），<b>非 vs 分析师一致预期</b>：卖方一致预期目前<b>已接入目标价与预期空间</b>（见「一致预期」卡，来自真实研报汇总），但<b>逐年营收 / 净利 / EPS 预测值</b>暂无可用数据源，因此无法据此做真正的「超/不及预期」判定。毛利率/净利率/ROE/现金流为年报真实指标。判定仅供横向比较，不构成买卖建议。</div>';
+  var alrLatest = null;
+  for (var i = 0; i < alr.length; i++) { if (alr[i] != null) { alrLatest = alr[i]; break; } }
+  var alrCard = '<div class="ec-qmetric">' +
+    '<div class="ec-qm-h">资产负债率</div>' +
+    (alrLatest != null
+      ? '<div class="ec-qm-val">' + alrLatest.toFixed(1) + '<span class="ec-qm-unit">%</span></div><div class="ec-qm-cum">单季资产负债表时点值</div>'
+      : '<div class="ec-qm-val">未接入</div><div class="ec-qm-note">单季负债率暂未抓取（时点值，季报口径缺源）</div>') +
+    '</div>';
+
+  var readLine = '单季营收同比 ' + (revYoy[0] == null ? '—' : (revYoy[0] >= 0 ? '+' : '') + revYoy[0].toFixed(1) + '%') +
+    '；单季归母净利同比 ' + (npYoy[0] == null ? '—' : (npYoy[0] >= 0 ? '+' : '') + npYoy[0].toFixed(1) + '%') +
+    '；自由现金流近4季合计 ' + (sum(fcf) == null ? '—' : (sum(fcf) >= 0 ? '+' : '') + sum(fcf).toFixed(0) + ' 亿') + '。';
+
+  var ffCard = raFundFlowCard(sym);
+  return '<div class="ec-qsum">' + cards.join('') + alrCard + ffCard + '</div>' +
+    '<div class="ec-qread">速读：' + r2esc(readLine) + '</div>';
+}
+
+// 主力资金流向卡（市场数据；免费源不可达时诚实留空，绝不编造）
+function raFundFlowCard(sym) {
+  var ff = (typeof FUND_FLOW !== 'undefined' && FUND_FLOW && FUND_FLOW.bySymbol)
+    ? FUND_FLOW.bySymbol[sym] : null;
+  if (!ff || !ff.quarters || !ff.quarters.length) {
+    return '<div class="ec-qmetric"><div class="ec-qm-h">主力资金流向</div>' +
+      '<div class="ec-qm-val">—</div>' +
+      '<div class="ec-qm-note">免费源(akshare 个股资金流)当前环境不可达 / 港股无个股函数，诚实留空</div></div>';
+  }
+  function chip(p, v) {
+    return '<span class="ec-qchip ' + (v == null ? 'na' : (v >= 0 ? 'up' : 'down')) + '">' +
+      r2esc(p) + ' ' + (v == null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(0)) + '</span>';
+  }
+  var qs = ff.quarters;
+  var chips = qs.map(function (q) { return chip(q.label || q.period || '', q.net_yi); });
+  var latest = qs[0] ? qs[0].net_yi : null;
+  return '<div class="ec-qmetric"><div class="ec-qm-h">主力资金流向(近4季净流入)</div>' +
+    '<div class="ec-qm-val">' + (latest == null ? '—' : (latest >= 0 ? '+' : '') + latest.toFixed(0)) +
+    '<span class="ec-qm-unit">亿</span></div>' +
+    '<div class="ec-qm-traj">' + chips.join('') + '</div>' +
+    '<div class="ec-qm-note">数据源：' + r2esc(ff.source || 'akshare 个股资金流') +
+    (ff.asOf ? ' · ' + r2esc(ff.asOf) : '') + '</div></div>';
+}
+
+// 近 4 季三大报表关键指标表
+function raRenderQuarterly(sym) {
+  var qs = (typeof ReportAnalysis !== 'undefined') ? ReportAnalysis.quarterly(sym, 4) : [];
+  if (!qs.length) return r2Gap('QUARTERLY_FINANCIALS', '该股票季报三大报表数据暂缺');
+  var head = '<tr><th>报告期</th><th>营收(亿)</th><th>归母净利(亿)</th>' +
+    '<th>经营现金流</th><th>投资现金流</th><th>筹资现金流</th><th>自由现金流</th><th>资产负债率</th></tr>';
+  var rows = qs.map(function (q) {
+    function cell(v, yoy) {
+      var t = (v == null) ? '—' : (v >= 0 ? '+' : '') + v.toFixed(1);
+      var y = (yoy == null) ? '' :
+        '<span class="ec-yoy ' + (yoy >= 0 ? 'up' : 'down') + '">' + (yoy >= 0 ? '+' : '') + yoy.toFixed(1) + '%</span>';
+      return '<td>' + t + (y ? ' ' + y : '') + '</td>';
+    }
+    return '<tr>' +
+      '<td class="ec-q-period">' + r2esc(q.label || q.period || '') + '</td>' +
+      cell(q.revenue_yi, q.yoy_revenue) +
+      cell(q.net_profit_yi, q.yoy_profit) +
+      cell(q.net_cash_flow_operate_yi) +
+      cell(q.net_cash_flow_invest_yi) +
+      cell(q.net_cash_flow_finance_yi) +
+      cell(q.free_cash_flow_yi) +
+      '<td>' + (q.asset_liab_ratio == null ? '—' : q.asset_liab_ratio.toFixed(1) + '%') + '</td>' +
+      '</tr>';
+  }).join('');
+  return '<div class="ec-qtable-wrap"><table class="ec-qtable"><thead>' + head + '</thead><tbody>' + rows +
+    '</tbody></table>' +
+    '<div class="note">季报三大报表关键指标来自 QUARTERLY_FINANCIALS（数值来源：新浪单季利润表（营收/净利）+ akshare 东财现金流量表（现金流/FCF）；原始定期报告归集于底部「财报原文 · 巨潮/港交所法定披露」）。' +
+    '经营 / 投资 / 筹资现金流与自由现金流单位：亿元；资产负债率取自单季资产负债表。营收 / 净利同比为单季 vs 去年同期。' +
+    '诚实降级：资产负债率(A股) 已按报告期回填（同花顺合并报表 负债合计÷资产合计，来源 akshare stock_financial_debt_ths，时点快照）；<b>港股暂无可靠免费按季源，保持「—」</b>；<b>港股部分报告期</b>的现金流 / 自由现金流无源亦显示「—」；以上均不编造占位。</div></div>';
+}
+
+// 原文入口（披露页 / 定期报告归档直链）已统一归集至基本面底部「财报原文」（fundFilingsBox），
+// 财报体检卡不再重复注入，避免堆叠拥挤。
+
+function r2EarningsCheck(s) {
+  // 整体包 try/catch：任何子模块异常都降级为诚实占位，绝不让整卡消失
+  // （标题由 rsRenderSubset 统一加，本函数只返回 body + note，避免双重 section-title）。
+  try {
+    var sym = s.symbol;
+    var ra = (typeof ReportAnalysis !== 'undefined') ? ReportAnalysis : null;
+    var bm = { hasData: false };
+    try { if (ra) bm = ra.beatMiss(s) || { hasData: false }; } catch (e) { bm = { hasData: false }; }
+    // BEAT/MISS 双基准徽章（需六关财务；缺 sixgate 时仅展示年报原文提要）
+    var badges = '';
+    var baseLabel;
+    if (bm.hasData) {
+      if (bm.consensus) {
+        badges += raVerdictBadge('净利 vs 一致预期', bm.actualProf, bm.consensus.value, bm.consensus.verdict,
+          '一致预期 ' + (bm.consensus.source || '') + (bm.consensus.asOf ? ' · ' + bm.consensus.asOf : ''));
+      } else {
+        badges += raVerdictBadge('净利 vs 一致预期', bm.actualProf, null, 'na', '一致预期暂无');
+      }
+      if (bm.profitMedian) {
+        badges += raVerdictBadge('净利 vs 全样本中位', bm.actualProf, bm.profitMedian.value, bm.profitMedian.verdict,
+          '样本 n=' + bm.profitMedian.n);
+      }
+      if (bm.revenueMedian) {
+        badges += raVerdictBadge('营收 vs 全样本中位', bm.actualRev, bm.revenueMedian.value, bm.revenueMedian.verdict,
+          '样本 n=' + bm.revenueMedian.n);
+      }
+      baseLabel = bm.baseYear ? ('数据基准期：' + bm.baseYear + ' 年报') : '数据基准期：最新年报';
+    } else {
+      baseLabel = 'BEAT/MISS 需六关财务（本股暂缺），以下仅展示年报原文提要 + 季报三大报表';
+    }
+
+    var annualHtml =
+      (bm.hasData ? '<div class="ec-bm">' + badges + '</div>' : '') +
+      '<div class="ec-base">' + baseLabel + '</div>' +
+      '<div class="ec-sec-title">年报五类关键提要（原文摘录）</div>' +
+      raRenderNarrative(sym);
+
+    var quarterHtml =
+      '<div class="ec-sec-title">近 4 季关键提要（横向对比）</div>' +
+      raRenderQuarterlySummary(sym) +
+      '<div class="ec-sec-title">近 4 季三大报表关键指标（明细）</div>' +
+      raRenderQuarterly(sym);
+
+    var body =
+      '<div class="ec-tabs">' +
+        '<button type="button" class="ec-tab ec-tab-active" data-ec="annual" onclick="r2EcTab(\'annual\')">年报</button>' +
+        '<button type="button" class="ec-tab" data-ec="quarter" onclick="r2EcTab(\'quarter\')">季报(近4)</button>' +
+      '</div>' +
+      '<div id="ecAnnual" class="ec-pane ec-pane-active">' + annualHtml + '</div>' +
+      '<div id="ecQuarterly" class="ec-pane">' + quarterHtml + '</div>';
+
+    var note = '「超预期/不及预期」为<b>双基准</b>判定（阈值 ±2pct）：① 实际净利增速 vs 分析师一致预期' +
+      '（ANALYST_FORECASTS，真实研报聚合）；② 实际净利 / 营收增速 vs 全样本中位数（allStocks 六关）。' +
+      '年报五类提要为年报原文逐句摘录（不改写），抽不到的章节诚实留空；季报三大报表来自 QUARTERLY_FINANCIALS。' +
+      '仅供横向比较，不构成买卖建议。';
+    // 返回 body + note（标题由 rsRenderSubset 统一加），避免双重 section-title；
+    // 数据源缺失均走 r2Gap 诚实占位，整卡永远可见。
+    return body + '<div class="note">' + note + '</div>';
+  } catch (e) {
+    // 兜底：即便内部任意子渲染异常，也返回可见占位而非抛错令 rsRenderSubset 降级为「模块渲染失败」无标题。
+    return '<div class="note">财报体检模块渲染发生异常，已降级展示：' + r2esc(e && e.message ? e.message : String(e)) + '</div>';
+  }
+}
+
+// 年报 / 季报 分段切换（全局，供 onclick 调用）
+function r2EcTab(which) {
+  var tabs = document.querySelectorAll('.ec-tab');
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].classList.toggle('ec-tab-active', tabs[i].getAttribute('data-ec') === which);
+  }
+  var a = document.getElementById('ecAnnual'), q = document.getElementById('ecQuarterly');
+  if (a) a.classList.toggle('ec-pane-active', which === 'annual');
+  if (q) q.classList.toggle('ec-pane-active', which === 'quarter');
 }
 
 // =====================================================================

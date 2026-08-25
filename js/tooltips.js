@@ -16,7 +16,10 @@
     '.svg-tip b{color:#F6C453;font-weight:700;}',
     '.svg-tip .tip-k{color:#C9C2B4;margin-right:4px;}',
     // 让带 data-tip 的元素在悬浮时给出轻微反馈（光标）
-    '[data-tip]{cursor:help;}'
+    '[data-tip]{cursor:help;}',
+    // 全高列命中矩形（各图表按横轴逐点平铺的悬停读数列）：悬浮高亮整列
+    '.svg-colhit{transition:fill .1s;}',
+    '.svg-colhit:hover{fill:rgba(246,196,83,.16);}'
   ].join('');
   var style = document.createElement('style');
   style.setAttribute('data-tooltips', '1');

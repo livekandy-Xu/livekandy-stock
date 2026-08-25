@@ -3,7 +3,7 @@
 // 口径：ratio = (融资余额 + 融券余额) / (沪流通市值 + 深流通市值) * 100(%)；未含北交所（量级可忽略）。
 const MARKET_MARGIN_DATA = {
   "meta": {
-    "generatedAt": "2026-08-04T13:30:27",
+    "generatedAt": "2026-08-11T01:52:04",
     "source": "akshare stock_margin_account_info + stock_sse_deal_daily + stock_szse_summary",
     "sampling": "month-end · 近36个月",
     "unit": "亿元"

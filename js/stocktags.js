@@ -7,14 +7,25 @@ const STOCK_TAG_KEY = 'stockinsight_stock_tags';
 
 function loadStockTagsMap() {
   try {
-    const raw = localStorage.getItem(STOCK_TAG_KEY);
+    const raw = stateGet(STOCK_TAG_KEY);
     const obj = raw ? JSON.parse(raw) : {};
     return (obj && typeof obj === 'object') ? obj : {};
   } catch (e) { return {}; }
 }
 
 function saveStockTagsMap(obj) {
-  try { localStorage.setItem(STOCK_TAG_KEY, JSON.stringify(obj || {})); return true; }
+  try {
+    const next = obj || {};
+    // 防御性保护：若本次要写入的是空对象 {}，但当前内存态已有非空合法标签数据，
+    // 则不覆盖（避免坏值清洗/旧会话 {} 经全量 push 把真实标签清空——此前已多次发生）。
+    if (Object.keys(next).length === 0) {
+      const cur = stateGet(STOCK_TAG_KEY);
+      let curObj = null;
+      try { const p = cur ? JSON.parse(cur) : null; curObj = (p && typeof p === 'object' && !Array.isArray(p)) ? p : null; } catch (e) { curObj = null; }
+      if (curObj && Object.keys(curObj).length > 0) return true; // 保留已有真实数据，跳过本次空写
+    }
+    stateSet(STOCK_TAG_KEY, JSON.stringify(next)); return true;
+  }
   catch (e) { return false; }
 }
 
@@ -25,14 +36,14 @@ const STOCK_TAG_VOCAB_KEY = 'stockinsight_tag_vocab';
 
 function getStockTagVocab() {
   try {
-    const raw = localStorage.getItem(STOCK_TAG_VOCAB_KEY);
+    const raw = stateGet(STOCK_TAG_VOCAB_KEY);
     const arr = raw ? JSON.parse(raw) : [];
     return Array.isArray(arr) ? arr : [];
   } catch (e) { return []; }
 }
 
 function saveStockTagVocab(arr) {
-  try { localStorage.setItem(STOCK_TAG_VOCAB_KEY, JSON.stringify(arr || [])); return true; }
+  try { stateSet(STOCK_TAG_VOCAB_KEY, JSON.stringify(arr || [])); return true; }
   catch (e) { return false; }
 }
 

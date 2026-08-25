@@ -52,10 +52,9 @@
       { date: '2026-07-12', type: '重大合同', title: '公布股份回购方案（≤5亿元）', severity: 'mid' },
       { date: '2026-06-20', type: '业绩', title: '海外扩张进度低于指引', severity: 'mid' }
     ],
-    celebrity_quotes: [
-      { name: '某价值派投资人（示例）', title: '长期持有者', quote: '分众的生意模式简单，楼宇点位有护城河，当前价格的安全边际让我愿意慢慢买。', date: '2026-07-08', sentiment: '利好' },
-      { name: '某消费行业分析师（示例）', title: '跟踪卖方', quote: '广告是强周期，别把周期复苏当成长，仓位要留有余地。', date: '2026-06-25', sentiment: '中性' }
-    ]
+    // celebrity_quotes 已清空：假「（示例）」样本数据按 PRD 拍板 Q4 移除，结构保留。
+    // 真实来源改为 key_persons（关键人物）+ exec_remarks（新闻提及）+ 用户自录（celebrity.js）。
+    celebrity_quotes: []
   };
 
   // ---------- 中国平安 601318.SH ----------
@@ -78,10 +77,8 @@
       { date: '2026-07-07', type: '业绩', title: '提升分红比例公告', severity: 'mid' },
       { date: '2026-06-29', type: '监管', title: '偿付能力评级稳健披露', severity: 'mid' }
     ],
-    celebrity_quotes: [
-      { name: '某险资配置负责人（示例）', title: '长期机构', quote: '低估值 + 高股息 + 改革兑现，平安是组合里少有的压舱石。', date: '2026-07-06', sentiment: '利好' },
-      { name: '某雪球大V（示例）', title: '个人投资者', quote: '拿着收息就行，别指望它变成长股，预期管理好就不慌。', date: '2026-06-30', sentiment: '中性' }
-    ]
+    // celebrity_quotes 已清空（假样本已移除，结构保留）
+    celebrity_quotes: []
   };
 
   // ---------- 阳光电源 300274.SZ ----------
@@ -104,10 +101,8 @@
       { date: '2026-07-04', type: '业绩', title: '产业链降价引发盈利担忧', severity: 'mid' },
       { date: '2026-06-12', type: '重大合同', title: '央企框架采购协议', severity: 'mid' }
     ],
-    celebrity_quotes: [
-      { name: '某新能源研究员（示例）', title: '行业专家', quote: '储能是未来三年最确定的赛道之一，阳光的海外执行力是关键。', date: '2026-07-05', sentiment: '利好' },
-      { name: '某趋势交易者（示例）', title: '个人投资者', quote: '波动太大，我是做波段，不拿长线。', date: '2026-06-22', sentiment: '中性' }
-    ]
+    // celebrity_quotes 已清空（假样本已移除，结构保留）
+    celebrity_quotes: []
   };
 
   // ---------- 比亚迪 002594.SZ ----------
@@ -130,10 +125,8 @@
       { date: '2026-07-13', type: '业绩', title: '上半年销量高增', severity: 'mid' },
       { date: '2026-06-27', type: '监管', title: '欧盟关税终裁', severity: 'mid' }
     ],
-    celebrity_quotes: [
-      { name: '某科技投资人（示例）', title: '长期多头', quote: '比亚迪是中国制造升级的缩影，我把它当核心持仓。', date: '2026-07-09', sentiment: '利好' },
-      { name: '某价值派投资人（示例）', title: '谨慎派', quote: '好公司也要好价格，现在不便宜，我等回调。', date: '2026-06-28', sentiment: '中性' }
-    ]
+    // celebrity_quotes 已清空（假样本已移除，结构保留）
+    celebrity_quotes: []
   };
 
   // ---------- 伊利股份 600887.SH ----------
@@ -153,9 +146,8 @@
     events: [
       { date: '2026-06-18', type: '业绩', title: '中期分红通过', severity: 'mid' }
     ],
-    celebrity_quotes: [
-      { name: '某消费基金经理（示例）', title: '机构', quote: '伊利是弱市里的防御选择，分红比故事重要。', date: '2026-07-02', sentiment: '利好' }
-    ]
+    // celebrity_quotes 已清空（假样本已移除，结构保留）
+    celebrity_quotes: []
   };
 
   // ---------- 阿里巴巴 09988.HK ----------
@@ -176,9 +168,8 @@
       { date: '2026-07-12', type: '业绩', title: '阿里云 AI 需求强劲', severity: 'mid' },
       { date: '2026-06-25', type: '监管', title: '减持传闻扰动', severity: 'mid' }
     ],
-    celebrity_quotes: [
-      { name: '某中概观察者（示例）', title: '个人投资者', quote: '阿里是被错杀的优质资产，云业务起来就是拐点。', date: '2026-07-04', sentiment: '利好' }
-    ]
+    // celebrity_quotes 已清空（假样本已移除，结构保留）
+    celebrity_quotes: []
   };
 
   if (typeof window !== 'undefined') window.OPINION_DATA = D;

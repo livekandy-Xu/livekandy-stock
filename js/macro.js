@@ -28,11 +28,11 @@ function getMacroData() {
 
 function loadMacroPersisted() {
   try {
-    const m = JSON.parse(localStorage.getItem(MACRO_MANUAL_KEY) || '[]');
+    const m = JSON.parse(stateGet(MACRO_MANUAL_KEY) || '[]');
     if (Array.isArray(m)) macroManualEvents = m;
   } catch (e) { macroManualEvents = []; }
   try {
-    const s = JSON.parse(localStorage.getItem(MACRO_SUB_KEY) || '{}');
+    const s = JSON.parse(stateGet(MACRO_SUB_KEY) || '{}');
     if (s && typeof s === 'object') macroCalSubs = s;
   } catch (e) { macroCalSubs = {}; }
 }
@@ -203,10 +203,10 @@ function renderMacroCategory() {
   else if (macroCat === 'global') root.innerHTML = renderGlobalMacro();
   else if (macroCat === 'observe') root.innerHTML = renderObserve();
   else root.innerHTML = renderPolicyEvents();
-  // 上下文笔记：宏观视图挂模块入口（观察指标 tab 内巴菲特卡单独归 buffett）
-  setTimeout(function () { noteDecorateMacroView(macroCat); }, 0);
-  // 板块说明：宏观视图卡片标题注入「📖 说明」入口（与写笔记并排）
-  setTimeout(function () { decorateSectionExplainMacro(macroCat); }, 0);
+  // 上下文笔记：宏观视图挂卡片级「📝」徽标（模块级 rail 在此跳过，避免与卡片级重复）
+  setTimeout(function () { noteDecorateMacroView(macroCat, true); }, 0);
+  // 板块说明：宏观视图卡片标题注入「📖 说明」入口（模块级 rail 在此跳过）
+  setTimeout(function () { decorateSectionExplainMacro(macroCat, true); }, 0);
 }
 
 // ---- 中国宏观 ----
@@ -244,8 +244,9 @@ function renderGlobalMacro() {
   return html;
 }
 
-function panelCard(title, inner) {
-  return '<div class="panel-card"><div class="panel-card-title">' + escapeHTML(title) + '</div>' + (inner || '') + '</div>';
+function panelCard(title, inner, actionHTML) {
+  var action = actionHTML ? '<div class="panel-card-action">' + actionHTML + '</div>' : '';
+  return '<div class="panel-card"><div class="panel-card-title">' + escapeHTML(title) + action + '</div>' + (inner || '') + '</div>';
 }
 
 // ============= 指标卡区（sparkline + 当前值/前值/同比 + 更新蓝点） =============
@@ -281,6 +282,7 @@ function renderIndicatorSection(indicators, title, region) {
     html += '</div>';
   });
 
+  html += '<div class="src-note">数据来源：<b>国家统计局 / 央行 / 海关总署 等公开宏观指标</b>，基线为静态样本（<code>macro_data.js</code>，已整理至最近可得月份）；点击页内「刷新数据」按钮触发 <code>/api/fetch_macro</code>（akshare）拉取实时值并覆盖当前值/前值/趋势。未刷新时显示静态样本，非实时。</div>';
   html += '</div>';
   return html;
 }
@@ -648,7 +650,7 @@ function renderManualEntryForm() {
       '<input id="meTags" class="macro-input" placeholder="关联行业/个股标签(逗号分隔)" />' +
     '</div>' +
     '<button class="refresh-btn" style="background:#2f7ed8" onclick="addManualMacroEvent()">添加事件</button>' +
-    '<span class="macro-form-hint">手动事件将保存在本地（localStorage），刷新后仍保留。</span>' +
+    '<span class="macro-form-hint">手动事件将保存到您的账户（服务端），联网后刷新仍保留。</span>' +
   '</div>';
 }
 
@@ -665,7 +667,7 @@ function addManualMacroEvent() {
   }
   const tags = tagsRaw.split(/[,，]/).map(function (t) { return t.trim(); }).filter(Boolean);
   macroManualEvents.unshift({ title: title.trim(), date: date, summary: summary.trim(), impact: impact, tags: tags });
-  try { localStorage.setItem(MACRO_MANUAL_KEY, JSON.stringify(macroManualEvents)); } catch (e) {}
+  try { stateSet(MACRO_MANUAL_KEY, JSON.stringify(macroManualEvents)); } catch (e) {}
   // 重渲染事件 Tab
   macroCat = 'events';
   renderMacroCategory();
@@ -697,7 +699,7 @@ function renderEconomicCalendar(list) {
 function subscribeCalItem(id) {
   if (macroCalSubs[id]) delete macroCalSubs[id];
   else macroCalSubs[id] = true;
-  try { localStorage.setItem(MACRO_SUB_KEY, JSON.stringify(macroCalSubs)); } catch (e) {}
+  try { stateSet(MACRO_SUB_KEY, JSON.stringify(macroCalSubs)); } catch (e) {}
   renderMacroCategory();
 }
 

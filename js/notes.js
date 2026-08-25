@@ -7,6 +7,7 @@
 const NOTE_TYPE_STOCK = 'stock';
 const NOTE_TYPE_MARKET = 'market';   // 大势判断
 const NOTE_TYPE_THOUGHT = 'thought'; // 投资感想
+const NOTE_TYPE_TRACKING = 'tracking'; // 跟踪清单（事件追踪面板用户自建的待验证命题）
 const NOTE_TAG_BUY = 'buy';
 const NOTE_TAG_SELL = 'sell';
 const NOTE_STORE_KEY = 'stockinsight_notes';
@@ -117,7 +118,7 @@ let notesReturnTo = null;             // 从个股详情进入时，返回目标
 // ---------- 持久化 ----------
 function loadNotes() {
   try {
-    const raw = localStorage.getItem(NOTE_STORE_KEY);
+    const raw = stateGet(NOTE_STORE_KEY);
     const arr = raw ? JSON.parse(raw) : [];
     return Array.isArray(arr) ? arr : [];
   } catch (e) { return []; }
@@ -125,7 +126,7 @@ function loadNotes() {
 
 function saveNotes(notes) {
   try {
-    localStorage.setItem(NOTE_STORE_KEY, JSON.stringify(notes || []));
+    stateSet(NOTE_STORE_KEY, JSON.stringify(notes || []));
     return true;
   } catch (e) { return false; }
 }
@@ -359,6 +360,7 @@ function noteGenId() {
 function noteTypeLabel(n) {
   if (n.type === NOTE_TYPE_STOCK) return '📈 ' + (n.stockName || n.symbol || '个股');
   if (n.type === NOTE_TYPE_MARKET) return '🌐 大势判断';
+  if (n.type === NOTE_TYPE_TRACKING) return '🎯 跟踪清单';
   return '💡 投资感想';
 }
 
@@ -404,6 +406,7 @@ function showNotes(filterSymbol, filterModule, keyword) {
         '<option value="__all__">全部笔记</option>' +
         '<option value="market">大势判断</option>' +
         '<option value="thought">投资感想</option>' +
+        '<option value="tracking">跟踪清单</option>' +
         '<optgroup label="具体股票">' + stockOpts + '</optgroup>' +
       '</select>' +
       '<input type="search" class="note-search-input" id="noteSearchInput" ' +
@@ -464,6 +467,7 @@ function renderNotesList() {
   if (f && f !== '__all__') {
     if (f === NOTE_TYPE_MARKET) filtered = filtered.filter(n => n.type === NOTE_TYPE_MARKET);
     else if (f === NOTE_TYPE_THOUGHT) filtered = filtered.filter(n => n.type === NOTE_TYPE_THOUGHT);
+    else if (f === NOTE_TYPE_TRACKING) filtered = filtered.filter(n => n.type === NOTE_TYPE_TRACKING);
     else filtered = filtered.filter(n => n.type === NOTE_TYPE_STOCK && n.symbol === f);
   }
 
@@ -491,6 +495,7 @@ function renderNotesList() {
 }
 
 function noteCardHTML(n) {
+  if (n.type === NOTE_TYPE_TRACKING) return trackCardHTML(n);
   const tagHTML = (n.type === NOTE_TYPE_STOCK && n.tag)
     ? '<span class="note-tag ' + n.tag + '">' + (n.tag === NOTE_TAG_BUY ? '买' : '卖') + '</span>'
     : '';
@@ -514,6 +519,34 @@ function noteCardHTML(n) {
     '<div class="note-actions">' +
       '<span class="note-link" onclick="noteShowEditor(\'' + n.id + '\', null)">编辑</span>' +
       '<span class="note-link" onclick="noteJumpToContext(\'' + n.id + '\')">跳转</span>' +
+      '<span class="note-link del" onclick="deleteNote(\'' + n.id + '\')">删除</span>' +
+    '</div>' +
+  '</div>';
+}
+
+// 跟踪清单卡片（事件追踪面板用户自建的待验证命题）：结构化展示目标/到期季度/来源/状态
+function trackCardHTML(n) {
+  const status = n.status || '待验证';
+  const statusCls = status === '达成' ? 'green' : (status === '未达成' ? 'red' : 'blue');
+  const ts = n.updatedAt || n.createdAt || 0;
+  const d = new Date(ts);
+  const dateStr = isNaN(d.getTime()) ? '' :
+    (d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()));
+  const meta = [];
+  if (n.target) meta.push('<span class="track-chip">目标 ' + noteEscape(n.target) + '</span>');
+  if (n.dueQuarter) meta.push('<span class="track-chip">' + noteEscape(n.dueQuarter) + '</span>');
+  if (n.source) meta.push('<span class="track-chip">来源 ' + noteEscape(n.source) + '</span>');
+  return '<div class="note-card track-card">' +
+    '<div class="note-card-head">' +
+      '<span class="note-type-badge tracking">🎯 跟踪清单</span>' +
+      (n.stockName ? '<span class="note-module-badge">' + noteEscape(n.stockName) + '</span>' : '') +
+      (dateStr ? '<span class="note-date">' + dateStr + '</span>' : '') +
+    '</div>' +
+    (meta.length ? '<div class="note-tags">' + meta.join('') + '</div>' : '') +
+    '<div class="note-body">' + noteEscape(n.content || '').replace(/\n/g, '<br>') + '</div>' +
+    '<div class="note-actions">' +
+      '<span class="note-link track-status-link ' + statusCls + '" onclick="cycleTrackStatus(\'' + n.id + '\')">状态：' + status + '</span>' +
+      '<span class="note-link" onclick="openTrackingEditor(\'' + n.id + '\')">编辑</span>' +
       '<span class="note-link del" onclick="deleteNote(\'' + n.id + '\')">删除</span>' +
     '</div>' +
   '</div>';
@@ -1181,7 +1214,7 @@ function noteDecorateDetailTab(tab) {
   if (!pane) return;
   const symbol = noteCurrentSymbol();
   // 板块默认 module（卡片级 note 的 module 前缀）：tech / fund / sent
-  const defaultMod = (tab === 'tech') ? 'tech' : (tab === 'fund') ? 'fund' : 'sent';
+  const defaultMod = (tab === 'tech') ? 'tech' : (tab === 'fund') ? 'fund' : (tab === 'event') ? 'event' : 'sent';
   const cards = pane.querySelectorAll('.panel-card, .section-box');
   if (!cards) return;
   cards.forEach(function (card) {
@@ -1204,11 +1237,14 @@ function noteDecorateDetailTab(tab) {
 }
 
 // 宏观视图（按分类装饰：观察指标 tab 内巴菲特卡单独归 buffett）
-function noteDecorateMacroView(category) {
+// skipRail=true 时只注入卡片级「📝」徽标，不注入模块级「📝 写笔记」rail
+// （宏观经济四个 tab 顶部模块级 rail 经用户反馈为冗余，由 js/macro.js 调用时传入 true 跳过）。
+// 其他全局视图（个股详情/美国政策/名人/总览等）仍走默认 skipRail=false，保留模块级 rail。
+function noteDecorateMacroView(category, skipRail) {
   const root = document.getElementById('macro-category-root');
   if (!root) return;
   if (category === 'observe') {
-    injectNoteModuleRail(root, 'observe', '');
+    if (!skipRail) injectNoteModuleRail(root, 'observe', '');
     const cards = root.querySelectorAll('.panel-card');
     if (cards) cards.forEach(function (card) {
       if (card.querySelector('.note-card-badge')) return;
@@ -1220,7 +1256,7 @@ function noteDecorateMacroView(category) {
       injectNoteContextInto(card, mod, '');
     });
   } else {
-    injectNoteModuleRail(root, 'macro', '');
+    if (!skipRail) injectNoteModuleRail(root, 'macro', '');
     const cards = root.querySelectorAll('.panel-card');
     if (cards) cards.forEach(function (card) {
       if (card.querySelector('.note-card-badge')) return;

@@ -56,7 +56,7 @@ function hxIsProvEnabled() {
   if (_hxProvEnabled !== null) return _hxProvEnabled;
   let v = true;
   try {
-    const raw = localStorage.getItem(HX_PROV_STORE_KEY);
+    const raw = stateGet(HX_PROV_STORE_KEY);
     if (raw === '0' || raw === 'false') v = false;
   } catch (e) { v = true; }
   _hxProvEnabled = v;
@@ -72,7 +72,7 @@ function hxIsProvEnabled() {
 function hxSetProvEnabled(on) {
   const v = !!on;
   _hxProvEnabled = v;
-  try { localStorage.setItem(HX_PROV_STORE_KEY, v ? '1' : '0'); } catch (e) { /* 隐私模式忽略 */ }
+  try { stateSet(HX_PROV_STORE_KEY, v ? '1' : '0'); } catch (e) { /* 隐私模式忽略 */ }
   hxProvApplyBodyClass();
   try {
     if (typeof document !== 'undefined' && document.dispatchEvent) {

@@ -1,0 +1,65 @@
+# StockInsight 容器编排
+#
+# 本地启动（默认，仅 app 服务）：
+#   docker compose up -d --build
+#   # 访问 http://localhost:8090/prototype.html
+#
+# 公网 HTTPS（可选，需自备域名 + 80/443 可达）：
+#   SI_DOMAIN=stock.example.com docker compose --profile public up -d
+#
+# 数据持久化：
+#   - appdata 命名卷 → /app/data（stockinsight.db 账号库 + user_data.json 用户数据）
+#   - 代码目录 /app 为只读镜像层，容器重建不丢用户数据
+#   - 抓取产物 js/live_financials.js 等落在镜像层，重建后需重新抓取（见 DEPLOY.md）
+
+services:
+  app:
+    build: .
+    image: stockinsight:latest
+    container_name: stockinsight
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      # 服务端口（覆盖 .env 中可能存在的 PORT）
+      PORT: "8090"
+      # 持久化路径指向 named volume（代码层已支持 STOCKINSIGHT_* 环境变量 override）
+      STOCKINSIGHT_DB: "/app/data/stockinsight.db"
+      STOCKINSIGHT_USER_DATA: "/app/data/user_data.json"
+      # 公网时改为 "1"，使会话 Cookie 带 Secure（HTTPS 必需）
+      DEPLOY_PUBLIC: "${DEPLOY_PUBLIC:-0}"
+    # 宿主 .env 注入 LLM 配置（API key 不入库，必须由服务端加载）。缺失也不报错。
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - appdata:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8090/api/health').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  # 可选公网 HTTPS。启用：docker compose --profile public up -d
+  caddy:
+    image: caddy:2
+    profiles: ["public"]
+    container_name: stockinsight-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SI_DOMAIN: "${SI_DOMAIN:-localhost}"
+    volumes:
+      - ./deploy/Caddyfile.docker:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  appdata:
+  caddy_data:
+  caddy_config:

@@ -5,10 +5,34 @@ function renderStockList() {
   // Sort stocks by current sort config (stored in window._sortConfig)
   // Tag filter (stored in window._tagFilter): '__all__' | '__none__' | <tag>
   const tf = (typeof window._tagFilter !== 'undefined' && window._tagFilter) ? window._tagFilter : '__all__';
+
+  // P0-2 渲染计算缓存：标签(getTagsForStock 每次 loadNotes 解析全部笔记 JSON)、
+  // 套利空间(getArbSpacePct 触发六关计算)、数据状态(validateStockData)在「标签筛选 +
+  // 排序 comparator + 行渲染」三阶段被反复调用（排序 O(n log n) 次比较，每次都可能重复
+  // 触发昂贵计算）。此处按 symbol 一次性预计算并缓存，同一轮渲染内统一读缓存，
+  // 避免重复解析/计算，显著降低 68 只自选的渲染耗时。
+  const tagCache = new Map();
+  const arbCache = new Map();
+  const statusCache = new Map();
+  const cachedTags = (sym) => {
+    if (!tagCache.has(sym)) tagCache.set(sym, getTagsForStock(sym));
+    return tagCache.get(sym);
+  };
+  const cachedArb = (s) => {
+    const sym = s.symbol;
+    if (!arbCache.has(sym)) arbCache.set(sym, getArbSpacePct(s));
+    return arbCache.get(sym);
+  };
+  const cachedStatus = (s) => {
+    const sym = s.symbol;
+    if (!statusCache.has(sym)) statusCache.set(sym, validateStockData(s));
+    return statusCache.get(sym);
+  };
+
   let base = [...allStocks];
   if (tf !== '__all__') {
     base = base.filter(s => {
-      const ts = getTagsForStock(s.symbol);
+      const ts = cachedTags(s.symbol);
       if (tf === '__none__') return ts.length === 0;
       return ts.indexOf(tf) >= 0;
     });
@@ -28,9 +52,9 @@ function renderStockList() {
       case 'mc': va = a.total_market_cap_yi; vb = b.total_market_cap_yi; break;
       case 'buydev': va = (a.buy_price - a.current_price) / a.current_price; vb = (b.buy_price - b.current_price) / b.current_price; break;
       case 'selldev': va = (a.sell_price - a.current_price) / a.current_price; vb = (b.sell_price - b.current_price) / b.current_price; break;
-      case 'arb': va = getArbSpacePct(a); vb = getArbSpacePct(b); va = va == null ? -1e9 : va; vb = vb == null ? -1e9 : vb; break;
+      case 'arb': va = cachedArb(a); vb = cachedArb(b); va = va == null ? -1e9 : va; vb = vb == null ? -1e9 : vb; break;
       case 'tag': {
-        const ta = getTagsForStock(a.symbol), tb = getTagsForStock(b.symbol);
+        const ta = cachedTags(a.symbol), tb = cachedTags(b.symbol);
         const ha = ta.length > 0, hb = tb.length > 0;
         if (ha !== hb) return sc.asc ? (ha ? -1 : 1) : (ha ? 1 : -1);
         const fa = ta[0] || '', fb = tb[0] || '';
@@ -43,13 +67,13 @@ function renderStockList() {
   
   const rows = sorted.map(s => {
     const curr = s.current_price;
-    const stockTags = getTagsForStock(s.symbol);
+    const stockTags = cachedTags(s.symbol);
     const change = curr - s.prev_close;
     const changePct = s.prev_close > 0 ? change / s.prev_close * 100 : 0;
     const cls = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
     const sign = change > 0 ? '+' : '';
     
-    const v = validateStockData(s);
+    const v = cachedStatus(s);
     const ds = getDataStatusLabel(v.score);
     
     const buyDevPct = curr > 0 ? (s.buy_price - curr) / curr * 100 : 0;
@@ -67,7 +91,7 @@ function renderStockList() {
     const isGreen = buyDevPct <= 0 && buyDevPct >= -10;
     const isRed = sellDevPct >= -10 && sellDevPct <= 10;
     const rowCls = isGreen ? 'row-green' : isRed ? 'row-red' : '';
-    const aSp = getArbSpacePct(s);
+    const aSp = cachedArb(s);
     const aTxt = aSp == null ? '—' : '+' + aSp.toFixed(1) + '%';
     const aCls = aSp == null ? '' : (aSp > 0 ? 'up' : 'down');
     
@@ -116,8 +140,10 @@ function renderStockList() {
         + '<span class="hp-note">刷新结果按股票写入本地缓存；若用 file:// 直接打开，重启浏览器可能不保留，建议用 http://localhost 访问。</span>') +
       '<span id="dataAgeBadge" class="data-age ' + _age.cls + '">' + _age.text + '</span>' +
       '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showMacro(\'china\')">📊 宏观经济</button>' +
+      '<button class="refresh-btn" style="background:#3b6ea5;margin-left:8px" onclick="showMacro(\'observe\')">🔭 观察指标</button>' +
       '<button class="refresh-btn" style="background:#7b5ea7;margin-left:8px" onclick="showCelebrity()">🗣️ 名人言论</button>' +
       '<button class="refresh-btn" style="background:#16a085;margin-left:8px" onclick="refreshAllFullData()">🔄 更新全量数据</button>' +
+      '<span id="fullDataAgeBadge" class="data-age static">全量数据 待更新</span>' +
       helpQ('更新全量数据', '批量对所有自选股执行<b>完整数据获取</b>：5 年 K线、历史分红、年度财报（营收/净利）、六关护城河指标，并逐只实时抓取<b>研报、融资融券、股东结构、新闻量</b>，经本地后端 data_server.py 抓取并写入缓存。'
         + '<b>需先在终端运行</b> <code>python data_server.py 8090</code> 启动后端，否则会提示「获取失败」。'
         + '<span class="hp-note">宏观经济、名人言论为静态快照，不随此刷新；若个股暂无真实财报，相关字段显示「不适用」（不编造假数据）。研报抓取依赖 NeoData，可能较慢或需重新授权。</span>') +
@@ -160,6 +186,8 @@ function renderStockList() {
       '<th class="num">' + makeSortHead('距卖出', 'selldev') + '</th>' +
       '<th class="num">' + makeSortHead('现价套利空间', 'arb') + '</th>' +
     '</tr></thead><tbody>' + rows + '</tbody></table>';
+  // 列表头每次重建都会擦掉「更新全量数据」按钮旁的时间标签，兜底重渲染
+  if (typeof renderFullDataAgeBadge === 'function') renderFullDataAgeBadge();
 }
 
 function sortStocks(field) {

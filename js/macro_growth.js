@@ -15,12 +15,12 @@
   // —— CPI 手动覆盖存储（全局，不区分股票）——
   function getManualCPI() {
     try {
-      var v = JSON.parse(localStorage.getItem(MG_CPI_MANUAL_KEY) || 'null');
+      var v = JSON.parse(stateGet(MG_CPI_MANUAL_KEY) || 'null');
       return Array.isArray(v) ? v : null;
     } catch (e) { return null; }
   }
   function setManualCPI(arr) {
-    try { localStorage.setItem(MG_CPI_MANUAL_KEY, JSON.stringify(arr)); return true; }
+    try { stateSet(MG_CPI_MANUAL_KEY, JSON.stringify(arr)); return true; }
     catch (e) { return false; }
   }
   function getManualCPIYear(year) {
@@ -141,18 +141,18 @@
     return seriesFromObj(cat.series, cat.src, cat.name);
   }
 
-  // —— 手动填写（localStorage）——
+  // —— 手动填写（stateStore 内存态）——
   function getManualIndustryGrowth(symbol) {
     try {
-      var all = JSON.parse(localStorage.getItem(MG_MANUAL_KEY) || '{}');
+      var all = JSON.parse(stateGet(MG_MANUAL_KEY) || '{}');
       return all[symbol] || null;
     } catch (e) { return null; }
   }
   function setManualIndustryGrowth(symbol, arr) {
     try {
-      var all = JSON.parse(localStorage.getItem(MG_MANUAL_KEY) || '{}');
+      var all = JSON.parse(stateGet(MG_MANUAL_KEY) || '{}');
       all[symbol] = arr;
-      localStorage.setItem(MG_MANUAL_KEY, JSON.stringify(all));
+      stateSet(MG_MANUAL_KEY, JSON.stringify(all));
       return true;
     } catch (e) { return false; }
   }
@@ -181,6 +181,10 @@
         '<div class="mig-bars">' + bars + '</div>' +
         '<div class="cap-sub-label">来源：' + escapeHTML(series[0].source || '') +
         ' · 2023 为 1—9 月累计同比（全年分行业营收未取齐，作趋势代理）</div>' +
+        '<div class="mod-refresh-row" style="margin-top:8px">' +
+          '<button class="mod-refresh-btn" onclick="refreshStaticModule(\'growth\', this)">🔄 刷新数据源（落库）</button>' +
+          '<span class="mod-refresh-hint">静态整理快照（macro_growth_data.js）· 点此重整理并落库</span>' +
+        '</div>' +
         '</div>';
     }
 
@@ -194,6 +198,10 @@
       '<div class="panel-card-title">' + escapeHTML(title) + ' <span class="src-tag">手动</span></div>' +
       '<div class="cap-sub-label">该股票属服务业 / 零售 / 平台 / 保险等，无 NBS 工业企业对应序列。' +
       '行业增速请在<b>上方图③「价格 vs 行业增长 / 通胀」</b>底部的逐年度输入框调整（缺省 10%/年），改动即重绘投影线。' + savedNote + '</div>' +
+      '<div class="mod-refresh-row" style="margin-top:8px">' +
+        '<button class="mod-refresh-btn" onclick="refreshStaticModule(\'growth\', this)">🔄 刷新数据源（落库）</button>' +
+        '<span class="mod-refresh-hint">静态整理快照（macro_growth_data.js）· 点此重整理并落库</span>' +
+      '</div>' +
       '</div>';
   }
 
@@ -226,6 +234,10 @@
       '<div class="cap-sub-label">全国居民消费价格指数同比增速（上年=100）</div>' +
       '<div class="mig-bars">' + bars + '</div>' +
       '<div class="cap-sub-label">来源：' + escapeHTML(srcNote) + '。越界年（2026+）回落最新真实值，不编造。' + manualNote + '</div>' +
+      '<div class="mod-refresh-row" style="margin-top:8px">' +
+        '<button class="mod-refresh-btn" onclick="refreshStaticModule(\'growth\', this)">🔄 刷新数据源（落库）</button>' +
+        '<span class="mod-refresh-hint">静态整理快照（macro_growth_data.js）· 点此重整理并落库</span>' +
+      '</div>' +
       '</div>';
   }
 

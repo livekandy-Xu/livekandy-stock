@@ -7,45 +7,210 @@ const tradeNavItems = [
   ['deviationBox', '偏离度'],
   ['evaluationBox', '买卖评估'],
   ['arrivalRatioBox', '触底概率'],
+  ['bsBlock', '未来部分估值'],
 ];
 const intrinsicNavItems = [
   ['dataStatusBox', '数据状态'],
   ['masterValueBox', '六关'],
   ['intrinsicValueBox', '综合内在价值'],
   ['reportValuationBox', '财报估值'],
+  ['bizStructureBox', '核心业务结构与增长概览'],
   ['peValuationBox', 'PEG/PE走势'],
   ['sotpBox', 'SOTP'],
   ['valuationRangeBox', '估值色带'],
   ['provenanceBox', '数据可信度'],
 ];
 
+// 点击锚点后的「意图锁」：平滑滚动期间（约 900ms）高亮强制锁定在用户点的那一项。
+// 原因：段落若较矮，滚动停稳后下一段的顶端也可能落在阈值线内，位置判定会把高亮甩到下一段，
+// 与用户点击意图不符。锁到期后不主动重算，等下一次真实滚动再按位置判定 → 不点不动、一滚就跟。
+var _navClickLock = { id: null, until: 0 };
 function scrollToSection(id) {
   const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!el) return;
+  _navClickLock = { id: id, until: Date.now() + 900 };
+  // 立即高亮（不等首个 scroll 事件），点击反馈无延迟
+  const a = document.querySelector('.detail-nav a[data-target="' + id + '"]');
+  if (a && a.parentElement) {
+    Array.prototype.forEach.call(a.parentElement.querySelectorAll('a'), function (x) { x.classList.remove('active'); });
+    a.classList.add('active');
+  }
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-var _navObservers = {};
+// 详情页锚点导航高亮（scrollspy）。
+// 采用"基于滚动位置(getBoundingClientRect)判定当前阅读段"的方案，替代
+// 之前的 IntersectionObserver + rootMargin 实现。原因：IO 的 root / rootMargin
+// 语义在真实浏览器里极易因滚动根判定偏差而不触发回调，导致高亮焊死不跟随；
+// 而 getBoundingClientRect 方案无论"容器内部滚动"还是"window 滚动"都能稳定跟随。
+// 行为约定：进入面板 → 高亮首项；向下滚动/点击某段 → 该段滚动到顶部阈值线以下时变蓝；
+// 即"锚点状态跟随屏幕观看位置自动变化"。
+var _navSpyCleanup = null;
 function initDetailNavSpy(navId, items) {
   const nav = document.getElementById(navId);
-  if (!nav || !('IntersectionObserver' in window)) return;
-  if (_navObservers[navId]) { try { _navObservers[navId].disconnect(); } catch (e) {} }
-  const scroller = document.getElementById('mainContent');
-  const cs = scroller ? getComputedStyle(scroller) : null;
-  const root = (cs && (cs.overflowY === 'auto' || cs.overflowY === 'scroll')) ? scroller : null;
+  if (!nav) return;
+  // 切换面板时先销毁上一次的滚动监听，避免孤儿监听累加（旧 nav 元素被 innerHTML 替换后
+  // 若仍挂着监听会持续计算已分离的节点）。
+  if (typeof _navSpyCleanup === 'function') { try { _navSpyCleanup(); } catch (e) {} _navSpyCleanup = null; }
+
   const links = Array.from(nav.querySelectorAll('a[data-target]'));
   const map = {};
   links.forEach(a => { map[a.getAttribute('data-target')] = a; });
-  const obs = new IntersectionObserver((entries) => {
-    entries.forEach(en => {
-      if (!en.isIntersecting) return;
-      const a = map[en.target.id];
-      if (!a) return;
+
+  const OFFSET = 100; // 顶部阈值：固定导航高度(约48px) + 余量，section 顶进入此线即视为"当前阅读段"
+
+  function rectTopOf(el) {
+    if (!el || typeof el.getBoundingClientRect !== 'function') return Infinity;
+    // 视口坐标（与真实滚动容器无关）：无论 #mainContent / 某内层元素 / window 在滚动，
+    // getBoundingClientRect().top 都相对视口，统一用视口阈值判定即可。
+    return el.getBoundingClientRect().top;
+  }
+
+  // 解析真实滚动容器：从 nav 向上找第一个可滚动祖先；否则 #mainContent；否则 window。
+  function resolveScroller() {
+    if (typeof getComputedStyle !== 'function') return window;
+    let node = nav.parentElement;
+    while (node && node !== document.body && node !== document.documentElement) {
+      const cs = getComputedStyle(node);
+      if (cs && (cs.overflowY === 'auto' || cs.overflowY === 'scroll')) return node;
+      node = node.parentElement;
+    }
+    const mc = document.getElementById('mainContent');
+    if (mc) { const cs = getComputedStyle(mc); if (cs && (cs.overflowY === 'auto' || cs.overflowY === 'scroll')) return mc; }
+    return window;
+  }
+  const scroller = resolveScroller();
+
+  // 找出"最后一个顶端越过阈值线的 section"= 当前正在阅读的那一段。
+  // 关键：先按元素**实际视口位置**排序，再判定，绝不假设 items 数组顺序 == 页面 DOM 顺序。
+  // 历史 Bug：基本面 FUND_NAV_ITEMS 把「深度研究/同业/财报体检」排在「行业赛道」之前，
+  // 但页面上它们在最后 → 旧实现按数组顺序遍历、遇到 top>OFFSET 就 break，
+  // 于是点⑧「行业赛道」高亮却停在④「指标」。按实际位置排序后对任何数组顺序都免疫。
+  function syncActive() {
+    // 点击意图锁生效期内：直接高亮用户点的那一项，忽略滚动位置判定（见 _navClickLock 注释）。
+    if (_navClickLock.id && Date.now() < _navClickLock.until && map[_navClickLock.id]) {
       links.forEach(l => l.classList.remove('active'));
-      a.classList.add('active');
-    });
-  }, { root: root, rootMargin: root ? '0px' : '-15% 0px -75% 0px', threshold: 0 });
-  items.forEach(([id]) => { const t = document.getElementById(id); if (t) obs.observe(t); });
-  _navObservers[navId] = obs;
+      map[_navClickLock.id].classList.add('active');
+      return;
+    }
+    const present = [];
+    for (let i = 0; i < items.length; i++) {
+      const el = document.getElementById(items[i][0]);
+      if (!el) continue;
+      present.push({ id: items[i][0], top: rectTopOf(el) });
+    }
+    if (!present.length) return;
+    present.sort(function (a, b) { return a.top - b.top; }); // 视口坐标升序 = 真实阅读顺序
+    let activeId = present[0].id;
+    for (let i = 0; i < present.length; i++) {
+      if (present[i].top <= OFFSET) activeId = present[i].id;
+      else break; // 已排序 → top 单调递增，首个越线即可停
+    }
+    // 滚到容器底部：强制最后一段高亮（末段顶可能永远在阈值线下，否则滚到底也不亮）。
+    try {
+      const sTop = (scroller === window)
+        ? (window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0)
+        : (scroller.scrollTop || 0);
+      const sHeight = (scroller === window)
+        ? (document.documentElement ? document.documentElement.scrollHeight || 0 : 0)
+        : (scroller.scrollHeight || 0);
+      const sClient = (scroller === window)
+        ? (window.innerHeight || 0)
+        : (scroller.clientHeight || 0);
+      // 仅在确有可滚动余量时才判定触底（沙箱/无布局环境 scrollHeight==clientHeight 跳过）。
+      if (sHeight > sClient + 1 && (sHeight - (sTop + sClient)) <= 2) {
+        activeId = present[present.length - 1].id; // 页面最末一段（按实际位置，非数组末位）
+      }
+    } catch (e) {}
+    if (!activeId) activeId = present[0].id;
+    links.forEach(l => l.classList.remove('active'));
+    const a = activeId && map[activeId];
+    if (a) a.classList.add('active');
+  }
+
+  let ticking = false;
+  function onScroll() {
+    if (ticking) return;
+    ticking = true;
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () { syncActive(); ticking = false; });
+    } else {
+      syncActive();
+      ticking = false;
+    }
+  }
+
+  // 双重保险：直接监听真实滚动容器 + document 捕获阶段（捕获任意嵌套滚动源）。
+  // 前两次分别用 IO(rootMargin) 与假设 root 均因滚动根判定偏差而不触发，高亮焊死；
+  // 本方案不依赖 root 判定、用视口坐标 getBoundingClientRect 统一判定，且监听直接挂在
+  // 真实容器上 → 高亮稳定跟随屏幕观看位置。
+  if (scroller === window) {
+    if (typeof window.addEventListener === 'function') window.addEventListener('scroll', onScroll, { passive: true });
+  } else {
+    if (typeof scroller.addEventListener === 'function') scroller.addEventListener('scroll', onScroll, { passive: true });
+    // 兜底：任意嵌套滚动源（如容器内更深的滚动元素）经捕获阶段被 document 捕获。
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('scroll', onScroll, true);
+    }
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', onScroll);
+  }
+  // 进入面板立即同步一次（高亮首项，且 scrollTop 已被 showDetailPane 归零）。
+  try { syncActive(); } catch (e) {}
+
+  // 页面内段落序号（呼应顶部菜单）。fund 的 8 个大段已手写 .fund-seg-n（numberizeSections
+  // 内部会因检出 .fund-seg-n 而跳过），此处对 fund 同样调用，是为了给夹在段内的 4 张子卡
+  // （③国内外 / ⑥行业景气 / ⑩财报体检 / ⑪同业对比）补上序号，使页面 ①-⑫ 与顶部菜单完全呼应。
+  try { numberizeSections(items); } catch (e) {}
+
+  _navSpyCleanup = function () {
+    if (scroller !== window && scroller.removeEventListener) {
+      try { scroller.removeEventListener('scroll', onScroll); } catch (e) {}
+    }
+    if (typeof window !== 'undefined') {
+      try { window.removeEventListener('scroll', onScroll); } catch (e) {}
+      try { window.removeEventListener('resize', onScroll); } catch (e) {}
+    }
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      try { document.removeEventListener('scroll', onScroll, true); } catch (e) {}
+    }
+  };
+}
+
+// 在页面各 section 标题注入 ① ② ③，与顶部锚点菜单序号呼应（仅非 fund 面板调用；
+// fund 已在 HTML 手写 .fund-seg-n）。幂等：已含 .fund-seg-n / .sec-num 的段落跳过，
+// 重复调用（切 Tab 回同一面板）不会重复编号。
+// 若段落本身没有标题（如 deviationBox / evaluationBox / arrivalRatioBox / 部分 intrinsic 段），
+// 则用顶部菜单同名标签生成一个 .section-title（带序号），既补齐缺失的段标题，
+// 又让页面内 ①② 与顶部锚点菜单一一呼应（用户明确要求"像基本面一样"）。
+const _SEC_NUMS = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩','⑪','⑫'];
+function numberizeSections(items) {
+  items.forEach(function (it, idx) {
+    const id = it[0], label = it[1];
+    const sec = document.getElementById(id);
+    if (!sec) return;
+    if (sec.querySelector('.fund-seg-n, .sec-num')) return; // 已编号（含上一次 re-init）→ 跳过
+    const num = _SEC_NUMS[idx] || '';
+    const h = sec.querySelector('.section-title, .card-title, .panel-card-title, h2, h3, h4');
+    if (h) {
+      // 段落已有标题 → 序号直接挂到标题前
+      const span = document.createElement('span');
+      span.className = 'sec-num';
+      span.textContent = num;
+      h.insertBefore(span, h.firstChild);
+    } else {
+      // 段落无显式标题 → 用顶部菜单同名标签生成一个 .section-title，带序号
+      const hdr = document.createElement('div');
+      hdr.className = 'section-title';
+      const span = document.createElement('span');
+      span.className = 'sec-num';
+      span.textContent = num;
+      hdr.appendChild(span);
+      hdr.appendChild(document.createTextNode(label || ''));
+      sec.insertBefore(hdr, sec.firstChild);
+    }
+  });
 }
 
 // ---- 详情页 Tab 注册表（P0：取代 panels.js 的运行时猴子补丁注入） ----
@@ -105,14 +270,27 @@ function showDetailPane(tab, s) {
   });
   const t = DETAIL_TABS.find(x => x.key === tab);
   if (t && typeof t.renderFn === 'function') t.renderFn(s);
-  // 动态详情导航：按当前 Tab 展示对应盒子锚点（个人设置 vs 框架估值）
-  const navItems = (tab === 'intrinsic') ? intrinsicNavItems : tradeNavItems;
+  // 导航策略：买卖测算 / 内在估值使用共享的 #detailNav（这两个面板自身没有独立 nav）；
+  // 技术面 / 基本面 / 情绪面在各自面板内自建 nav（techNav / fundNav / sentNav）并自行调用
+  // initDetailNavSpy。若在这里仍对它们改写 #detailNav，会因 initDetailNavSpy 开头的
+  // _navSpyCleanup() 把面板自建 nav 刚挂上的监听清掉，导致"菜单出现但不跟随屏幕"。
+  // 故仅 trade/intrinsic 走共享 #detailNav，其余 Tab 隐藏空 #detailNav、由面板 nav 接管。
+  const useSharedNav = (tab === 'trade' || tab === 'intrinsic');
   const nav = document.getElementById('detailNav');
   if (nav) {
-    nav.innerHTML = navItems.map(([id, label]) =>
-      '<a href="javascript:void(0)" data-target="' + id + '" onclick="scrollToSection(\'' + id + '\')">' + label + '</a>'
-    ).join('');
-    initDetailNavSpy('detailNav', navItems);
+    if (useSharedNav) {
+      const navItems = (tab === 'intrinsic') ? intrinsicNavItems : tradeNavItems;
+      const nums = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩','⑪','⑫'];
+      nav.innerHTML = navItems.map(([id, label], idx) =>
+        '<a href="javascript:void(0)" data-target="' + id + '" onclick="scrollToSection(\'' + id + '\')">' + (nums[idx] || '') + label + '</a>'
+      ).join('');
+      nav.style.display = '';
+      initDetailNavSpy('detailNav', navItems);
+    } else {
+      // 非共享 Tab：隐藏空 #detailNav（面板自建 nav 已接管），避免空固定条占位挡住内容。
+      nav.innerHTML = '';
+      nav.style.display = 'none';
+    }
   }
   const main = document.querySelector('.main');
   if (main) main.scrollTop = 0;
@@ -196,6 +374,7 @@ function renderDetail() {
 
     <!-- Buy/Sell Price Setting -->
     <div class="price-grid" id="priceGrid">
+      <div class="section-title" style="grid-column:1/-1">买卖设定</div>
       ${renderPriceCard(s, 'buy')}
       ${renderPriceCard(s, 'sell')}
     </div>
@@ -216,6 +395,7 @@ function renderDetail() {
       <div id="dataStatusBox" class="section-box" style="margin-bottom:12px"></div>
       <div class="section-box" id="masterValueBox"></div>
       <div class="section-box" id="intrinsicValueBox" style="margin-bottom:12px"></div>
+      <div class="section-box" id="investmentFactorsBox" style="margin-bottom:12px"></div>
     </div>
     <div class="detail-group">
       <div class="detail-group-h">分项估值层 <span class="gh-sub">财报估值 → PEG/PE → SOTP → 估值色带</span></div>
@@ -307,23 +487,31 @@ function switchMode(id, side, mode) {
 
 function getInputConfig(s, side, mode) {
   const isBuy = side === 'buy';
-  const price = isBuy ? s.buy_price : s.sell_price;
+  const price = (isBuy ? s.buy_price : s.sell_price);
+  const priceTxt = (price != null && isFinite(price)) ? Number(price).toFixed(2) : '';
+  const cur = s.currency || '¥';
   switch(mode) {
     case 'direct':
-      return {label: `${isBuy ? '买入' : '卖出'}价 (${s.currency})`, value: price.toFixed(2), step: '0.01'};
+      return {label: `${isBuy ? '买入' : '卖出'}价 (${cur})`, value: priceTxt, step: '0.01'};
     case 'pe':
-      return {label: '目标 PE (倍)', value: s.eps_ttm > 0 ? (price / s.eps_ttm).toFixed(2) : '0.00', step: '0.1'};
+      return {label: '目标 PE (倍)', value: (s.eps_ttm > 0 && price != null && isFinite(price)) ? (price / s.eps_ttm).toFixed(2) : '0.00', step: '0.1'};
     case 'yield':
-      return {label: '目标股息率 (%)', value: s.dps_ttm > 0 ? (s.dps_ttm / price * 100).toFixed(2) : '0.00', step: '0.1'};
+      return {label: '目标股息率 (%)', value: (s.dps_ttm > 0 && price != null && price !== 0) ? (s.dps_ttm / price * 100).toFixed(2) : '0.00', step: '0.1'};
     case 'marketcap':
-      return {label: '目标总市值 (亿)', value: (price * s.total_shares_yi).toFixed(2), step: '1'};
+      return {label: '目标总市值 (亿)', value: (price != null && isFinite(price) && s.total_shares_yi) ? (price * s.total_shares_yi).toFixed(2) : '0.00', step: '1'};
+    default:
+      // 兜底：buy_method/sell_method 缺失或为未知值时回落「直接价格」模式，避免 cfg 为 undefined 触发 cfg.label 崩溃
+      return {label: `${isBuy ? '买入' : '卖出'}价 (${cur})`, value: priceTxt, step: '0.01'};
   }
 }
 
 function updateInputArea(s, side) {
-  const mode = side === 'buy' ? s.buy_method : s.sell_method;
+  const rawMode = side === 'buy' ? s.buy_method : s.sell_method;
+  const VALID_MODES = ['direct', 'pe', 'yield', 'marketcap'];
+  const mode = VALID_MODES.indexOf(rawMode) >= 0 ? rawMode : 'direct';
   const cfg = getInputConfig(s, side, mode);
   const el = document.getElementById(`${side}-input-area`);
+  if (!el || !cfg) return;
   el.innerHTML = `
     <label>${cfg.label}</label>
     <input type="number" value="${cfg.value}" step="${cfg.step}" 
@@ -358,6 +546,19 @@ function onInputChange(id, side, mode, value) {
   updateEvaluation(s);
   updateArrivalRatio(s);
   updateIntrinsicValue(s);
+  // 投资要素5年数据对比（巴菲特6要素：ROIC/净利率/债务倍数/营收增长/利润增长/FCF转换率）
+  var ivfBox = document.getElementById('investmentFactorsBox');
+  if (ivfBox) {
+    try {
+      if (typeof renderInvestmentFactorsCard === 'function') {
+        ivfBox.innerHTML = renderInvestmentFactorsCard(s);
+      } else {
+        ivfBox.innerHTML = '<div class="panel-card"><div class="panel-card-title">投资要素 · 5年数据对比</div><div class="placeholder-empty">intrinsic.js 未加载完成（renderInvestmentFactorsCard 未定义），请刷新页面重试</div></div>';
+      }
+    } catch (e) {
+      ivfBox.innerHTML = '<div class="panel-card"><div class="panel-card-title">投资要素 · 5年数据对比</div><div class="placeholder-empty">渲染出错: ' + (e.message || e) + '</div></div>';
+    }
+  }
   updateReportValuation(s);
   updateSixGateView(s);
   updateSOTP(s);

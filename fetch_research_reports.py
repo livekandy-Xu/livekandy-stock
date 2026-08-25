@@ -30,6 +30,10 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+# 去代理：本机 HTTP_PROXY/HTTPS_PROXY=127.0.0.1:7897 会让出站请求全部失败
+os.environ.pop("HTTP_PROXY", None)
+os.environ.pop("HTTPS_PROXY", None)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 QUERY_PY = r"C:\Users\honor\.workbuddy\skills\neodata-financial-search\scripts\query.py"
 PY = sys.executable
@@ -313,6 +317,64 @@ def probe_fulltext(doc_id, content):
     return "summary"
 
 
+def reparse_report(r):
+    """离线重解析：基于现有 report.source.rawText 重新提取评级/目标价/估值方法/风险点/核心观点。
+
+    保留 id/institution/period/source 等身份字段，仅更新解析派生字段。
+    用于修复解析器 bug 后不必重抓 NeoData（避免 token/网络依赖）。
+    """
+    if not r:
+        return r
+    src = r.get("source") or {}
+    content = src.get("rawText") or ""
+    title = src.get("title") or ""
+    if not content:
+        return r
+    symbol = (r.get("id") or "").split("_")[0]
+
+    rating_raw = parse_rating(content)
+    rating, _ord = norm_rating(rating_raw) if rating_raw else (None, 3)
+    tp_info = parse_target_price(content)
+    vm = parse_valuation_method(content)
+    risks = parse_risk_points(content)
+    core_view = parse_core_view(content)
+
+    if tp_info is None:
+        tp_value = None
+        tp_currency = "HK$" if symbol.endswith(".HK") else "¥"
+        tp_conf = "low"
+        tp_raw = None
+    else:
+        tp_value = tp_info["value"]
+        tp_currency = {"CNY": "¥", "HKD": "HK$", "USD": "$"}.get(tp_info["currency"], "¥")
+        tp_conf = "high"
+        tp_raw = tp_info.get("raw")
+
+    has_rating = bool(rating_raw)
+    has_target = tp_value is not None
+    has_src = bool(src.get("docId") and src.get("publishTime"))
+    if has_rating and has_target and has_src:
+        field_conf = "high"
+    elif has_rating and (has_target or has_src):
+        field_conf = "mid"
+    else:
+        field_conf = "low"
+
+    report_type = detect_report_type(title)
+    r["rating"] = rating
+    r["ratingRaw"] = rating_raw
+    r["targetPrice"] = {"value": tp_value, "currency": tp_currency, "confidence": tp_conf, "raw": tp_raw}
+    r["valuationMethod"] = vm
+    r["riskPoints"] = risks if risks else []
+    r["coreView"] = core_view
+    r["reportType"] = report_type
+    r["dedupKey"] = _dedup_secondary_key(r)
+    r["textKind"] = probe_fulltext(src.get("docId"), content)
+    # 机构归属置信度没有单独持久化，重解析后以字段置信度为准（不再混合已不存在的 attr_conf）
+    r["confidence"] = field_conf
+    return r
+
+
 def enrich_report_type(r):
     """为既有可能缺 reportType/dedupKey/textKind 的研报补算（供 --reprocess 使用）。"""
     if not r:
@@ -459,14 +521,16 @@ def parse_valuation_method(content):
 def parse_risk_points(content):
     if not content:
         return None
-    m = re.search(r'风险提示[：:]\s*(.+?)(?:\n\s*\n|目标价格|估值方法|盈利预测|投资观点|我们认为|\Z)', content, re.DOTALL)
+    # 风险段落终止符：空行、常见后续章节标题、表格/研报标题、附录、页脚、另一篇研报标题
+    stop = r'(?:\n\s*\n|目标价格|估值方法|盈利预测|投资观点|我们认为|投资建议|核心观点|相关研究|《[^》]{3,}》|##|附录|单位/|footer|敬请关注|数据来源：)'
+    m = re.search(r'风险提示[：:]\s*(.+?)(?=' + stop + r'|\Z)', content, re.DOTALL)
     if not m:
-        m = re.search(r'下行风险[：:]\s*(.+?)(?:\n\s*\n|目标价格|估值方法|盈利预测|投资观点|我们认为|\Z)', content, re.DOTALL)
+        m = re.search(r'下行风险[：:]\s*(.+?)(?=' + stop + r'|\Z)', content, re.DOTALL)
     if not m:
-        m = re.search(r'风险[：:]\s*(.+?)(?:\n\s*\n|目标价格|估值方法|盈利预测|投资观点|我们认为|\Z)', content, re.DOTALL)
+        m = re.search(r'风险[：:]\s*(.+?)(?=' + stop + r'|\Z)', content, re.DOTALL)
     if not m:
         return None
-    seg = m.group(1)[:400]
+    seg = m.group(1)[:300]
     parts = re.split(r'[；;、\n]', seg)
     out = []
     seen = set()
@@ -496,43 +560,94 @@ def parse_core_view(content):
     if not content:
         return None
 
-    # 段落切分：优先按空行，再退化为按行
-    paras = re.split(r"\n\s*\n", content)
+    # 段落切分：NeoData 正文常以「  >」「  《」「## 」等作为视觉分隔而非空行，
+    # 优先按这些分隔符切分，再退化到空行/单行。
+    delims = r"(?:\n\s*\n|  >|  《|## |<footer>|  风险提示|  下行风险|  免责声明)"
+    paras = re.split(delims, content)
+    if len(paras) <= 1:
+        paras = re.split(r"\n\s*\n", content)
     if len(paras) <= 1:
         paras = content.split("\n")
     paras = [re.sub(r"\s+", " ", p).strip() for p in paras if p and p.strip()]
 
-    def clip(seg):
-        # 合并空白后截到 180 字内，优先在句号/分号处断
+    def clip(seg, min_len=25):
+        # 合并空白后截到 180 字内，优先在句号/分号处断；兜底时保证不少于 min_len
         seg = seg.strip()
-        if len(seg) > 180:
-            m = re.search(r"[。；;]", seg[:180])
-            seg = seg[: m.end()] if m else seg[:180]
-        return seg
+        if len(seg) <= 180:
+            return seg
+        m = re.search(r"[。；;]", seg[:180])
+        if m and m.end() >= min_len:
+            return seg[:m.end()]
+        return seg[:180]
 
     # 关键词优先级（含置信度）
     HITS = [
         (r"投资建议[：:]", "high"),
+        (r"投资评级[：:]", "high"),
         (r"我们认为", "high"),
         (r"投资逻辑", "mid"),
         (r"核心观点", "mid"),
+        (r"盈利预测[：:]", "mid"),
     ]
     for pat, conf in HITS:
         for p in paras:
-            if re.search(pat, p):
-                text = clip(p)
+            m = re.search(pat, p)
+            if m:
+                # 从关键词所在位置开始截取（而非段落开头），避免整段无前导空行时
+                # 误把段首无关内容当作核心观点。
+                seg = p[m.start():]
+                text = clip(seg)
                 # 最小长度门槛：避免「投资建议：」这类仅含关键词的空壳段落（如不达标，继续往后找）
                 if text and len(text) >= 25:
                     return {"text": text, "confidence": conf}
-    # 兜底：正文首段非空非标题，≥80 字
+    # 兜底：正文首段非空非标题，≥80 字；跳过免责声明/风险提示/表格/纯 footnote
+    skip_prefix = re.compile(r"^(风险提示|下行风险|风险：|免责声明|分析师声明|投资评级说明|注：|资料来源|数据来源|Ratings\s+Definitions|##\s*比亚迪\()")
     for p in paras:
         if len(p) < 80:
             continue
-        # 跳过明显是标题/表格行的短句（已 <80 被过滤）
-        text = clip(p)
+        if skip_prefix.search(p):
+            continue
+        # 跳过 Markdown 表格行（大量 | 分隔符）
+        if p.count("|") >= 4 and p.count("---") >= 1:
+            continue
+        # 跳过 footnote/页脚行
+        if p.startswith("<footer>") or p.count("<footer>") >= 1:
+            continue
+        # 跳过 mostly markup
+        if len(re.findall(r"[\|\-]{3,}", p)) > 3:
+            continue
+        text = clip(p, min_len=80)
         if len(text) >= 80:
             return {"text": text, "confidence": "low"}
     return None
+
+
+def norm_source_url(u):
+    """规范化 NeoData 返回的 source.url。
+
+    NeoData 对研报类 doc 只返回裸主机名（如 'gu.qq.com'，无协议头/路径），
+    浏览器会当作相对路径解析成坏链接（http://localhost:8090/gu.qq.com）。
+    统一规范为绝对 URL：
+      - 空 / '#' / '/'             -> ''（无可用链接）
+      - 已有 http(s)://            -> 原样保留
+      - '//host...'                -> 'https:' + u
+      - 裸主机名 'gu.qq.com'        -> 'https://gu.qq.com/'
+      - 'host/path'                -> 'https://host/path'
+    """
+    if u is None:
+        return ""
+    u = str(u).strip()
+    if u in ("", "#", "/"):
+        return ""
+    if re.match(r"^[a-z][a-z0-9+.-]*://", u, re.I):
+        return u
+    if u.startswith("//"):
+        return "https:" + u
+    host = u.lstrip("/")
+    # 裸主机名（无路径）补尾斜杠，与历史已规范化数据保持一致
+    if "/" not in host:
+        return "https://" + host + "/"
+    return "https://" + host
 
 
 def build_report(doc, symbol, inst, attr_conf):
@@ -543,7 +658,7 @@ def build_report(doc, symbol, inst, attr_conf):
     content = doc.get("content", "") or ""
     title = doc.get("title", "") or ""
     publish_time = doc.get("publishTime")
-    url = doc.get("url", "") or "#"
+    url = norm_source_url(doc.get("url", "") or "")
     period = to_period(publish_time)
 
     rating_raw = parse_rating(content)
@@ -987,7 +1102,7 @@ def load_stock_list():
                 continue
             seen.add(sym)
             stocks.append((sym, name))
-    # 全量宇宙：补充自选股 / 自定义股（同花顺导入等），确保不再只刷默认 16 只
+    # 全量宇宙：补充自选股 / 自定义股（同花顺导入等），确保覆盖全量股票（不再只刷部分）
     try:
         from universe import load_watchlist_from_user_data
         for w in load_watchlist_from_user_data():
@@ -1010,12 +1125,14 @@ def main():
     ap.add_argument("--all", action="store_true", help="遍历 real_data.js + extra_stocks.js 全部自选股")
     ap.add_argument("--reprocess", action="store_true",
                     help="离线重处理现有 js/research_reports.js：补算类型/去重键 + 类型过滤 + 去重，原子重写（不重抓）")
+    ap.add_argument("--reparse", action="store_true",
+                    help="离线重解析：基于现有 js/research_reports.js 的 source.rawText 重新提取字段（修复解析器 bug 后不必重抓）")
     args = ap.parse_args()
 
     out_path = os.path.join(HERE, "js", "research_reports.js")
 
     # T6：离线重处理（不依赖重抓，应对 NeoData token 过期场景）
-    if args.reprocess:
+    if args.reprocess or args.reparse:
         data = load_existing(out_path)
         changed = 0
         for sym, entry in (data.get("bySymbol") or {}).items():
@@ -1023,6 +1140,8 @@ def main():
                 continue
             reps = entry["reports"]
             before = len(reps)
+            if args.reparse:
+                reps = [reparse_report(r) for r in reps]
             reps = [enrich_report_type(r) for r in reps]
             reps = dedup_reports(reps)
             reps = [r for r in reps if r.get("reportType")]
@@ -1034,7 +1153,7 @@ def main():
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(render_js(data))
         os.replace(tmp, out_path)
-        print(json.dumps({"ok": True, "mode": "reprocess", "dropped": changed}, ensure_ascii=False))
+        print(json.dumps({"ok": True, "mode": "reparse" if args.reparse else "reprocess", "dropped": changed}, ensure_ascii=False))
         return
 
     if args.all:

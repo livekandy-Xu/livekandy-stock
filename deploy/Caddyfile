@@ -1,0 +1,39 @@
+# StockInsight 部署（Caddy 反向代理 + 静态 + gzip/TLS）
+#
+# 作用：在 FastAPI(API) 前加一层 Caddy，提供
+#   - gzip/zstd 压缩（7MB 前端 JS 经压缩大幅减小传输量，首屏体感关键）
+#   - 静态资源直接由 Caddy 服务（仓库根），路径与 FR4 相对路径一致
+#   - 可选 HTTPS（局域网自签 internal CA，或公网 Let's Encrypt 自动签发）
+#   - 敏感文件兜底 404（.env/.git/*.py/*.db/*.json/user_data.json 等）
+#
+# 前置：
+#   1) 已起 FastAPI： python server_fastapi.py 8090  （监听 127.0.0.1:8090）
+#   2) 安装 Caddy： https://caddyserver.com/docs/install
+#
+# 用法：
+#   caddy run --config deploy/Caddyfile
+#   本机访问： http://<本机IP>:8080/prototype.html
+#
+# 迁公网（Phase 2）：
+#   - 把下面 `:8080` 改为 `:443`，并 `tls your.domain`（Let's Encrypt 自动签发）
+#   - 或加 Cloudflare Tunnel / frp 绕开家宽 80/443 封禁与备案
+#   - 公网时设环境变量 DEPLOY_PUBLIC=1 让会话 Cookie 带 Secure（HTTPS 必需）
+
+:8080 {
+    encode gzip zstd
+
+    # 敏感文件兜底拒绝（FastAPI 层已拦截，这里再挡一层纵深防御）
+    @sensitive path /.env* /.git/* /user_data.json* /*.py /*.db /*.json
+    respond @sensitive 404
+
+    # API 反代到 FastAPI（保留 /api 前缀）
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8090
+    }
+
+    # 其余静态资源由 Caddy 直接从仓库根服务（含 FR4 根目录数据 JS）
+    handle {
+        root * .
+        file_server
+    }
+}

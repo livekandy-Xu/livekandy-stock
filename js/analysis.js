@@ -29,7 +29,8 @@ const HX_RISK_STALE_FACTOR = 0.5;
 const HX_METRIC_MAP = {
   revenue: { valueKey: 'revenueYi', yoyKey: 'yoyRevenue', label: '营收', unit: '亿' },
   profit: { valueKey: 'netProfitYi', yoyKey: 'yoyProfit', label: '归母净利', unit: '亿' },
-  fcf: { valueKey: 'freeCashFlowYi', yoyKey: null, label: '自由现金流', unit: '亿' }
+  // fcf 无现成同比字段（数据源不提供），改由 yoyCalc 就地现算年度同比（口径见 hxaFcfAnnualYoy）
+  fcf: { valueKey: 'freeCashFlowYi', yoyKey: null, yoyCalc: hxaFcfAnnualYoy, label: '自由现金流', unit: '亿' }
 };
 
 // 风险语义白名单（方案 9.3 实测校验：可剔除「理想汽车 / 长安汽车 / 产品战略」等误解析项）
@@ -148,6 +149,33 @@ function hxConclusion(text, kind, basedOn, extra) {
 // ---------- L2：趋势 ----------
 
 /**
+ * 自由现金流「年度同比」现算（数据源无 yoy 字段，故就地派生）。
+ * 口径与 panels_fund.js renderFreeCashFlowCard 同源：取年报期（period 末 4 位 == '1231'）的
+ * freeCashFlowYi，按期升序取最近两年，同比 = (今年 − 上年) / |上年| × 100。
+ * ⚠️ 仅从 facts.quarters 取数，不裸读 QUARTERLY_FINANCIALS（本文件架构护栏）。
+ * @param {object} facts hxFacts 产物
+ * @param {object} [q] 待标注的季度对象；给定时只有「最新年报那一期」返回数值，其余返回 null，
+ *                     避免把年度同比错挂到季度粒度的行上。省略则直接返回最新年度同比。
+ * @returns {number|null} 同比百分数；样本不足 / 上年基数为 0 → null（不编造）
+ */
+function hxaFcfAnnualYoy(facts, q) {
+  if (!facts || !Array.isArray(facts.quarters)) return null;
+  const annual = facts.quarters
+    .map(function (f) { return hxaVal(f) || {}; })
+    .filter(function (r) {
+      return r.period && String(r.period).slice(-4) === '1231' && hxaNum(r.freeCashFlowYi) !== null;
+    })
+    .map(function (r) { return { period: String(r.period), val: hxaNum(r.freeCashFlowYi) }; })
+    .sort(function (a, b) { return a.period < b.period ? -1 : (a.period > b.period ? 1 : 0); });
+  if (annual.length < 2) return null;
+  const cur = annual[annual.length - 1];
+  const prev = annual[annual.length - 2];
+  if (prev.val === 0) return null;
+  if (q && String(q.period == null ? '' : q.period) !== cur.period) return null;
+  return ((cur.val - prev.val) / Math.abs(prev.val)) * 100;
+}
+
+/**
  * 通用季度趋势。
  * @param {object} facts hxFacts 产物
  * @param {string} metric 'revenue' | 'profit' | 'fcf'
@@ -173,7 +201,7 @@ function hxTrendOf(facts, metric, opts) {
       label: q.label || q.period || '',
       date: q.reportDate || null,
       value: hxaNum(q[conf.valueKey]),
-      yoy: conf.yoyKey ? hxaNum(q[conf.yoyKey]) : null,
+      yoy: conf.yoyCalc ? hxaNum(conf.yoyCalc(facts, q)) : (conf.yoyKey ? hxaNum(q[conf.yoyKey]) : null),
       source: f.source
     };
   });

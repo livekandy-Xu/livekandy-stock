@@ -9,8 +9,49 @@
 #
 # R2 为硬规则，必须恒为 0（分析层禁止裸读全局）。
 
-R1_A=35
-R1_B=2
-R1_C=30
+# --- 2026-08-09 审阅记录（情绪面真实化 B2 / 外部观点全文归档 T6）---
+# R1_C 30 → 33：新增 3 处命中全部位于 js/external_view.js:265-267
+#   metaBits.push('作者 ' + evEsc(v.author)) / '发布 ' + ... / '来源 ' + ...
+#   逐条核对结论：均为「元信息标签 + 转义后的真实字段」拼接，恰恰是 provenance 展示本身，
+#   不含任何无源判断句，属 R1-C 正则的结构性假阳性（规则只看「字面量 + 拼接」形状）。
+#   本轮新增的 js/key_persons.js 与 js/panels_sent.js 改动 0 命中。
+# R3 23 → 22：本轮为 panels_sent.js 补齐空态标注后改善 1 个文件，基线同步收紧。
+# --- 2026-08-11 审阅记录（受管数据获取层重构 T1-T6 + 事件追踪面板）---
+# R1_C 33 → 35：新增 2 处命中均位于 js/panels_fund.js:1360-1361（财务趋势图 tooltip）
+#   tipParts.push('单季营收 ' + fmtNum(rv) + ' 亿') / ('单季净利 ' + fmtNum(p) + ' 亿')
+#   逐条核对：rv/p 取自 QUARTERLY_FINANCIALS（经 hxFacts 受管的可溯源事实），tooltip 仅为
+#   「数据值标签」拼接，不含任何无源判断句；与同文件已接受的 19 处拼接推送（如 'ROE 优秀…'）
+#   性质一致，属 R1-C 正则结构性假阳性。R3 22 → 22：panels_event.js 两个数据空态已改走 hxRenderGap。
+# --- 2026-08-15 审阅记录（数据严谨性 R3 + 走势实时双源比对 R1 收口）---
+# 基线 35/2/35/0/22 → 36/1/36/0/22。R1_A +1、R1_C +1 全部来自 js/research_track.js 的新增推送：
+#   out.push('<br>')                                          [R1-A 字面量推送：纯 HTML 换行标签，非数据结论]
+#   out.push('<pre ...>' + tableBuf.join('\n') + '</pre>')     [R1-C 拼接推送：Markdown 表格→HTML]
+#   out.push('<' + htag + '>' + ... + '</' + htag + '>')       [R1-C 拼接推送：Markdown 标题→HTML]
+#   out.push('<p class="rt-ft-p">' + t + '</p>')              [R1-C 拼接推送：Markdown 段落→HTML]
+#   lines.push("**发布时间**：" + (r.publishDate || "—"))      [R1-C 拼接推送：研报发布时间，取自真实字段 r.publishDate]
+#   逐条核对：均为「Markdown/HTML 渲染」或「真实字段格式化」，不含任何无源判断句，属 R1 正则结构性假阳性
+#   （规则只看「字面量」/「字面量+拼接」形状）。R1_B 2→1 为 panels 措辞收敛，属改善。
+#   注：panels_fund.js tooltip 的 R1_C +2（单季营收/净利拼接）已于 2026-08-11 基线（33→35）计入，本次不重复。
+# --- 2026-08-20 审阅记录（5 图表横轴悬停读数：全高命中列 tooltip）---
+# R1_C 36 → 48：新增 12 处命中全部为 tooltip 文案行拼接（lines.push('标签：' + 真实值)），分布：
+#   js/panels_tech.js:1177,1179（融资融券主图列 tooltip：融资余额/占流通市值，取自 MARGIN_DATA 真实序列）
+#   js/panels_tech.js:1615-1617（价格vs营收/净利润 年报口径：营收/净利润/股价年均，取自 annual_financials+price_history）
+#   js/panels_tech.js:1720-1722（同上·季度口径：单季营收/净利润/股价季均，取自 QUARTERLY_FINANCIALS 差分）
+#   js/panels_tech.js:1848-1850（价格vs行业增长/通胀：真实股价季均/CPI投影/行业投影，取自季度聚合+MacroGrowth）
+#   js/panels_sent.js:461（5年换手率列 tooltip：成交额，取自 TURNOVER_5Y 真实日频）
+#   逐条核对：均为「悬停读数的数据值标签」拼接（缺值一律标「—」，不插值不编造），
+#   不含任何无源判断句；与 2026-08-11 已接受的 panels_fund.js:1360-1361 tooltip 先例性质完全一致，
+#   属 R1-C 正则结构性假阳性。R1_A/R1_B/R2/R3 无变化。
+# --- 2026-08-21 审阅记录（validateStockData 港股/亏损/不分红企业友好化）---
+# R1_A 36 → 39：新增 3 处命中全部位于 js/sidebar.js validateStockData 的 issues.push：
+#   issues.push('PE为负（亏损企业，PE不适用）')      [亏损企业 PE<0 为正常商业状态，标注不扣分]
+#   issues.push('分红数据异常(负值)')                [dps<0 才异常；dps=0 为不分红企业正常态]
+#   issues.push('未分红（无分红记录）')              [无分红记录但 dps=0 → 正常，仅提示不扣分]
+#   逐条核对：均为「数据完整性诊断提示文案」，用于向用户说明为何某指标未参与评分；
+#   不含任何无源判断句/编造结论，属 R1-A 正则（字面量 push）的结构性假阳性。
+#   本次改动本质是让美团等亏损/不分红港股不再被误扣分（PE≤0、dps=0 均为正常商业状态）。
+R1_A=39
+R1_B=1
+R1_C=48
 R2=0
-R3=23
+R3=22

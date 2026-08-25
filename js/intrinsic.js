@@ -112,10 +112,12 @@ function buildExplain(logic, bestFor) {
 }
 
 function calcIntrinsicValues(s) {
-  const eps = s.eps_ttm;
-  const dps = s.dps_ttm;
-  const curr = s.current_price;
-  const pe = s.pe_ttm;
+  // 防御：自选/自定义股未拉取完整财报时 eps_ttm/dps_ttm/pe_ttm 可能为 undefined，
+  // 直接 .toFixed 会抛错 → 基本面评估卡整体崩溃。回落 0 仅影响「未接入」股的估值占位，不改正常股行为。
+  const eps = (s.eps_ttm != null && isFinite(s.eps_ttm)) ? s.eps_ttm : 0;
+  const dps = (s.dps_ttm != null && isFinite(s.dps_ttm)) ? s.dps_ttm : 0;
+  const curr = (s.current_price != null && isFinite(s.current_price)) ? s.current_price : 0;
+  const pe = (s.pe_ttm != null && isFinite(s.pe_ttm)) ? s.pe_ttm : 0;
   const pb = s.pb || 0;
   const bvps = pb > 0 ? curr / pb : 0;
   const hasFinancials = !!(s.annual_financials && Object.keys(s.annual_financials).length >= 1);
@@ -420,6 +422,153 @@ function updateIntrinsicValue(s) {
     </table>
     <div class="note">正数(红)=内在价值高于现价(低估)，负数(绿)=内在价值低于现价(高估)。增长率优先使用财报利润/营收CAGR，辅以ROE留存率或分红增长率。综合估值取各有效模型的中位数。估值仅供参考，请结合基本面分析。</div>
   `;
+}
+
+// ============= 投资要素 5 年数据对比（巴菲特6要素）=============
+// 6 项指标 × 近5年：ROIC>15% / 净利率>10% / 债务倍数<3 / 营收增长率>7% / 利润增长率>9% / FCF转换率>90%
+// 数据源：QUARTERLY_FINANCIALS 的 Q4 记录（YTD=全年值）+ ROE_HISTORY（年度 ROE）。
+// 诚实标注：ROIC 为近似（ROE×(1-资产负债率)）；债务倍数缺净债务历史→GAP"—"。
+function renderInvestmentFactorsCard(s) {
+  if (!s || !s.symbol) return '';
+  var qf = (typeof QUARTERLY_FINANCIALS !== 'undefined' && QUARTERLY_FINANCIALS && QUARTERLY_FINANCIALS.bySymbol)
+    ? QUARTERLY_FINANCIALS.bySymbol[s.symbol] : null;
+  if (!qf || !qf.length) {
+    return '<div class="panel-card" id="investmentFactors"><div class="panel-card-title">投资要素 · 5年数据对比</div>' +
+      '<div class="placeholder-empty">季度财报数据缺失（运行 fetch_cash_flow.py 生成 quarterly_financials.js 后可展示）</div></div>';
+  }
+  // Q4 记录 = 全年值（YTD 累计），取近5年
+  var q4s = qf.filter(function (q) { return String(q.period).endsWith('1231'); })
+    .sort(function (a, b) { return String(a.period) < String(b.period) ? -1 : 1; })
+    .slice(-5);
+  if (q4s.length < 2) {
+    return '<div class="panel-card" id="investmentFactors"><div class="panel-card-title">投资要素 · 5年数据对比</div>' +
+      '<div class="placeholder-empty">年度数据不足（需≥2个年报周期），当前仅 ' + q4s.length + ' 期</div></div>';
+  }
+
+  // ROE 历史 → 按年映射（ROIC 近似用）
+  var roeByYear = {};
+  if (typeof ROE_HISTORY !== 'undefined' && ROE_HISTORY && ROE_HISTORY.bySymbol && ROE_HISTORY.bySymbol[s.symbol]) {
+    ROE_HISTORY.bySymbol[s.symbol].forEach(function (r) { roeByYear[r.year] = r.roe; });
+  }
+
+  var years = q4s.map(function (q) { return parseInt(String(q.period).slice(0, 4), 10); });
+
+  // 逐年计算 6 项指标
+  function fmt(v, decimals) {
+    if (v == null || !isFinite(v)) return '—';
+    return Number(v).toFixed(decimals != null ? decimals : 2);
+  }
+  function badge(passed) {
+    return passed === true ? '<span class="ivf-pass">✓</span>'
+      : (passed === false ? '<span class="ivf-fail">✗</span>' : '<span class="ivf-na">—</span>');
+  }
+
+  // 指标定义：{ key, label, formula, threshold, op, unit, compute(q4, year) → {val, pass, note} }
+  var metrics = [
+    {
+      key: 'roic', label: 'ROIC', formula: 'NOPAT ÷ 投入资本（近似：ROE×(1−资产负债率)）',
+      threshold: '15%', op: '>',
+      compute: function (q, year) {
+        var roe = roeByYear[year];
+        var alr = q.asset_liab_ratio;
+        if (roe == null || alr == null) return { val: null, pass: null, note: '缺ROE或资产负债率' };
+        var roic = roe * (1 - alr / 100);
+        return { val: roic, pass: roic > 15, note: '近似值（ROE ' + roe.toFixed(1) + '% × (1−' + alr.toFixed(0) + '%))' };
+      }
+    },
+    {
+      key: 'netMargin', label: '净利率', formula: '净利润 ÷ 营业收入',
+      threshold: '10%', op: '>',
+      compute: function (q) {
+        var np = q.net_profit_yi, rev = q.revenue_yi;
+        if (np == null || rev == null || rev <= 0) return { val: null, pass: null };
+        var m = np / rev * 100;
+        return { val: m, pass: m > 10 };
+      }
+    },
+    {
+      key: 'debtMult', label: '债务倍数', formula: '净债务 ÷ 年自由现金流',
+      threshold: '3', op: '<',
+      compute: function (q) {
+        // 缺净债务历史（有息负债−现金），诚实 GAP
+        return { val: null, pass: null, note: '缺净债务历史' };
+      }
+    },
+    {
+      key: 'revGrowth', label: '营收增长率', formula: '(本年营收 − 上年营收) ÷ 上年营收',
+      threshold: '7%', op: '>',
+      compute: function (q) {
+        var g = q.yoy_revenue;
+        if (g == null) return { val: null, pass: null };
+        return { val: g, pass: g > 7 };
+      }
+    },
+    {
+      key: 'profitGrowth', label: '利润增长率', formula: '(本期利润 − 上期利润) ÷ 上期利润',
+      threshold: '9%', op: '>',
+      compute: function (q) {
+        var g = q.yoy_profit;
+        if (g == null) return { val: null, pass: null };
+        return { val: g, pass: g > 9 };
+      }
+    },
+    {
+      key: 'fcfConv', label: 'FCF转换率', formula: '自由现金流 ÷ 净利润',
+      threshold: '90%', op: '>',
+      compute: function (q) {
+        var fcf = q.free_cash_flow_yi, np = q.net_profit_yi;
+        if (fcf == null || np == null || np <= 0) return { val: null, pass: null };
+        var r = fcf / np * 100;
+        return { val: r, pass: r > 90 };
+      }
+    },
+  ];
+
+  // 表头：指标名 + 各年份
+  var head = '<tr><th class="ivf-th-label">指标</th><th class="ivf-th-formula">公式 / 阈值</th>';
+  years.forEach(function (y) { head += '<th class="ivf-th-yr">' + y + '</th>'; });
+  head += '</tr>';
+
+  // 指标行
+  var rows = metrics.map(function (m) {
+    var cells = q4s.map(function (q) {
+      var y = parseInt(String(q.period).slice(0, 4), 10);
+      var r = m.compute(q, y);
+      var cls = r.pass === true ? 'ivf-cell-pass' : (r.pass === false ? 'ivf-cell-fail' : 'ivf-cell-na');
+      var valTxt = m.key === 'debtMult' ? '—' : fmt(r.val, m.key === 'debtMult' ? 1 : 2);
+      var unit = m.key === 'debtMult' ? '' : (m.key === 'fcfConv' ? '%' : (m.key === 'debtMult' ? 'x' : '%'));
+      return '<td class="ivf-cell ' + cls + '" data-tip="' + tipAttr((r.note || '') + (r.val != null ? ' ' + m.label + ' ' + fmt(r.val, 2) + unit : '')) + '">'
+        + badge(r.pass) + ' ' + valTxt + (r.val != null ? '<span class="ivf-unit">' + unit + '</span>' : '')
+        + '</td>';
+    }).join('');
+    return '<tr><td class="ivf-label">' + m.label + '</td>'
+      + '<td class="ivf-formula" data-tip="' + tipAttr(m.formula) + '">' + m.op + m.threshold + '</td>'
+      + cells + '</tr>';
+  }).join('');
+
+  // 统计达标数
+  var passCount = 0, totalCells = 0;
+  metrics.forEach(function (m) {
+    q4s.forEach(function (q) {
+      var y = parseInt(String(q.period).slice(0, 4), 10);
+      var r = m.compute(q, y);
+      if (r.pass === true) passCount++;
+      if (r.pass !== null) totalCells++;
+    });
+  });
+  var passRate = totalCells > 0 ? Math.round(passCount / totalCells * 100) : 0;
+
+  var note = '<div class="note">'
+    + '<b>数据源</b>：QUARTERLY_FINANCIALS Q4 记录（YTD=全年值，真实抓取）+ ROE_HISTORY（年度 ROE，东财口径）。'
+    + '<b>ROIC</b> 为近似值（ROE×(1−资产负债率)），因缺投入资本历史；<b>债务倍数</b> 缺净债务历史标"—"（诚实 GAP）。'
+    + '近 ' + years.length + ' 年（' + years[0] + '–' + years[years.length - 1] + '）达标率 <b>' + passRate + '%</b>（' + passCount + '/' + totalCells + ' 项达标）。'
+    + '阈值：ROIC>15% / 净利率>10% / 债务倍数<3 / 营收增长率>7% / 利润增长率>9% / FCF转换率>90%。</div>';
+
+  return '<div class="panel-card" id="investmentFactors">' +
+    '<div class="panel-card-title">投资要素 · 5年数据对比 <span class="src-tag">真实·Q4年报值</span></div>' +
+    '<div class="ivf-table-wrap"><table class="ivf-table"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>' +
+    note +
+    '</div>';
 }
 
 function toggleIVReasoning(idx) {

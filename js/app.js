@@ -96,21 +96,83 @@ function toggleDbHelp(el) {
   if (help) help.style.display = (help.style.display === 'none' || !help.style.display) ? 'inline' : 'none';
 }
 
-// ============= 数据更新时间戳徽标 =============
-// 读取 DATA_META.generatedAt（由 update_all_data.py 写入 js/data_meta.js），
-// 在侧边栏渲染「数据更新于 YYYY-MM-DD」；未刷新过则提示待刷新。
+// ============= 行情数据更新时间戳徽标（侧边栏） =============
+// ============= 侧边栏时间戳徽标（行情时间） =============
+// 取所有个股 lastRefreshed 最新值（与列表头 dataAgeBadge 同源），
+// 在侧边栏渲染「行情更新于 MM-DD HH:MM」。
+function _fmtTs(ts) {
+  var d = new Date(ts);
+  var mo = String(d.getMonth() + 1).padStart(2, '0');
+  var da = String(d.getDate()).padStart(2, '0');
+  var hh = String(d.getHours()).padStart(2, '0');
+  var mi = String(d.getMinutes()).padStart(2, '0');
+  return { short: mo + '-' + da + ' ' + hh + ':' + mi, full: d.getFullYear() + '-' + mo + '-' + da + ' ' + hh + ':' + mi };
+}
+function _newestQuoteTs() {
+  var newest = 0;
+  if (typeof allStocks !== 'undefined' && Array.isArray(allStocks) && allStocks.length) {
+    newest = allStocks.reduce(function (m, s) { return Math.max(m, (s && s.lastRefreshed) || 0); }, 0);
+  }
+  if (!newest) {
+    try {
+      var raw = stateGet('stockinsight_quotes');
+      if (raw) {
+        var map = JSON.parse(raw);
+        Object.keys(map).forEach(function (k) {
+          var t = map[k] && map[k].lastRefreshed;
+          if (t && t > newest) newest = t;
+        });
+      }
+    } catch (e) {}
+  }
+  return newest;
+}
+function _fullDataTs() {
+  // 优先：主应用按钮实时跑完记录的时间戳
+  try {
+    var f = stateGet('stockinsight_full_refreshed');
+    if (f && Number(f)) return { ts: Number(f), label: '全量数据更新时间', snapshot: false };
+  } catch (e) {}
+  // 回退：离线脚本 update_all_data.py 写入的快照日期（如 8.3）
+  if (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.generatedAt) {
+    var d = new Date(DATA_META.generatedAt);
+    if (!isNaN(d.getTime())) return { ts: d.getTime(), label: '全量数据(离线快照)', snapshot: true };
+  }
+  return null;
+}
 function renderDataMetaBadge() {
   var el = document.getElementById('dataMetaBadge');
   if (!el) return;
-  if (typeof DATA_META === 'undefined' || !DATA_META || !DATA_META.generatedAt) {
-    el.innerHTML = '<span class="dmb-dot pending"></span><span class="dmb-text">数据待刷新</span>';
-    el.title = '尚未运行 update_all_data.py，财报/研报/新闻量等为离线样本或空';
+  // 2026-08-10：用户要求移除顶部「行情更新于 …」时间戳徽标，保持头部简洁。
+  el.style.display = 'none';
+  el.innerHTML = '';
+  el.title = '';
+}
+
+// ============= 主内容区「更新全量数据」按钮旁的时间标签 =============
+// 读取 stockinsight_full_refreshed（主应用按钮 finish 写入）或 DATA_META.generatedAt（离线快照），
+// 渲染在「更新全量数据」按钮右侧，格式与「刷新行情」旁的 dataAgeBadge 一致。
+function renderFullDataAgeBadge() {
+  var el = document.getElementById('fullDataAgeBadge');
+  if (!el) return;
+  var full = _fullDataTs();
+  if (!full) {
+    el.textContent = '全量数据 待更新';
+    el.className = 'data-age static';
+    el.title = '尚未运行「更新全量数据」或 update_all_data.py';
     return;
   }
-  var d = String(DATA_META.generatedAt).slice(0, 10);
-  var src = DATA_META.source ? (' · ' + DATA_META.source) : '';
-  el.innerHTML = '<span class="dmb-dot"></span><span class="dmb-text">数据更新于 ' + d + '</span>';
-  el.title = '数据抓取时间：' + DATA_META.generatedAt + src;
+  var f = _fmtTs(full.ts);
+  if (full.snapshot) {
+    el.textContent = '全量数据(离线快照) ' + f.short;
+    el.className = 'data-age static';
+    el.title = '离线快照时间：' + f.full + '（由 update_all_data.py 写入 js/data_meta.js）';
+  } else {
+    var age = refreshAgeText(full.ts);
+    el.textContent = '全量数据' + age.text;
+    el.className = 'data-age ' + age.cls;
+    el.title = full.label + '：' + f.full;
+  }
 }
 
 // ============= START =============
@@ -118,25 +180,45 @@ function renderDataMetaBadge() {
 // 再 init 构建内存状态；setupServerSync 拦截 localStorage 写入实时回写后端。
 function bootstrap() {
   if (typeof setupServerSync === 'function') setupServerSync();
+  // P0-1 快速首屏：先用本地可用数据（内存态缓存 / 离线种子）立即 init() 渲染，秒出首屏，
+  // 不再等待 1.5s 服务端超时。服务端 state 返回后再 re-init 吸收最新数据。
+  // 关键时序：服务端数据返回前保持 pauseBootstrapSync=true，避免本地旧快照经
+  // saveWatchlist/persistAllQuotes 回推覆盖服务端较新数据（与旧注释同理）。
+  if (typeof pauseBootstrapSync === 'function') pauseBootstrapSync(true);
   var booted = false;
+  var finalized = false;
+  // 标记服务端 state 拉取进行中：boot(false) 首帧渲染时服务端状态未知，禁止 state.js init()
+  // 触发离线种子注入（否则新账号首次加载会被种子污染并固化到服务端，P0-1 时序回归）。
+  try { window.__serverStatePending = true; } catch (e) {}
+  function finalize() {
+    if (finalized) return;
+    finalized = true;
+    // 恢复同步 + K线预加载（幂等：服务端返回 / 超时兜底只会真正执行一次）
+    if (typeof pauseBootstrapSync === 'function') pauseBootstrapSync(false);
+    if (typeof preloadKlineFromServer === 'function') preloadKlineFromServer();
+  }
   function boot(reinit) {
     if (booted && !reinit) return;
     booted = true;
     if (typeof runSchemaMigrations === 'function') runSchemaMigrations();
     init();
     renderDataMetaBadge();
+    if (typeof renderFullDataAgeBadge === 'function') renderFullDataAgeBadge();
     checkDataServerHealth();
   }
-  // 后端拉取最多等 1.5s；超时也先进入应用，拉到后 re-init 吸收磁盘数据
-  var timer = setTimeout(function() { boot(false); }, 1500);
+  // 立即用本地缓存渲染首屏（不恢复同步，等服务端数据到位后再恢复）
+  boot(false);
   if (typeof pullUserStateFromServer === 'function') {
     pullUserStateFromServer(function() {
-      clearTimeout(timer);
-      boot(true);
+      try { window.__serverStatePending = false; } catch (e) {}
+      boot(true);   // 服务端数据到达后 re-init 吸收最新 state
+      finalize();   // 恢复同步 + 预加载K线
     });
   } else {
-    clearTimeout(timer);
-    boot(false);
+    try { window.__serverStatePending = false; } catch (e) {}
+    finalize();
   }
+  // 兜底：服务端 3s 未返回也恢复同步（避免用户操作长期不 push）；re-init 仍会在返回时发生
+  setTimeout(finalize, 3000);
 }
 bootstrap();

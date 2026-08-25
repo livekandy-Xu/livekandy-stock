@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>多方观点同声/异声 · StockInsight</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --card:#ffffff; --ink:#1f2733; --muted:#6b7785;
+    --line:#e3e8ef; --accent:#2f6df0; --ok:#1f9d5b; --warn:#d98100; --info:#2f6df0; --bad:#d23f3f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{padding:20px 28px;border-bottom:1px solid var(--line);background:var(--card)}
+  header h1{margin:0 0 4px;font-size:20px}
+  header .sub{color:var(--muted)}
+  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;
+    background:#eef3ff;color:var(--accent);border:1px solid #d7e3ff;margin-left:8px}
+  .navlink{color:var(--accent);text-decoration:none;font-size:12px;margin-left:12px}
+  .navlink:hover{text-decoration:underline}
+  main{max-width:1080px;margin:0 auto;padding:24px 20px 60px}
+  .lookup{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:18px}
+  .lookup input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;width:260px;font-size:14px}
+  .lookup button{padding:8px 16px;border:none;border-radius:8px;background:var(--accent);color:#fff;
+    cursor:pointer;font-size:14px;margin-left:8px}
+  .lookup .hint{color:var(--muted);font-size:12px;margin-top:6px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:16px 0}
+  .panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+    border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:12px;flex-wrap:wrap}
+  .panel-head h2{font-size:16px;margin:0;border-left:3px solid var(--accent);padding-left:10px}
+  .panel-head .src{color:var(--muted);font-size:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
+  .card .k{color:var(--muted);font-size:12px}
+  .card .v{font-size:20px;font-weight:600;margin-top:2px}
+  .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;white-space:nowrap}
+  .t-ok{background:#e7f6ee;color:var(--ok)}
+  .t-warn{background:#fdf0db;color:var(--warn)}
+  .t-info{background:#eef3ff;color:var(--info)}
+  .t-bad{background:#fdeaea;color:var(--bad)}
+  .t-gap{background:#eef1f5;color:var(--muted)}
+  .src{color:var(--muted);font-size:12px}
+  .note{color:var(--warn);font-size:12px}
+  .gap-note{color:var(--muted);font-size:12px;background:#f3f5f8;border:1px dashed var(--line);
+    border-radius:8px;padding:8px 10px;margin:8px 0}
+  /* 综合信号 */
+  .signal{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .signal:last-child{border-bottom:none}
+  .signal .tag{flex:0 0 auto;margin-top:2px}
+  .signal .body{flex:1 1 auto}
+  .signal .title{font-weight:600}
+  .signal .reason{color:var(--ink);font-size:13px}
+  .signal .src{color:var(--muted);font-size:12px;margin-top:2px}
+  .derived-note{color:var(--muted);font-size:12px;background:#f3f5f8;border-radius:8px;padding:8px 10px;margin-bottom:10px}
+  /* 年报摘录 */
+  .seg{margin:12px 0;padding-left:12px;border-left:3px solid var(--line)}
+  .seg h3{font-size:14px;margin:0 0 4px}
+  .seg .heading{color:var(--muted);font-size:12px;margin-bottom:6px}
+  .pt{margin:6px 0;font-size:13.5px}
+  .pt .off{color:var(--muted);font-size:11px;margin-left:6px}
+  /* 研报 / 新闻 列表 */
+  .item{margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+  .item .meta{color:var(--muted);font-size:12px;margin-top:2px}
+  .dist{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .empty{color:var(--muted);font-size:13px;padding:8px 0}
+  code{background:#f0f3f8;padding:1px 6px;border-radius:5px;font-size:12px}
+  footer{color:var(--muted);font-size:12px;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<header>
+  <h1>多方观点 · 同声 / 异声 <span class="badge" id="symBadge">—</span>
+    <a class="navlink" href="data_inventory.html">← 数据总览</a>
+  </h1>
+  <div class="sub">管理层年报(MD&amp;A) · 分析师研报 · 一致预期 · 季报实绩 · 市场舆情 交叉比对 ｜ 只读视图，全部基于离线真实数据</div>
+</header>
+<main>
+  <div class="lookup">
+    <input id="symInput" placeholder="输入代码，如 002594.SZ / 00700.HK" />
+    <button id="goBtn">查询</button>
+    <div class="hint">支持 A股(.SZ/.SH) 与 港股(.HK)。所有数字与原文均来自归档库与离线数据模块，缺失一律诚实标 GAP，绝不编造或估算。</div>
+  </div>
+
+  <div id="out"><div class="empty">请输入股票代码查询。</div></div>
+</main>
+<footer>StockInsight 多方观点同声/异声面板 · Phase 3</footer>
+
+<!-- 全局数据模块（前端只读；REPORT_NARRATIVE 为 window 全局，其余为普通全局） -->
+<script src="js/report_narrative.js"></script>
+<script src="js/quarterly_financials.js"></script>
+<script src="js/analyst_forecast.js"></script>
+<script src="js/news_count.js"></script>
+<script src="js/quote_spot_sina.js"></script>
+<script src="js/westock_quote.js"></script>
+<script src="js/westock_hk_finance.js"></script>
+
+<script>
+const $ = s => document.querySelector(s);
+const RN = (typeof window !== "undefined" && window.REPORT_NARRATIVE) || {};
+const QF = (typeof QUARTERLY_FINANCIALS !== "undefined") ? QUARTERLY_FINANCIALS : {};
+const AF = (typeof ANALYST_FORECASTS !== "undefined") ? ANALYST_FORECASTS : {};
+const NC = (typeof NEWS_COUNT !== "undefined") ? NEWS_COUNT : {};
+const SINA = (typeof QUOTE_SPOT_SINA !== "undefined") ? QUOTE_SPOT_SINA : null;
+const WX = (typeof WESTOCK_QUOTE !== "undefined") ? WESTOCK_QUOTE : null;
+
+const SECTION_ORDER = ["bizDev","industry","strategy","governance","capital"];
+const SECTION_DEFAULT_LABEL = {bizDev:"业务发展", industry:"行业情况", strategy:"战略规划", governance:"公司治理", capital:"资金流向"};
+const POS = ["买入","增持"];
+const NEG = ["减持","卖出"];
+
+function esc(s){
+  if(s==null) return "";
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmt(n, d=2){
+  if(n==null || n==="" || isNaN(Number(n))) return "—";
+  return Number(n).toLocaleString('zh-CN',{maximumFractionDigits:d});
+}
+function pct(n){
+  if(n==null || n==="" || isNaN(Number(n))) return "—";
+  return Number(n).toFixed(2) + "%";
+}
+function ratingClass(r){
+  if(r==null || r==="") return "t-gap";
+  if(r==="买入"||r==="增持") return "t-ok";
+  if(r==="中性") return "t-warn";
+  if(r==="减持"||r==="卖出") return "t-bad";
+  return "t-info";
+}
+
+/* ---------- 派生信号（客观一致性，非原文观点） ---------- */
+function computeSignals(ctx){
+  const signals = [];
+  const {reports, qfArr, af, rn, sym, sina, wx} = ctx;
+
+  // 信号1：研报评级一致性（多机构）
+  if(reports && reports.length){
+    const rs = reports.map(r => r.rating_norm).filter(v => v!=null && v!=="");
+    if(rs.length < 2){
+      signals.push({level:"t-gap", title:"研报评级一致性", reason:"样本不足（有效评级 < 2 篇），暂无法判定同声/异声。", source:"归档研报"});
+    } else {
+      const posCount = rs.filter(v => POS.includes(v)).length;
+      const negCount = rs.filter(v => NEG.includes(v)).length;
+      const midCount = rs.filter(v => v==="中性").length;
+      if(negCount===0 && posCount > midCount){
+        signals.push({level:"t-ok", title:"研报评级一致性", reason:`${posCount}/${rs.length} 篇为买入/增持、无减持/卖出 → 卖方观点同声（一致看好）。`, source:"归档研报"});
+      } else if(negCount>0 && posCount>0){
+        signals.push({level:"t-warn", title:"研报评级一致性", reason:`同时含 减持/卖出(${negCount}) 与 买入/增持(${posCount}) → 卖方观点异声（存在分歧）。`, source:"归档研报"});
+      } else if((negCount+midCount) > posCount){
+        signals.push({level:"t-bad", title:"研报评级一致性", reason:`多数评级为 减持/卖出/中性（${negCount+midCount}/${rs.length}）→ 卖方观点偏谨慎，关注。`, source:"归档研报"});
+      } else {
+        signals.push({level:"t-gap", title:"研报评级一致性", reason:"评级分布中性/混合，未形成明确同声或异声。", source:"归档研报"});
+      }
+    }
+  } else {
+    signals.push({level:"t-gap", title:"研报评级一致性", reason:"暂无归档研报 → 无法判定。", source:"归档研报"});
+  }
+
+  // 信号2：季报实绩 vs 一致预期（口径不同，仅供参考）
+  const latest = (qfArr && qfArr.length) ? qfArr[0] : null;
+  if(latest && af && af.net_profit_growth!=null){
+    const yoy = latest.yoy_profit;
+    const npg = af.net_profit_growth;
+    if(yoy==null || isNaN(Number(yoy))){
+      signals.push({level:"t-gap", title:"季报实绩 vs 一致预期", reason:"季报净利同比缺失，无法比对。", source:"季报实绩 × 一致预期"});
+    } else if(Number(yoy) >= Number(npg) - 2){
+      signals.push({level:"t-ok", title:"季报实绩 vs 一致预期", reason:`${esc(latest.label||"最新季")} 净利同比 ${pct(yoy)} ≥ 一致预期净利增速 ${pct(npg)}（阈值 -2pp）→ 实绩符合/超一致预期。`, source:"季报实绩 × 一致预期"});
+    } else {
+      signals.push({level:"t-warn", title:"季报实绩 vs 一致预期", reason:`${esc(latest.label||"最新季")} 净利同比 ${pct(yoy)} < 一致预期净利增速 ${pct(npg)} → 实绩低于一致预期。`, source:"季报实绩 × 一致预期"});
+    }
+    signals.push({level:"t-gap", title:"（口径说明）", reason:"派生信号：季报单季同比 vs 年报净利增速一致预期，口径不同仅供参考。", source:"派生", derived:true});
+  } else {
+    signals.push({level:"t-gap", title:"季报实绩 vs 一致预期", reason:"季报实绩或缺一致预期 → 无法比对。", source:"季报实绩 × 一致预期"});
+  }
+
+  // 信号3：年报语气(管理层) vs 研报(卖方)
+  if(reports && reports.length){
+    const rs = reports.map(r => r.rating_norm).filter(v => v!=null && v!=="");
+    const posCount = rs.filter(v => POS.includes(v)).length;
+    const negCount = rs.filter(v => NEG.includes(v)).length;
+    const rnOk = rn && rn.status==="ok";
+    if(negCount===0 && posCount>0){
+      signals.push({level:"t-ok", title:"年报语气 vs 研报", reason:"研报无减持/卖出、整体看好 → 与年报乐观语气同向。", source:"年报 MD&A × 研报"});
+    } else if(rnOk && negCount>0){
+      signals.push({level:"t-bad", title:"年报语气 vs 研报", reason:"年报语气乐观(status=ok) 但研报含 减持/卖出 → 管理层乐观 vs 卖方谨慎，关注。", source:"年报 MD&A × 研报"});
+    } else {
+      signals.push({level:"t-gap", title:"年报语气 vs 研报", reason:"年报或研报信息不足，未形成明确同声/异声。", source:"年报 MD&A × 研报"});
+    }
+  }
+
+  // 信号4：行情双源一致性（新浪基准 × 腾讯自选股校验方）
+  if(sina && wx){
+    const hasA = !!(sina.price!=null), hasB = !!(wx.price!=null);
+    if(hasA && hasB){
+      const delta = (wx.price - sina.price)/sina.price*100;
+      if(Math.abs(delta)<=1){
+        signals.push({level:"t-ok", title:"行情双源一致性", reason:`新浪 ${sina.price} 与 腾讯自选股 ${wx.price} 偏离 ${delta.toFixed(2)}%（≤1%）→ 两源行情同声，数据一致。`, source:"新浪 × 腾讯自选股"});
+      } else {
+        signals.push({level:"t-warn", title:"行情双源一致性", reason:`新浪 ${sina.price} 与 腾讯自选股 ${wx.price} 偏离 ${delta.toFixed(2)}%（>1%）→ 两源行情异声，任一方可能延迟/异常，需复核。`, source:"新浪 × 腾讯自选股"});
+      }
+    } else {
+      signals.push({level:"t-gap", title:"行情双源一致性", reason:"新浪或腾讯自选股缺少该股票行情 → 无法比对。", source:"新浪 × 腾讯自选股"});
+    }
+  }
+
+  return signals;
+}
+
+/* ---------- 各区块渲染 ---------- */
+function renderSignals(signals){
+  if(!signals.length) return `<div class="gap-note">暂无可用信号（数据缺失）。</div>`;
+  return signals.map(s=>`
+    <div class="signal">
+      <span class="tag ${s.level}">${s.level==="t-ok"?"同声":s.level==="t-warn"?"异声":s.level==="t-bad"?"关注":"样本"}</span>
+      <div class="body">
+        <div class="title">${esc(s.title)}</div>
+        <div class="reason">${esc(s.reason)}</div>
+        <div class="src">来源：${esc(s.source)} · 派生信号，非原文观点</div>
+      </div>
+    </div>`).join("");
+}
+
+function renderNarrative(rn, genAt){
+  if(!rn || rn.status!=="ok" || !rn.sections || !Object.keys(rn.sections).length){
+    return `<div class="gap-note">年报原文摘录不可用（status=${esc(rn?rn.status:"缺失")} 或 sections 为空）→ 诚实标 GAP。</div>`;
+  }
+  let html = "";
+  html += `<div class="src" style="margin-bottom:8px">${esc(rn.name||"")} ｜ ${esc(rn.title||"")} ｜ 公告日 ${esc(rn.annDate||"")} ｜ 期间 ${esc(rn.period||"")} ｜ 来源 ${esc(rn.source||"")}（<a href="${esc(rn.sourceUrl||"#")}" target="_blank" rel="noopener">原文 PDF</a>）</div>`;
+  SECTION_ORDER.forEach(key=>{
+    const sv = rn.sections[key];
+    if(!sv){ return; }
+    const label = sv.label || SECTION_DEFAULT_LABEL[key] || key;
+    const heading = sv.heading || "";
+    const pts = sv.points || sv.sentences || [];
+    html += `<div class="seg">`;
+    html += `<h3>${esc(label)}</h3>`;
+    if(heading) html += `<div class="heading">${esc(heading)}</div>`;
+    if(sv.status!=="ok" || !pts.length){
+      html += `<div class="gap-note">该章节 status=${esc(sv.status||"缺失")} → 原文摘录 GAP。</div>`;
+    } else {
+      pts.forEach(p=>{
+        const off = (p.page!=null) ? `p${p.page}` : (p.offset!=null ? `原文偏移 ${p.offset}` : "");
+        html += `<div class="pt">· ${esc(p.text)}${off?`<span class="off">（${esc(off)}）</span>`:""}</div>`;
+      });
+    }
+    html += `</div>`;
+  });
+  return html;
+}
+
+function renderReports(reports){
+  if(!reports || !reports.length){
+    return `<div class="gap-note">暂无归档研报 → 诚实标 GAP。</div>`;
+  }
+  // 统计
+  const dist = {};
+  let orgs = new Set();
+  reports.forEach(r=>{
+    const k = (r.rating_norm==null||r.rating_norm==="") ? "未评级" : r.rating_norm;
+    dist[k] = (dist[k]||0)+1;
+    if(r.org_short) orgs.add(r.org_short);
+  });
+  const latest = reports[0];
+  const distHtml = Object.keys(dist).sort().map(k=>
+    `<span class="tag ${ratingClass(k==="未评级"?null:k)}">${esc(k)} ${dist[k]}</span>`).join("");
+
+  let html = "";
+  html += `<div class="card"><div class="grid4">
+      <div><div class="k">研报篇数</div><div class="v">${reports.length}</div></div>
+      <div><div class="k">覆盖机构数</div><div class="v">${orgs.size}</div></div>
+      <div><div class="k">最新评级</div><div class="v"><span class="tag ${ratingClass(latest.rating_norm)}">${esc(latest.rating_norm||"未评级")}</span></div></div>
+      <div><div class="k">最新日期</div><div class="v" style="font-size:14px;font-weight:600">${esc(latest.publish_date||"—")}</div></div>
+    </div></div>`;
+  html += `<div class="dist"><span class="src" style="align-self:center">评级分布：</span>${distHtml}</div>`;
+  html += `<div style="margin-top:10px"><b>近期研报</b>（按发布日倒序）</div>`;
+  reports.slice(0,30).forEach(r=>{
+    const tp = (r.target_price!=null && r.target_price!=="") ? `目标价 ${fmt(r.target_price)}` : "";
+    const pdf = r.pdf_path ? `<a href="/api/archive/pdf?id=${encodeURIComponent(r.doc_id)}" target="_blank" rel="noopener">PDF</a>` : "—";
+    html += `<div class="item">
+      <div><span class="tag ${ratingClass(r.rating_norm)}">${esc(r.rating_norm||"未评级")}</span>
+        &nbsp;<b>${esc(r.org_short||"未知机构")}</b> &nbsp;<span class="src">${esc(r.publish_date||"")}</span>
+        ${tp?`&nbsp;<span class="tag t-info">${esc(tp)}</span>`:""} &nbsp;${pdf}</div>
+      <div class="meta">${esc(r.title||"")}${r.rating_raw?` ｜ 原始评级：${esc(r.rating_raw)}`:""}</div>
+    </div>`;
+  });
+  return html;
+}
+
+function renderAnalyst(af){
+  if(!af || af.net_profit_growth==null){
+    return `<div class="gap-note">一致预期缺失 → 诚实标 GAP。</div>`;
+  }
+  return `<div class="card"><div class="grid2">
+      <div><div class="k">一致预期 · 净利润增速</div><div class="v">${pct(af.net_profit_growth)}</div></div>
+      <div><div class="k">数据截至 (as_of)</div><div class="v" style="font-size:16px;font-weight:600">${esc(af.as_of||"—")}</div></div>
+    </div>
+    <div class="src" style="margin-top:8px">来源：${esc(af.source||"—")}</div></div>`;
+}
+
+function renderQuarterly(qfArr){
+  if(!qfArr || !qfArr.length){
+    return `<div class="gap-note">季报实绩缺失 → 诚实标 GAP。</div>`;
+  }
+  const q = qfArr[0];
+  return `<div class="card"><div class="grid4">
+      <div><div class="k">报告期</div><div class="v" style="font-size:16px">${esc(q.label||q.period||"—")}</div></div>
+      <div><div class="k">营收</div><div class="v">${fmt(q.revenue_yi)} 亿</div></div>
+      <div><div class="k">净利</div><div class="v">${fmt(q.net_profit_yi)} 亿</div></div>
+      <div><div class="k">净利同比</div><div class="v">${pct(q.yoy_profit)}</div></div>
+    </div>
+    <div class="src" style="margin-top:8px">营收同比 ${pct(q.yoy_revenue)} ｜ 报告日 ${esc(q.report_date||"—")}</div></div>`;
+}
+
+function renderNews(nc){
+  if(!nc){
+    return `<div class="gap-note">舆情数据缺失 → 诚实标 GAP。</div>`;
+  }
+  const c = nc.counts || {};
+  let html = "";
+  html += `<div class="card"><div class="grid4">
+      <div><div class="k">近 7 天</div><div class="v">${fmt(c.d7,0)}</div></div>
+      <div><div class="k">近 30 天</div><div class="v">${fmt(c.d30,0)}</div></div>
+      <div><div class="k">近 90 天</div><div class="v">${fmt(c.d90,0)}</div></div>
+      <div><div class="k">近 365 天</div><div class="v">${fmt(c.d365,0)}</div></div>
+    </div>
+    <div class="src" style="margin-top:8px">趋势：${esc(nc.trend||"—")}</div></div>`;
+  html += `<div class="gap-note"><b>情绪极性拆细待增强（当前仅新闻量）</b>：news_count 仅为「新闻量」级别，<u>无情绪极性</u>拆分，严禁当作正/负/中信号。以下仅列标题与来源。</div>`;
+  const items = nc.items || [];
+  if(items.length){
+    html += items.slice(0,20).map(it=>`
+      <div class="item">
+        <div>· <a href="${esc(it.url||"#")}" target="_blank" rel="noopener">${esc(it.title||"")}</a></div>
+        <div class="meta">${esc(it.source||"")} ｜ ${esc(it.time||"")}</div>
+      </div>`).join("");
+  } else {
+    html += `<div class="empty">近期无新闻条目。</div>`;
+  }
+  return html;
+}
+
+function renderXcheckParty(sina, wx){
+  if(!sina && !wx){
+    return `<div class="gap-note">该股票新浪与腾讯自选股行情均缺失 → 诚实标 GAP。</div>`;
+  }
+  const hasA = !!(sina && sina.price!=null), hasB = !!(wx && wx.price!=null);
+  if(hasA && hasB){
+    const delta = (wx.price - sina.price)/sina.price*100;
+    const vcls = Math.abs(delta)<=1 ? "t-ok" : "t-warn";
+    const vtxt = Math.abs(delta)<=1 ? "同声" : "异声";
+    let html = `<div class="card"><div class="grid4">
+        <div><div class="k">新浪价(基准)</div><div class="v">${fmt(sina.price)}</div></div>
+        <div><div class="k">腾讯自选股价</div><div class="v">${fmt(wx.price)}</div></div>
+        <div><div class="k">偏离%</div><div class="v">${delta.toFixed(2)}%</div></div>
+        <div><div class="k">判定</div><div class="v"><span class="tag ${vcls}">${vtxt}</span></div></div>
+      </div>
+      <div class="src" style="margin-top:8px">新浪涨跌幅 ${pct(sina.pct)} ｜ 腾讯自选股涨跌幅 ${pct(wx.pct)} ｜ 快照日 ${esc(sina.time||wx.time||"—")}（同源同日收盘比对）</div></div>`;
+    if(Math.abs(delta)>1){
+      html += `<div class="note" style="margin-top:8px">⚠ 偏离&gt;1%：两源行情异声，任一方可能延迟或异常，需复核（非投资结论）。</div>`;
+    }
+    return html;
+  }
+  const avail = hasA ? sina : wx;
+  return `<div class="gap-note">仅 ${hasA?"新浪":"腾讯自选股"} 有该股票行情，另一源缺失 → 部分缺失，无法交叉校验。</div>`
+    + `<div class="card"><div class="grid2"><div><div class="k">${hasA?"新浪价":"腾讯自选股价"}</div><div class="v">${fmt(avail.price)}</div></div><div><div class="k">涨跌幅</div><div class="v">${pct(avail.pct)}</div></div></div></div>`;
+}
+
+// ⑧ 腾讯自选股财报(港股)：data_finance 主要财务指标(按报告期)，单位港币
+function renderHkFinanceParty(sym, whf){
+  if(!whf || !whf.bySymbol || !whf.bySymbol[sym]){
+    return `<div class="gap-note">该股票非港股或不在此补充源覆盖（腾讯自选股 data_finance 仅含 12 只港股）→ 诚实标 GAP。</div>`;
+  }
+  const meta = whf.meta||{};
+  const periods = whf.bySymbol[sym];
+  const p = periods.find(x=>x.report_type==="年度报告") || periods[0];
+  const yi = v => (v==null?"—":(v/1e8).toFixed(1)+" 亿港元");
+  let segHtml = "";
+  if(p.seg_industry){
+    try{
+      const arr = JSON.parse(p.seg_industry);
+      segHtml += `<div class="src" style="margin-top:8px">营收按行业：</div><div>${arr.map(it=>`${esc(it.Project)} ${it.Ratio}%`).join(" ｜ ")}</div>`;
+    }catch(e){}
+    if(p.seg_region){ try{ const r=JSON.parse(p.seg_region);
+      segHtml += `<div class="src" style="margin-top:6px">营收按地区：</div><div>${r.map(it=>`${esc(it.Project)} ${it.Ratio}%`).join(" ｜ ")}</div>`; }catch(e){} }
+  }
+  return `<div class="card"><div class="grid4">
+      <div><div class="k">报告期</div><div class="v">${esc(p.date)}<br><span class="src">${esc(p.report_type)}</span></div></div>
+      <div><div class="k">营收</div><div class="v">${yi(p.operating_income)}</div></div>
+      <div><div class="k">营收同比</div><div class="v">${pct(p.revenue_gr1y)}</div></div>
+      <div><div class="k">归母净利</div><div class="v">${yi(p.profit_parent)}</div></div>
+      <div><div class="k">归母净利同比</div><div class="v">${pct(p.np_gr1y)}</div></div>
+      <div><div class="k">ROE</div><div class="v">${pct(p.roe)}</div></div>
+      <div><div class="k">毛利率</div><div class="v">${pct(p.gross_margin)}</div></div>
+      <div><div class="k">净利率</div><div class="v">${pct(p.net_margin)}</div></div>
+    </div>
+    <div class="src" style="margin-top:8px">单位 ${esc(meta.currency||"港币")} ｜ 抓取日 ${esc(meta.fetched_at||"—")} ｜ ${esc(meta.note||"")}</div>
+    ${segHtml}
+  </div>`;
+}
+
+/* ---------- 主流程 ---------- */
+function panel(title, src, bodyHtml){
+  return `<div class="panel">
+    <div class="panel-head"><h2>${esc(title)}</h2><span class="src">${esc(src)}</span></div>
+    <div>${bodyHtml}</div>
+  </div>`;
+}
+
+async function run(sym){
+  sym = (sym||"").trim();
+  const out = $("#out");
+  if(!sym){ out.innerHTML = `<div class="empty">请输入股票代码。</div>`; return; }
+  $("#symBadge").textContent = sym;
+  out.innerHTML = `<div class="empty">加载中…（年报/季报/一致预期/舆情来自离线模块，研报来自 /api/archive/reports）</div>`;
+
+  const rn = (RN.bySymbol && RN.bySymbol[sym]) || null;
+  const qfArr = (QF.bySymbol && QF.bySymbol[sym]) || null;
+  const af = (AF.bySymbol && AF.bySymbol[sym]) || null;
+  const nc = (NC.bySymbol && NC.bySymbol[sym]) || null;
+  const sina = (SINA && SINA.bySymbol && SINA.bySymbol[sym]) || null;
+  const wx = (WX && WX.bySymbol && WX.bySymbol[sym]) || null;
+
+  let reports = [];
+  try{
+    const r = await fetch(`/api/archive/reports?symbol=${encodeURIComponent(sym)}&limit=200`);
+    const d = await r.json();
+    reports = d.items || [];
+  }catch(e){ reports = []; }
+
+  const signals = computeSignals({reports, qfArr, af, rn, sym, sina, wx});
+
+  const genAt = RN.generated_at || (RN.meta && RN.meta.generatedAt) || "—";
+  let html = "";
+  // ① 综合信号
+  html += panel("① 综合信号 · 同声 / 异声",
+    "客观派生一致性信号（非原文观点）",
+    `<div class="derived-note">以下为客观一致性派生信号（同声=绿 / 异声=琥珀 / 关注=红），<b>非任何原文观点</b>，仅供参考。</div>` + renderSignals(signals));
+  // ② 年报 MD&A
+  html += panel("② 年报 MD&A 原文摘录（管理层视角）",
+    `年报原文 cninfo/hkexnews，生成于 ${esc(genAt)}`,
+    renderNarrative(rn, genAt));
+  // ③ 研报
+  html += panel("③ 研报 · 多机构观点（分析师视角）",
+    "archive research_reports（/api/archive/reports）",
+    renderReports(reports));
+  // ④ 一致预期
+  html += panel("④ 一致预期（分析师共识）",
+    "analyst_forecast.js（ANALYST_FORECASTS）",
+    renderAnalyst(af));
+  // ⑤ 季报实绩
+  html += panel("⑤ 季报实绩（实际表现）",
+    "quarterly_financials.js（QUARTERLY_FINANCIALS）",
+    renderQuarterly(qfArr));
+  // ⑥ 舆情
+  html += panel("⑥ 舆情（市场声音）",
+    "news_count.js（NEWS_COUNT）",
+    renderNews(nc));
+  // ⑦ 腾讯自选股交叉校验（行情）
+  html += panel("⑦ 腾讯自选股交叉校验（行情）",
+    "新浪财经(基准) × 腾讯自选股(westock)",
+    renderXcheckParty(sina, wx));
+
+  // ⑧ 腾讯自选股财报(港股)
+  const whf = (typeof WESTOCK_HK_FINANCE!=="undefined")?WESTOCK_HK_FINANCE:null;
+  html += panel("⑧ 腾讯自选股财报(港股)",
+    "腾讯自选股(westock) data_finance",
+    renderHkFinanceParty(sym, whf));
+
+  out.innerHTML = html;
+}
+
+function init(){
+  const params = new URLSearchParams(location.search);
+  const preset = params.get("sym") || "";
+  $("#symInput").value = preset;
+  $("#goBtn").addEventListener("click", ()=>run($("#symInput").value));
+  $("#symInput").addEventListener("keydown", e=>{ if(e.key==="Enter") run($("#symInput").value); });
+  if(preset) run(preset);
+}
+init();
+</script>
+</body>
+</html>

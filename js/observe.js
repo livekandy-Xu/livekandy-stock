@@ -27,14 +27,19 @@ function renderObserve() {
   var d = getObserveData();
   if (!d || !d.current) return '<div class="placeholder-empty">暂无观察指标数据</div>';
   var html = '';
+  var btnBuffett = '<button class="obs-refresh-btn" onclick="obsRefreshCard(\'buffett\',this)">🔄 刷新数据</button>';
+  var btnCsi = '<button class="obs-refresh-btn" onclick="obsRefreshCard(\'csi\',this)">🔄 刷新数据</button>';
+  var btnMargin = '<button class="obs-refresh-btn" onclick="obsRefreshCard(\'margin\',this)">🔄 刷新数据</button>';
   // 1) 巴菲特指数 · 中国A股（总市值 / GDP，含当前实时点）
-  html += panelCard('📈 巴菲特指数 · A股（总市值 / GDP · 2011–2025 + 当前实时）', renderBuffettIndicatorCard(window.BUFFETT_DATA));
-  // 2) 巴菲特指数 · 美股（Wilshire 5000 / GDP，年度序列）
-  html += panelCard('🌎 巴菲特指数 · 美股（Wilshire 5000 / GDP · 2011–2025）', renderBuffettIndicatorCard(window.BUFFETT_US_DATA));
-  // 3) 创新红利比（图形化：区域带 + 阈值线 + 走势，与巴菲特指数同风格）
-  html += panelCard('🔭 创新红利比（创业板指 / 中证红利）', renderInnovationDividendCard());
-  // 4) A股融资融券余额（市场级：全A两融余额 / A股流通市值，含安全阈值带）
-  html += panelCard('💰 A股融资融券余额（两融余额 / 流通市值）', renderMarketMarginCard());
+  html += panelCard('📈 巴菲特指数 · A股（总市值 / GDP · 2011–2025 + 当前实时）', renderBuffettIndicatorCard(window.BUFFETT_DATA), btnBuffett);
+  // 2) 巴菲特指数 · 美股（Wilshire 5000 / GDP · 年度序列）
+  html += panelCard('🌎 巴菲特指数 · 美股（Wilshire 5000 / GDP · 2011–2025）', renderBuffettIndicatorCard(window.BUFFETT_US_DATA), btnBuffett);
+  // 3) 中证红利观察指标(000922)：2015 年起月线 + 三根成长辅助线
+  html += panelCard('🎯 中证红利观察指标(000922 · 2015 起 · 月线)', renderCSIDividendCard(), btnCsi);
+  // 4) 创新红利比（图形化：区域带 + 阈值线 + 走势，与巴菲特指数同风格）
+  html += panelCard('🔭 创新红利比（创业板指 / 中证红利）', renderInnovationDividendCard(), btnBuffett);
+  // 5) A股融资融券余额（市场级：全A两融余额 / A股流通市值，含安全阈值带）
+  html += panelCard('💰 A股融资融券余额（两融余额 / 流通市值）', renderMarketMarginCard(), btnMargin);
   return html;
 }
 
@@ -331,4 +336,209 @@ function fetchObserveLive() {
       })
       .catch(function () { /* 离线静默，保留快照 */ });
   } catch (e) { /* 忽略 */ }
+}
+
+// ============= 单卡刷新按钮分发：每个观察指标卡片「说明」后挂一个「🔄 刷新数据」 =============
+// type: 'buffett'（巴菲特A股+美股）| 'csi'（中证红利 000922）| 'margin'（A股两融余额）
+// 各自调用真实存在的后端端点，刷新后重渲染整个 observe 视图（保持其他卡不变）。
+function obsRefreshCard(type, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '刷新中…'; }
+  var ep, payload = {};
+  if (type === 'csi') { ep = '/api/fetch_csi_dividend'; }
+  else if (type === 'margin') { ep = '/api/fetch_margin'; payload = { all: true }; }
+  else { ep = '/api/fetch_observe'; }   // buffett / 创新红利比 走 observe 聚合端点
+  try {
+    fetch(ep, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (btn) { btn.disabled = false; btn.textContent = '🔄 刷新数据'; }
+        if (!d || !d.ok) {
+          macroToast('刷新失败：' + ((d && d.error) || '未知错误'));
+          return;
+        }
+        if (type === 'csi' && window.CSI_DIVIDEND_DATA) {
+          window.CSI_DIVIDEND_DATA.__fetchedAt = Date.now();
+        }
+        if (type === 'margin' && window.MARKET_MARGIN_DATA) {
+          window.MARKET_MARGIN_DATA.__fetchedAt = Date.now();
+        }
+        if (macroCat === 'observe') renderMacroCategory();
+        var label = type === 'csi' ? '中证红利' : (type === 'margin' ? '两融余额' : '巴菲特指数 / 创新红利比');
+        macroToast('已刷新：' + label);
+      })
+      .catch(function () {
+        if (btn) { btn.disabled = false; btn.textContent = '🔄 刷新数据'; }
+        macroToast('刷新失败：网络错误');
+      });
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = '🔄 刷新数据'; }
+  }
+}
+
+// ============= 中证红利观察指标(000922) 月线 K 线图 =============
+// 默认展示 2015 年起月线，叠加三根辅助线：
+//   line1: 从 3360 点起按年 4% 复合增长
+//   line2: line1 × 1.10
+//   line3: line2 × 1.10
+function renderCSIDividendCard() {
+  var D = (typeof window !== 'undefined' && window.CSI_DIVIDEND_DATA) ? window.CSI_DIVIDEND_DATA : null;
+  if (!D || !D.candles || !D.candles.length) {
+    return '<div class="placeholder-empty">暂无中证红利(000922)月线数据（运行 python py-backend/fetch_csi_dividend.py 抓取）</div>';
+  }
+  var candles = D.candles;
+  var meta = D.meta || {};
+  var latest = D.latest || candles[candles.length - 1];
+
+  // SVG 尺寸
+  var W = 680, H = 320, PAD_L = 54, PAD_R = 16, PAD_T = 18, PAD_B = 44;
+  var PW = W - PAD_L - PAD_R, PH = H - PAD_T - PAD_B;
+  var n = candles.length;
+
+  // Y 域：取 K 线高低 + 辅助线最大最小值，留 5% 边距
+  var allVals = [];
+  candles.forEach(function (c) { allVals.push(c.high, c.low, c.line1, c.line2, c.line3); });
+  var vMax = Math.max.apply(null, allVals);
+  var vMin = Math.min.apply(null, allVals);
+  var pad = (vMax - vMin) * 0.05;
+  var yMax = vMax + pad, yMin = Math.max(0, vMin - pad);
+  if (yMax === yMin) { yMax += 1; yMin -= 1; }
+
+  function xOf(i) { return PAD_L + (n <= 1 ? PW / 2 : i / (n - 1) * PW); }
+  function yOf(v) { return PAD_T + (1 - (v - yMin) / (yMax - yMin)) * PH; }
+
+  var bodyW = Math.max(1.2, (PW / n) * 0.55);
+
+  var svg = '';
+
+  // 网格 + Y 轴刻度（取 5 个均匀刻度）
+  var yTicks = 5;
+  for (var k = 0; k <= yTicks; k++) {
+    var tv = yMin + (yMax - yMin) * (k / yTicks);
+    var yv = yOf(tv);
+    svg += '<line x1="' + PAD_L + '" y1="' + yv.toFixed(1) + '" x2="' + (PAD_L + PW) + '" y2="' + yv.toFixed(1) + '" stroke="#ECE6DA" stroke-width="1"/>';
+    svg += '<text x="' + (PAD_L - 6) + '" y="' + (yv + 3).toFixed(1) + '" text-anchor="end" font-size="10" fill="#9b9384">' + tv.toFixed(0) + '</text>';
+  }
+
+  // 辅助线（line1=基准 4%，line2=+10%，line3=+10%）
+  var lineColors = ['#2F5C8F', '#7B9EBD', '#B0C4DE'];
+  var lineLabels = ['4% 成长线', '+10% 线', '再 +10% 线'];
+  ['line1', 'line2', 'line3'].forEach(function (key, idx) {
+    var pts = candles.map(function (c, i) {
+      return (i === 0 ? 'M' : 'L') + xOf(i).toFixed(1) + ',' + yOf(c[key]).toFixed(1);
+    }).join(' ');
+    var color = lineColors[idx];
+    svg += '<path d="' + pts + '" fill="none" stroke="' + color + '" stroke-width="1.4" stroke-dasharray="' + (idx === 0 ? '0' : '5 4') + '"/>';
+    // 右侧标签只标最后一根
+    var lastC = candles[candles.length - 1];
+    var lx = xOf(n - 1) + 4;
+    var ly = yOf(lastC[key]) - 4;
+    svg += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" font-size="9" fill="' + color + '">' + lineLabels[idx] + '</text>';
+  });
+
+  // 蜡烛图
+  candles.forEach(function (c, i) {
+    var x = xOf(i);
+    var yOpen = yOf(c.open);
+    var yClose = yOf(c.close);
+    var yHigh = yOf(c.high);
+    var yLow = yOf(c.low);
+    var up = c.close >= c.open; // A股：红涨绿跌
+    var color = up ? '#C0392B' : '#27AE60';
+    var top = Math.min(yOpen, yClose);
+    var h = Math.max(Math.abs(yOpen - yClose), 0.8);
+    // 影线
+    svg += '<line x1="' + x.toFixed(1) + '" y1="' + yHigh.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + yLow.toFixed(1) + '" stroke="' + color + '" stroke-width="1"/>';
+    // 实体
+    svg += '<rect x="' + (x - bodyW / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bodyW.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + color + '"/>';
+  });
+
+  // X 轴标签：每年 12 月显示年份
+  for (var j = 0; j < n; j++) {
+    var d = candles[j].date;
+    if (d && d.length >= 7 && d.substring(5, 7) === '12') {
+      var lbl = d.substring(0, 4);
+      svg += '<text x="' + xOf(j).toFixed(1) + '" y="' + (H - PAD_B + 16) + '" text-anchor="middle" font-size="9" fill="#9b9384">' + lbl + '</text>';
+    }
+  }
+
+  // 悬停辅助元素（默认隐藏，由 js/buffett.js 的全局委托事件激活）
+  svg += '<line class="buffett-crosshair" x1="0" y1="' + PAD_T + '" x2="0" y2="' + (PAD_T + PH) + '" style="display:none"/>';
+  svg += '<circle class="buffett-hover-dot" r="4.5" style="display:none"/>';
+
+  // 悬停数值：该月全部 K 线数值 + 三根辅助线数值（data-pts 供全局 hover tooltip 取用）
+  function fmtP(v) { return (v == null || isNaN(v)) ? '—' : Number(v).toFixed(2); }
+  function fmtPct(v) { return (v == null || isNaN(v)) ? '—' : ((v > 0 ? '+' : '') + Number(v).toFixed(2) + '%'); }
+  function dirCls(v) { return (v == null || isNaN(v)) ? '' : (v >= 0 ? 'up' : 'down'); }
+  var pts = candles.map(function (c, i) {
+    var mPct = (c.open ? (c.close - c.open) / c.open * 100 : null);
+    var devPct = (c.line1 ? (c.close - c.line1) / c.line1 * 100 : null);
+    var volTxt = (c.volume == null || isNaN(c.volume)) ? '—' : (c.volume / 1e8).toFixed(2) + ' 亿';
+    return {
+      xb: Number(xOf(i).toFixed(1)),
+      yb: Number(yOf(c.close).toFixed(1)),
+      label: c.date + ' · 月线',
+      val: fmtP(c.close),
+      sub: '收盘价',
+      rows: [
+        ['开盘', fmtP(c.open)],
+        ['最高', fmtP(c.high)],
+        ['最低', fmtP(c.low)],
+        ['月涨跌', fmtPct(mPct), dirCls(mPct)],
+        ['成交量', volTxt, 'dim'],
+        ['4% 成长线', fmtP(c.line1), 'sep'],
+        ['+10% 线', fmtP(c.line2)],
+        ['再 +10% 线', fmtP(c.line3)],
+        ['距成长线', fmtPct(devPct), dirCls(devPct)]
+      ]
+    };
+  });
+  var ptsAttr = JSON.stringify(pts)
+    .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  var chartSvg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" preserveAspectRatio="xMidYMid meet" class="buffett-chart-svg" data-pts="' + ptsAttr + '">' + svg + '</svg>';
+
+  // 头部读数
+  var up = latest.close >= latest.open;
+  var changePct = ((latest.close - latest.open) / latest.open * 100);
+  var changeStr = (up ? '+' : '') + changePct.toFixed(2) + '%';
+  var colorCls = up ? 'buffett-ext-high' : 'buffett-ext-low';
+
+  var html = '';
+  html += '<div class="buffett-head">';
+  html += '<div class="buffett-current">' +
+    '<div class="buffett-current-val">' + latest.close.toFixed(2) + '</div>' +
+    '<div class="buffett-current-sub">' + escapeHTML(latest.date) + ' · 中证红利(000922) · 月线</div>' +
+    '</div>';
+  html += '<div class="buffett-meta">' +
+    '<div class="buffett-meta-row"><span>月开盘</span><b>' + latest.open.toFixed(2) + '</b></div>' +
+    '<div class="buffett-meta-row"><span>月最高</span><b>' + latest.high.toFixed(2) + '</b></div>' +
+    '<div class="buffett-meta-row"><span>月最低</span><b>' + latest.low.toFixed(2) + '</b></div>' +
+    '<div class="buffett-meta-row"><span>月涨跌</span><b class="' + colorCls + '">' + changeStr + '</b></div>' +
+    '</div>';
+  html += '</div>';
+
+  html += '<div class="buffett-chart-wrap">' + chartSvg + '</div>';
+
+  // 说明
+  html += '<div class="buffett-read">';
+  html += '<div class="cap-sub-label">辅助线与观察说明</div>';
+  html += '<div class="buffett-read-text">' +
+    '中证红利(000922)长期年化成长约 <b>4%</b>，历史波动约 <b>±20%</b>。' +
+    '图中<b style="color:#2F5C8F">蓝色实线</b>为从 3360 点起按 4% 年化的成长轨道；' +
+    '<b style="color:#7B9EBD">虚线</b>为其 +10% 与再 +10% 的估值上沿。' +
+    '当指数接近或突破上方虚线时，意味着相对成长轨道已进入偏贵区域；' +
+    '回落至蓝色实线附近则为成长轨道中枢。数据来源：' + escapeHTML(meta.source || '腾讯财经公开接口') + '，更新于 ' + escapeHTML(meta.updated || '') + '。' +
+    '</div>';
+  html += '</div>';
+
+  if (meta.note) {
+    html += '<div class="policy-disclaimer buffett-note">' + escapeHTML(meta.note) + '</div>';
+  }
+
+  return html;
 }

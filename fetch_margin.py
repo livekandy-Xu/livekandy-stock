@@ -39,6 +39,10 @@ akshare 不可用时（ImportError 等）脚本优雅返回 None，绝不伪造�
 import sys, os, re, json, argparse
 from datetime import date, timedelta, datetime
 
+# 去代理：本机 HTTP_PROXY/HTTPS_PROXY=127.0.0.1:7897 会让出站请求全部失败
+os.environ.pop("HTTP_PROXY", None)
+os.environ.pop("HTTPS_PROXY", None)
+
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -430,7 +434,7 @@ def load_stock_list():
             name = cand if cand else sym
             seen.add(sym)
             stocks.append((sym, name))
-    # 全量宇宙：补充自选股 / 自定义股，确保不再只刷默认 16 只
+    # 全量宇宙：补充自选股 / 自定义股，确保覆盖全量股票（不再只刷部分）
     try:
         from universe import load_watchlist_from_user_data
         for w in load_watchlist_from_user_data():

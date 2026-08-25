@@ -6,6 +6,7 @@ dist/
 __pycache__/
 *.b64
 *.bak
+*.bak.*
 .env
 
 # React/Vite scaffold (not the prototype tool)
@@ -38,3 +39,26 @@ qa/_dbg*
 qa/_shot*
 qa/_*
 tmp_verify*
+_pylibs/
+
+# 会话临时/调试产物（续：本会话清理后补，避免重生成脚本/快照再污染 git status）
+_bak_*
+_backup_*
+_recovery_*
+_extract_*
+_refetch_*
+_qa_*
+_nav_*
+_preview_*
+_push_diag*
+
+# 旧架构遗留单库（已被 data/market.db + data/user.db 取代，数据已并入新库）
+stockinsight.db
+
+# 数据库连接配置（含远程 MySQL 凭据，绝不入库）
+mysql_config.json
+mysql_config.template.json
+
+# 会话 cookie 文件（含 session 凭据，绝不入库）
+*_cookies.txt
+_c3_*

@@ -10,26 +10,30 @@ function normSent(x) {
 
 // 合并多源数据：个股对象 s + 舆论样本 OPINION_DATA + 用户覆盖 s.opinion
 
+// 合并多源数据：个股对象 s + 实时抓取 s.news/s.heat + 用户覆盖 s.opinion。
+// T2/T3/T4（数据层审计整改）：维度数据全面接入真实管线，移除对离线样本 OPINION_DATA、
+// 以及 HEAT_DATA 作为「雷达维度源」的依赖。OPINION_DATA 不再作为任何维度的喂入源；
+// HEAT_DATA 仅用于「热度总览」卡片展示（真实换手率/成交量快照），雷达「成交活跃度」维度
+// 已由 TURNOVER_5Y 派生。A/H 唯一差异=数据源不同（港股走腾讯源），绝不对个股特判。
 function getSentimentData(s) {
-  var base = (typeof OPINION_DATA !== 'undefined' && OPINION_DATA[s.symbol]) ? OPINION_DATA[s.symbol] : null;
   var ov = s.opinion || null;
   var sh = s.heat || null;
+  // 热度序列：优先实时抓取 s.heat，其次 HEAT_DATA（真实东财换手率/成交量/人气榜快照）。
+  // 注意：HEAT_DATA 仅用于「热度总览」卡片；雷达「成交活跃度」维度见 computeSentimentDimensions（改由 TURNOVER_5Y 派生）。
   var HD = (typeof HEAT_DATA !== 'undefined' && HEAT_DATA[s.symbol]) ? HEAT_DATA[s.symbol] : null;
-  var SD = (typeof SOCIAL_DATA !== 'undefined' && SOCIAL_DATA[s.symbol]) ? SOCIAL_DATA[s.symbol] : null;
-  var news = (s.news && s.news.length) ? s.news : (base ? base.news : []);
+  // T3：新闻情绪维度源 = 实时抓取 s.news（利好/利空极性由后端/NEWS_COUNT 承载）。
+  //     不再回退到 OPINION_DATA[s].news 手写样本（避免维度参差、避免以样本冒充全量）。
+  var news = (s.news && s.news.length) ? s.news : [];
   var heat = null;
-  if (sh || (base && base.heat) || HD) {
-    var bh = (base && base.heat) || {};
+  if (sh || HD) {
+    var bh = (sh && typeof sh === 'object') ? sh : {};
     heat = {
-      searchTrend: (sh && sh.searchTrend) || bh.searchTrend || null,
-      discussTrend: (sh && sh.discussTrend) || bh.discussTrend || null,
-      socialBullBear: (sh && sh.socialBullBear) || bh.socialBullBear || null,
-      xueqiu: bh.xueqiu || (sh && sh.xueqiu) || null,
-      guba: bh.guba || (sh && sh.guba) || null,
+      xueqiu: bh.xueqiu || null,
+      guba: bh.guba || null,
       // 异常放量日：优先用真实成交量序列实时计算（修复此前快照字段恒为空的缺陷）
-      anomalies: (HD && HD.volTrend && HD.volTrend.length >= 8) ? computeVolumeAnomalies(HD.volTrend) : (bh.anomalies || (sh && sh.anomalies) || []),
+      anomalies: (HD && HD.volTrend && HD.volTrend.length >= 8) ? computeVolumeAnomalies(HD.volTrend) : (bh.anomalies || []),
       // 真实数据源（东方财富 人气榜 + 历史日K 成交量/换手率）
-      rank: (HD && HD.rank != null) ? HD.rank : ((sh && sh.rank != null) ? sh.rank : (bh.rank != null ? bh.rank : null)),
+      rank: (HD && HD.rank != null) ? HD.rank : (sh && sh.rank != null ? sh.rank : null),
       rankChg: (HD && HD.rankChg != null) ? HD.rankChg : null,
       rankChgStage: (HD && HD.rankChgStage != null) ? HD.rankChgStage : null,
       turnoverTrend: (HD && HD.turnoverTrend && HD.turnoverTrend.length) ? HD.turnoverTrend : null,
@@ -38,12 +42,20 @@ function getSentimentData(s) {
       realHeat: !!(HD && (HD.turnoverTrend || HD.rank != null))
     };
   }
-  var sentiment = (ov && ov.sentiment) || (base && base.sentiment) || null;
-  var reports = (base && base.reports) || [];
-  var events = (base && base.events) || [];
-  var celebrity = (base && base.celebrity_quotes) || [];
+  // T3：情绪趋势分值由新闻极性派生（NEWS_COUNT / s.news 利好利空），不再读 OPINION_DATA.sentiment。
+  var trendScore = sentimentScoreFromNews(s.symbol);
+  var sentiment = (trendScore != null) ? { score: trendScore, derived: true } : null;
+  // T2：研报评级维度源 = RESEARCH_REPORTS（真实管线，含港股脱水评级，textKind 维持 dehydrated），
+  //     不再读 OPINION_DATA[s].reports（仅 6 股手写样本，含 09988 不含 00700）。
+  var reports = [];
+  var rr = (typeof RESEARCH_REPORTS !== 'undefined' && RESEARCH_REPORTS.bySymbol && RESEARCH_REPORTS.bySymbol[s.symbol]) ? RESEARCH_REPORTS.bySymbol[s.symbol] : null;
+  if (rr && rr.reports && rr.reports.length) reports = rr.reports;
+  var events = [];
+  // 名人言论：真实数据源 = key_persons（关键人物）+ exec_remarks（新闻提及）+ 用户自录（celebrity.js）。
+  // 不读取任何（示例）假样本，所有股票走同一真实通道，绝不以 A 股口径冒充港股。
+  var celebrity = [];
   var userMarks = (ov && ov.userMarks) || {};
-  return { sentiment: sentiment, news: news, heat: heat, reports: reports, events: events, celebrity: celebrity, userMarks: userMarks, social: SD };
+  return { sentiment: sentiment, news: news, heat: heat, reports: reports, events: events, celebrity: celebrity, userMarks: userMarks };
 }
 
 // 极性 → 0-100（看多/利好偏红、看空/利空偏绿）
@@ -61,6 +73,108 @@ function heatLevel(values) {
   if (mx === mn) return 60;
   var last = values[values.length - 1];
   return Math.round((last - mn) / (mx - mn) * 100);
+}
+
+// T3：情绪趋势分值 —— 由新闻极性派生（NEWS_COUNT / 实时 s.news 的利好/利空）；
+//     算法透明、可复现：统计利好(bull)/利空(bear) 净多空映射到 0-100（50=中性），
+//     中性与无极性条目计入 total 但不偏多空；无任何极性数据则诚实返回 null（维度标 GAP，绝不编造）。
+function sentimentScoreFromNews(sym) {
+  if (!sym) return null;
+  var bull = 0, bear = 0, neu = 0, total = 0;
+  // ① 优先 NEWS_COUNT.bySymbol[sym].items 的 polarity / sentiment 极性字段
+  //   （fetch 若产出极性，或单测桩注入；仅看字段，不按 A/H 或个股分叉）。
+  var nc = (typeof NEWS_COUNT !== 'undefined' && NEWS_COUNT && NEWS_COUNT.bySymbol) ? NEWS_COUNT.bySymbol[sym] : null;
+  var ncItems = (nc && Array.isArray(nc.items)) ? nc.items : [];
+  for (var i = 0; i < ncItems.length; i++) {
+    var p = ncItems[i];
+    var raw = p && (p.sentiment || p.polarity);
+    if (!raw) continue;
+    var x = normSent(String(raw).replace('pos', '利好').replace('neg', '利空').replace('neu', '中性'));
+    if (x === '利好') bull++; else if (x === '利空') bear++; else neu++;
+    total++;
+  }
+  // ② 退一步：全局个股 news（运行时后端抓取，含 .sentiment 利好/利空/中性）
+  if (total === 0 && typeof allStocks !== 'undefined' && allStocks) {
+    var sObj = null;
+    for (var k = 0; k < allStocks.length; k++) {
+      if (allStocks[k] && allStocks[k].symbol === sym) { sObj = allStocks[k]; break; }
+    }
+    if (!sObj && typeof REAL_STOCK_DATA !== 'undefined' && REAL_STOCK_DATA) {
+      for (var m = 0; m < REAL_STOCK_DATA.length; m++) {
+        if (REAL_STOCK_DATA[m] && REAL_STOCK_DATA[m].symbol === sym) { sObj = REAL_STOCK_DATA[m]; break; }
+      }
+    }
+    if (sObj && sObj.news && sObj.news.length) {
+      for (var j = 0; j < sObj.news.length; j++) {
+        var ns = sObj.news[j] && sObj.news[j].sentiment;
+        if (!ns) continue;
+        var x2 = normSent(ns);
+        if (x2 === '利好') bull++; else if (x2 === '利空') bear++; else neu++;
+        total++;
+      }
+    }
+  }
+  if (total === 0) return null;                 // 无任何极性数据 → 诚实 GAP
+  if (bull === 0 && bear === 0) return 50;       // 仅中性数据 → 中性分（非 GAP，诚实标注无方向）
+  return Math.round(50 + (bull - bear) / total * 50);
+}
+
+// T4：成交活跃度分值 —— 由真实管线 TURNOVER_5Y（5 年换手率日序列）派生，全量含港股。
+//     口径：近 30 日平均换手率在自身 5 年分布区间 [min,max] 内的相对位置映射为 0-100 活跃度水平；
+//     与「换手率分位」维（rankPct 百分位）口径不同但同源，可并存不冲突。缺失则返回 null（维度标 GAP）。
+function activityScoreFromTurnover(sym) {
+  if (!sym) return null;
+  var st = turnover5yStats(sym);
+  if (!st || !st.available || st.rankPct == null) return null;
+  if (st.min == null || st.max == null || st.max <= st.min) return Math.round(st.rankPct); // 退化情形用分位兜底
+  var rows = st.rows || [];
+  var tail = rows.slice(Math.max(0, rows.length - 30));
+  if (!tail.length) return Math.round(st.rankPct);
+  var sum = 0;
+  for (var i = 0; i < tail.length; i++) sum += tail[i].t;
+  var avg = sum / tail.length;
+  var score = (avg - st.min) / (st.max - st.min) * 100;
+  return Math.round(Math.max(0, Math.min(100, score)));
+}
+
+// T6：维度对象工厂 + GAP 标记。固定维度集，缺源即标 gap=true（score=null），绝不隐藏轴。
+function mkSentDim(key, label, type, score, gapReason) {
+  return { key: key, label: label, type: type, score: score, gap: !!gapReason, gapReason: gapReason || null };
+}
+
+// T6：维度 provenance hover 文案（源 + 获取时间）。复用 DATA_META.generatedAt / rtLastFetched。
+function sentDimProvenance(d, sym) {
+  var srcs = {
+    news: '新闻极性（EastMoney·实时抓取）',
+    report: '研报评级（东方财富/腾讯自选股·RESEARCH_REPORTS）',
+    celeb: '名人言论（关键人物/新闻提及）',
+    trend: '情绪趋势（NEWS_COUNT 极性派生）',
+    activity: '成交活跃度（TURNOVER_5Y 换手率）',
+    turnover5y: '换手率分位（TURNOVER_5Y）',
+    gubaFocus: '股吧热度（东财股吧·A股专属）',
+    gubaScore: '股吧评分（东财股吧·A股专属）',
+    gubaInst: '机构参与度（东财股吧·A股专属）',
+    manual: '我的研判（用户录入）'
+  };
+  var src = srcs[d.key] || '数据源';
+  var t = (typeof DATA_META !== 'undefined' && DATA_META && DATA_META.generatedAt) ? DATA_META.generatedAt : '';
+  if (d.key === 'report' && typeof rtLastFetched === 'function') {
+    var lf = rtLastFetched(sym);
+    if (lf) t = lf;
+  }
+  return '源：' + src + (t ? ' · 获取 ' + t : '') + (d.gap ? ' · 状态：GAP（' + (d.gapReason || '源不可达') + '）' : '');
+}
+
+// T6：把 provenance 文案挂到维度对象上（供雷达 chip / 明细悬浮展示）。
+function withProv(d, sym) { d.prov = sentDimProvenance(d, sym); return d; }
+
+// T6：维度 GAP 徽标复用 provenance_ui.js::hxRenderGap（缺源即「数据待补充」），
+//     以 inline 形态嵌入雷达维度 chip；并存 provenance 文案供悬浮。
+function sentDimGapBadge(d) {
+  if (typeof hxRenderGap === 'function') {
+    return hxRenderGap([d.label], { inline: true, note: d.gapReason || '源不可达' });
+  }
+  return '<span class="sent-dim-gap-badge">—/GAP</span>';
 }
 
 // 异常放量日：成交量相对其前序滚动均线（最多 20 日、至少 5 日）放大 >= 2.0 倍。
@@ -231,6 +345,8 @@ function turnover5ySVG(st) {
   var W = 680, H = 268, PL = 50, PR = 58, PT = 16, PB = 30;
   var plotW = W - PL - PR, plotH = H - PT - PB;
   var rows = st.rows, n = rows.length;
+  // 换手率全量样本（用于逐点分位计算；与抽稀绘图点无关）
+  var values = rows.map(function (r) { return r.t; });
 
   // 左轴范围：换手率样本 ∪ 分位带，下沿收到 0，上沿留 8% 余量
   var lo = Math.min(st.min, st.p25);
@@ -306,6 +422,50 @@ function turnover5ySVG(st) {
       '" fill="none" stroke="#2F6DB4" stroke-width="1.1" stroke-opacity="0.78" stroke-linejoin="round"/>';
   }
 
+  // ⑦ 逐点悬停：主线（换手率）抽稀点 + 副线（成交额）抽稀点各带透明命中圈，
+  //    data-tip 显示 时间 / 换手率 / 分位（成交额另含金额 / 成交额分位）。
+  //    解决此前仅末点有 tooltip、鼠标移到图表中段无反馈的问题。
+  var hitCircles = '';
+  idx.forEach(function (i) {
+    var r = rows[i];
+    var rp = to5yRankPct(values, r.t);
+    hitCircles += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(r.t).toFixed(1) +
+      '" r="7" fill="transparent" data-tip="' +
+      to5yEsc(r.d + ' 换手率 ' + r.t.toFixed(2) + '% · ' + rp.toFixed(0) + '分位') + '"/>';
+  });
+  if (st.amtAvailable) {
+    var m2 = st.amtPts.length;
+    var aidx2 = to5ySampleIdx(m2, 520);
+    aidx2.forEach(function (k) {
+      var p = st.amtPts[k];
+      var arp = to5yRankPct(st.amtValues, p.a);
+      hitCircles += '<circle cx="' + X(p.i).toFixed(1) + '" cy="' + YA(p.a).toFixed(1) +
+        '" r="7" fill="transparent" data-tip="' +
+        to5yEsc(p.d + ' 成交额 ' + to5yAmt(p.a, st.amtUnit) + ' · ' + arp.toFixed(0) + '分位') + '"/>';
+    });
+  }
+
+  // ⑧ 全高命中列（悬停读数）：鼠标在绘图区任意高度时，按横轴日期显示该日全部数据
+  //    （换手率 + 5年分位 + 成交额/成交额分位）。列按抽稀点平铺覆盖整个绘图区宽度；
+  //    成交额按行下标对齐换手率当日值，缺失日标「—」，不插值不编造。
+  var amtByI = {};
+  if (st.amtAvailable) st.amtPts.forEach(function (p) { amtByI[p.i] = p; });
+  var colW = idx.length ? plotW / idx.length : plotW;
+  var colHits = idx.map(function (i) {
+    var r = rows[i];
+    var rp = to5yRankPct(values, r.t);
+    var cx = X(i);
+    var rx = Math.max(PL, Math.min(cx - colW / 2, PL + plotW - colW));
+    var lines = [r.d, '换手率：' + r.t.toFixed(2) + '% · ' + rp.toFixed(0) + '分位'];
+    var ap = amtByI[i];
+    lines.push('成交额：' + (ap
+      ? to5yAmt(ap.a, st.amtUnit) + ' · ' + to5yRankPct(st.amtValues, ap.a).toFixed(0) + '分位'
+      : '—'));
+    return '<rect x="' + rx.toFixed(1) + '" y="' + PT + '" width="' + Math.max(1, colW).toFixed(1)
+      + '" height="' + plotH + '" fill="transparent" class="svg-colhit" data-tip="'
+      + to5yEsc(lines.join('\n')) + '"/>';
+  }).join('');
+
   // ⑥ 当前值标注（换手率红点 + 成交额蓝点，各自锚在自己的轴上）
   var cx = X(n - 1), cy = Y(st.last.t);
   var cur = '<line x1="' + cx.toFixed(1) + '" y1="' + PT + '" x2="' + cx.toFixed(1) + '" y2="' +
@@ -321,7 +481,7 @@ function turnover5ySVG(st) {
 
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" class="to5y-svg" role="img" ' +
     'aria-label="近5年换手率（左轴）与成交额（右轴）走势，含换手率25至75分位带">' +
-    band + yAxis + xAxis + med + mainLine + amtLine + cur + '</svg>';
+    band + yAxis + xAxis + med + mainLine + amtLine + cur + hitCircles + colHits + '</svg>';
 }
 
 // 5 年换手率卡片（情绪面 · 热度组）
@@ -412,72 +572,110 @@ function renderTurnover5yCard(s) {
     ' · 区间 ' + to5yEsc(st.range.from) + ' ~ ' + to5yEsc(st.range.to) +
     '（' + st.rows.length + ' 个交易日，其中含成交额 ' + st.amtDays + ' 日）' +
     ' · 换手率与成交额的分位、当前分位、日均/峰值均由本函数按上述真实样本实时计算，数据文件不预置结论。' +
-    provHTML + '</div>';
+    provHTML + '</div>' +
+    '<div class="mod-refresh-row"><button class="mod-refresh-btn" onclick="refreshModule(\'turnover\', \'' + to5yEsc(sym) + '\', \'' + to5yEsc((s && s.name) || '') + '\', this)">🔄 刷新数据</button>' +
+    '<span class="mod-refresh-hint">后端 /api/fetch_turnover（腾讯财经 newfqkline 日频序列重抓）</span></div>';
 
   return head + summary + curReadout + amtSummary + turnover5ySVG(st) + legend + floatLine + amtNote + srcNote + '</div>';
 }
 
 // 计算多维度情绪/热度（方向性维度参与综合评分，热度维度仅展示关注度）
 
+// T6：情绪/热度雷达维度 —— 固定为统一 8 轴集合，绝不因某维度缺源而隐藏轴。
+// 顺序固定：新闻情绪 / 研报评级 / 情绪趋势 / 成交活跃度 / 换手率分位 / 股吧热度 / 名人言论 / 我的研判。
+// 任一维度源不可达（如港股无东财股吧）时，该轴仍保留：score=null 且 gap=true，渲染为灰色「—/GAP」徽标；
+// 源可达但暂无数据（如暂无研报/暂无新闻极性）时，score=null 且 gap=false，渲染为「—」中性占位，亦不隐藏轴。
+// A/H 唯一差异=数据源不同，绝不对个股特判（港股走腾讯源、股吧港股恒为 GAP 源侧事实）。
 function computeSentimentDimensions(s, sd) {
+  var sym = s && s.symbol;
   var dims = [];
-  // 1. 新闻情绪
+
+  // ① 新闻情绪（sent）：实时抓取 s.news 的利好/利空极性
+  var nb = 0, ne = 0;
   if (sd.news && sd.news.length) {
-    var nb = 0, ne = 0;
     sd.news.forEach(function (n) {
       var x = normSent(n.sentiment);
       if (x === '利好') nb++; else if (x === '利空') ne++;
     });
-    dims.push({ key: 'news', label: '新闻情绪', score: sentScoreFromPolar(nb, ne, nb + ne), type: 'sent' });
   }
-  // 2. 社媒多空
-  if (sd.heat && sd.heat.socialBullBear) {
-    var b = sd.heat.socialBullBear.bull || 0, r = sd.heat.socialBullBear.bear || 0;
-    dims.push({ key: 'social', label: '社媒多空', score: sentScoreFromPolar(b, r, b + r), type: 'sent' });
-  }
-  // 3. 研报评级
+  var newsScore = (nb + ne) ? sentScoreFromPolar(nb, ne, nb + ne) : null;
+  dims.push(withProv(mkSentDim('news', '新闻情绪', 'sent', newsScore, null), sym));
+
+  // ② 研报评级（sent）：RESEARCH_REPORTS 真实管线（含港股脱水评级，rating 真实可用，textKind 维持 dehydrated）
+  var rsum = 0, rcnt = 0;
   if (sd.reports && sd.reports.length) {
-    var sum = 0, cnt = 0;
     sd.reports.forEach(function (rp) {
       var rt = rp.rating;
-      if (rt === '买入' || rt === '增持') sum += 1;
-      else if (rt === '减持' || rt === '卖出') sum -= 1;
-      cnt++;
+      if (rt === '买入' || rt === '增持') rsum += 1;
+      else if (rt === '减持' || rt === '卖出') rsum -= 1;
+      rcnt++;
     });
-    dims.push({ key: 'report', label: '研报评级', score: Math.round(50 + (sum / cnt) * 50), type: 'sent' });
   }
-  // 4. 名人言论（样本 + 名人模块关联，去重）
+  var repScore = rcnt ? Math.round(50 + (rsum / rcnt) * 50) : null;
+  dims.push(withProv(mkSentDim('report', '研报评级', 'sent', repScore, null), sym));
+
+  // ③ 情绪趋势（sent）：由新闻极性派生 sentimentScoreFromNews（NEWS_COUNT / 实时 s.news）
+  var trendScore = (sd.sentiment && sd.sentiment.score != null) ? sd.sentiment.score : null;
+  dims.push(withProv(mkSentDim('trend', '情绪趋势', 'sent', trendScore, null), sym));
+
+  // ④ 成交活跃度（heat）：由 TURNOVER_5Y 近30日换手率相对自身5年分布派生（全量含港股，非 HEAT_DATA 14股快照）
+  var actScore = activityScoreFromTurnover(sym);
+  dims.push(withProv(mkSentDim('activity', '成交活跃度', 'heat', actScore, null), sym));
+
+  // ⑤ 换手率分位（heat）：当前换手率在自身 5 年分布中的百分位（与 ④ 同源但口径不同，可并存）
+  var to5 = turnover5yStats(sym);
+  var to5Score = (to5 && to5.available && to5.rankPct != null) ? Math.round(to5.rankPct) : null;
+  dims.push(withProv(mkSentDim('turnover5y', '换手率分位', 'heat', to5Score, null), sym));
+
+  // ⑥ 股吧热度（heat）：东财股吧（A股专属）。港股(.HK)无股吧数据 → 诚实 GAP，绝不冒充；
+  //     仅单轴（此前 gubaFocus/gubaScore/gubaInst 三轴冗余已合并，消除维度参差根因）。
+  var gu = (typeof GUBA_SENTIMENT !== 'undefined' && GUBA_SENTIMENT[sym]) ? GUBA_SENTIMENT[sym] : null;
+  if (gu && gu.focus != null) {
+    dims.push(withProv(mkSentDim('gubaFocus', '股吧热度', 'heat', Math.round(gu.focus), null), sym));
+  } else {
+    var isHK = sym && sym.indexOf('.HK') >= 0;
+    var gapReason = isHK
+      ? '东财股吧未覆盖港股(.HK)，A股股吧口径不冒充'
+      : '东财股吧未覆盖该个股';
+    dims.push(withProv(mkSentDim('gubaFocus', '股吧热度', 'heat', null, gapReason), sym));
+  }
+
+  // ⑦ 名人言论（sent）：关键人物/新闻提及/用户自录，去重合并（真实通道，无样本冒充）
   var celebMerged = (typeof getCelebrityQuotesForStock === 'function')
-    ? sd.celebrity.concat(getCelebrityQuotesForStock(s.symbol))
+    ? sd.celebrity.concat(getCelebrityQuotesForStock(sym))
     : sd.celebrity.slice();
   var seen = {};
   celebMerged = celebMerged.filter(function (c) { if (seen[c.quote]) return false; seen[c.quote] = 1; return true; });
   var agg = (typeof aggregateCelebritySentiment === 'function') ? aggregateCelebritySentiment(celebMerged) : null;
-  if (agg && agg.total > 0) dims.push({ key: 'celeb', label: '名人言论', score: sentScoreFromPolar(agg.bull, agg.bear, agg.total), type: 'sent' });
-  // 5. 情绪趋势（当前情绪水平）
-  if (sd.sentiment && sd.sentiment.score != null) dims.push({ key: 'trend', label: '情绪趋势', score: sd.sentiment.score, type: 'sent' });
-  else if (sd.sentiment && sd.sentiment.trend && sd.sentiment.trend.length) dims.push({ key: 'trend', label: '情绪趋势', score: sd.sentiment.trend[sd.sentiment.trend.length - 1], type: 'sent' });
-  // 5b. 我的手动情绪研判（手动录入，纳入综合评分，权重同趋势 0.20）
-  if (s.opinion && s.opinion.manualScore != null) dims.push({ key: 'manual', label: '我的研判', score: s.opinion.manualScore, type: 'sent' });
-  // 6/7. 热度维度（关注度，非方向性）
-  if (sd.heat && sd.heat.turnoverTrend) dims.push({ key: 'activity', label: '成交活跃度', score: heatLevel(sd.heat.turnoverTrend), type: 'heat' });
-  if (sd.heat && sd.heat.searchTrend) dims.push({ key: 'search', label: '搜索热度', score: heatLevel(sd.heat.searchTrend), type: 'heat' });
-  // 8. 5 年换手率分位（热度维度）：近30日的「成交活跃度」看的是短期相对位置，
-  //    这一维给的是当前换手率在自身 5 年分布中的百分位，长短周期互补、并存不冲突。
-  //    与上面两维一样是 type:'heat'（关注度），不参与 computeSentScore 的方向性加权。
-  //    注：同卡的「成交额」与换手率量纲不同（金额 vs 比率），不做归一也不接入任何维度评分，
-  //        只在卡片内并列展示作为热度参考 —— 避免把两种量纲混进同一个 0-100 分。
-  var to5 = turnover5yStats(s && s.symbol);
-  if (to5.available && to5.rankPct != null) {
-    dims.push({ key: 'turnover5y', label: '换手率分位', score: Math.round(to5.rankPct), type: 'heat' });
-  }
+  var celebScore = (agg && agg.total > 0) ? sentScoreFromPolar(agg.bull, agg.bear, agg.total) : null;
+  dims.push(withProv(mkSentDim('celeb', '名人言论', 'sent', celebScore, null), sym));
+
+  // ⑧ 我的研判（sent）：用户手动录入
+  var manualScore = (s.opinion && s.opinion.manualScore != null) ? s.opinion.manualScore : null;
+  dims.push(withProv(mkSentDim('manual', '我的研判', 'sent', manualScore, null), sym));
+
   return { dims: dims, celebMerged: celebMerged, agg: agg };
 }
 
 // 多维情绪/热度雷达图（SVG，六~七轴）
 
 function renderSentimentRadar(dims) {
-  if (!dims || dims.length < 3) return '<div class="placeholder-empty sm">维度不足，暂无法绘制雷达</div>';
+  if (!dims || !dims.length) return '<div class="placeholder-empty sm">维度不足，暂无法绘制雷达</div>';
+  if (dims.length < 3) {
+    // 稀疏维度（1~2 个）：降级为条形清单，避免整块空白；维度不足亦可见其一二（诚实）
+    var bars = dims.map(function (d) {
+      var v = d.score == null ? 0 : Math.max(0, Math.min(100, d.score));
+      var barColor = d.type === 'sent'
+        ? (v >= 60 ? 'var(--up,#C0392B)' : v <= 40 ? 'var(--down,#1E8E5A)' : '#C9A24B')
+        : '#5B8DB8';
+      return '<div style="display:flex;align-items:center;gap:8px;margin:6px 0;font-size:12px;">' +
+        '<span style="flex:0 0 72px;text-align:right;color:#7A7368">' + d.label + '</span>' +
+        '<span style="flex:1;height:10px;background:#EDE8DD;border-radius:5px;overflow:hidden;">' +
+        '<span style="display:block;height:100%;width:' + v + '%;background:' + barColor + ';border-radius:5px;"></span></span>' +
+        '<span style="flex:0 0 30px;color:#5A5249">' + (d.score == null ? '—' : d.score) + '</span></div>';
+    }).join('');
+    return '<div class="radar-sparse-wrap"><div style="font-size:12px;color:var(--muted,#888);margin-bottom:4px;">维度较少（' + dims.length + ' 个），以条形呈现：</div>' + bars + '</div>';
+  }
   var W = 280, H = 252, cx = W / 2, cy = H / 2 + 6, R = 86;
   var n = dims.length;
   function ang(i) { return -Math.PI / 2 + i * 2 * Math.PI / n; }
@@ -494,47 +692,31 @@ function renderSentimentRadar(dims) {
     axes += '<line x1="' + cx + '" y1="' + cy + '" x2="' + o[0].toFixed(1) + '" y2="' + o[1].toFixed(1) + '" stroke="#e6e2d8" stroke-width="1"/>';
     var lp = pt(i, R + 18);
     var anchor = Math.abs(lp[0] - cx) < 6 ? 'middle' : (lp[0] < cx ? 'end' : 'start');
-    labels += '<text x="' + lp[0].toFixed(1) + '" y="' + (lp[1] + 3).toFixed(1) + '" text-anchor="' + anchor + '" font-size="11" fill="#7A7368">' + dims[i].label + '</text>';
+    var lblFill = dims[i].gap ? '#B9B2A6' : '#7A7368';
+    labels += '<text x="' + lp[0].toFixed(1) + '" y="' + (lp[1] + 3).toFixed(1) + '" text-anchor="' + anchor + '" font-size="11" fill="' + lblFill + '">' + dims[i].label + '</text>';
   }
   var dp = [];
   for (var j = 0; j < n; j++) { var r = (dims[j].score == null ? 50 : dims[j].score) / 100 * R; var q = pt(j, r); dp.push(q[0].toFixed(1) + ',' + q[1].toFixed(1)); }
   var poly = '<polygon points="' + dp.join(' ') + '" class="sent-radar-fill" stroke-width="2"/>';
   var dots = '';
-  for (var k = 0; k < n; k++) { var r2 = (dims[k].score == null ? 50 : dims[k].score) / 100 * R; var q2 = pt(k, r2); dots += '<circle cx="' + q2[0].toFixed(1) + '" cy="' + q2[1].toFixed(1) + '" r="5" class="sent-radar-dot" data-tip="' + tipAttr(dims[k].label + ' ' + (dims[k].score == null ? '—' : dims[k].score) + ' / 100') + '"/>'; }
+  for (var k = 0; k < n; k++) {
+    var r2 = (dims[k].score == null ? 50 : dims[k].score) / 100 * R; var q2 = pt(k, r2);
+    var dotCls = 'sent-radar-dot' + (dims[k].gap ? ' sent-radar-dot-gap' : '');
+    var tipTxt = dims[k].label + ' ' + (dims[k].gap ? 'GAP' : (dims[k].score == null ? '—' : dims[k].score)) + ' / 100';
+    dots += '<circle cx="' + q2[0].toFixed(1) + '" cy="' + q2[1].toFixed(1) + '" r="5" class="' + dotCls + '" data-tip="' + tipAttr(tipTxt) + '"/>';
+  }
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" class="sent-radar-svg">' + rings + axes + poly + dots + labels + '</svg>';
 }
 
 // 维度判定：看多/看空/中性
 
-function dimVerdict(sc) {
+function dimVerdict(d) {
+  if (d && d.gap) return { t: 'GAP', c: 'sent-dim-gap' };
+  var sc = (d && d.score != null) ? d.score : null;
   if (sc == null) return { t: '待接入', c: 'sent-dim-mid' };
   if (sc >= 60) return { t: '看多', c: 'sent-dim-bull' };
   if (sc <= 40) return { t: '看空', c: 'sent-dim-bear' };
   return { t: '中性', c: 'sent-dim-mid' };
-}
-
-// 小红书 / 抖音 / 百度 单个社媒平台讨论热度卡片
-// 数据：sd.social[tag] = { discussTrend:[近30天讨论量], bull, bear, heatScore, fetchedAt }（真实快照·非实时）
-// 无数据（平台无免费接口或未抓取）：诚实渲染「待接入」骨架，不编造数字
-
-function renderSocialPlatformCard(name, tag, data) {
-  var has = data && Array.isArray(data.discussTrend) && data.discussTrend.length;
-  var tagTxt = has ? '快照·非实时' : '待接入';
-  var html = '<div class="panel-card" id="sentSocial_' + tag + '"><div class="panel-card-title">' + name + ' 讨论热度 <span class="src-tag">' + tagTxt + '</span></div>';
-  if (!has) {
-    html += '<div class="placeholder-empty sm">该平台无可脚本化的个股热度接口：百度指数明确屏蔽金融类关键词，小红书/抖音需登录签名且反爬。暂以「待接入」呈现；真实数据需后端抓取或官方数据合作后写入 social_data.js（与 heat_data.js 同模式）。</div></div>';
-    return html;
-  }
-  html += '<div class="cap-sub-label">讨论量趋势（近30天）</div>' + renderOpinionTrendSVG(data.discussTrend);
-  if (data.heatScore != null) html += '<span class="metric-ph-val">热度值 ' + data.heatScore + ' / 100</span>';
-  if (data.bull != null && data.bear != null) {
-    html += '<div class="cap-sub-label">多空情绪（样本讨论极性）</div>' +
-      renderPercentBar('看多', data.bull, 'var(--up,#C0392B)') +
-      renderPercentBar('看空', data.bear, 'var(--down,#1E8E5A)');
-  }
-  if (data.fetchedAt) html += '<div class="cap-sub-label">快照抓取于 ' + opEsc(data.fetchedAt) + ' · 非实时</div>';
-  html += '</div>';
-  return html;
 }
 
 // 合并后的情绪面主面板
@@ -638,6 +820,8 @@ function renderNewsModule(s) {
     monthlyHTML +
     '<div class="src-note">数据来源：<b>新闻聚合（EastMoney），非百度官方指数</b> · 仅聚合报道量，不区分正负面。</div>' +
     sentHtml +
+    '<div class="mod-refresh-row"><button class="mod-refresh-btn" onclick="refreshModule(\'news\', \'' + opEsc(sym) + '\', \'' + opEsc((s && s.name) || '') + '\', this)">🔄 刷新数据</button>' +
+    '<span class="mod-refresh-hint">后端 /api/fetch_news_count（EastMoney 个股新闻实时重抓）</span></div>' +
     '</div>';
 }
 
@@ -651,8 +835,10 @@ function renderSentimentPanel(s) {
   // 样本/实时判定：news 若来自个股实时抓取(s.news)则非样本，否则取自 OPINION_DATA 样本
   var newsIsLive = !!(s.news && s.news.length);
   var sampleBadge = '<span class="src-tag sample">样本</span>';
+  // 外部观点（用户录入）也算「有数据」，避免仅有外部观点时整面板被误判为待接入
+  var hasExternal = (typeof loadExternalViews === 'function') && loadExternalViews(s.symbol).length > 0;
   // 无数据降级
-  if (!dims.length && !sd.news.length && !sd.reports.length && !sd.celebrity.length && !sd.heat && !mgmtList.length) {
+  if (!dims.length && !sd.news.length && !sd.reports.length && !sd.celebrity.length && !sd.heat && !mgmtList.length && !hasExternal) {
     el.innerHTML = '<div class="section-title">情绪面</div>' +
       renderPlaceholderCard('市场情绪与舆论聚合', '<div class="placeholder-empty">数据·待接入</div>', {});
     return;
@@ -663,10 +849,18 @@ function renderSentimentPanel(s) {
 
   // 2. 情绪/热度雷达 + 多维分解
   var chips = dims.map(function (d) {
-    var v = dimVerdict(d.score);
+    var v = dimVerdict(d);
     var suffix = d.type === 'heat' ? ' · 热度' : '';
-    return '<div class="sent-dim-chip ' + v.c + '"><span class="sent-dim-label">' + d.label + suffix + '</span>' +
-      '<span class="sent-dim-val">' + (d.score == null ? '—' : d.score) + '</span>' +
+    var valHtml;
+    if (d.gap) {
+      // T6：缺源维度 → 灰色「—/GAP」徽标（复用 hxRenderGap），轴不隐藏
+      valHtml = sentDimGapBadge(d);
+    } else {
+      valHtml = '<span class="sent-dim-val">' + (d.score == null ? '—' : d.score) + '</span>';
+    }
+    var titleAttr = d.prov ? ' title="' + to5yEsc(d.prov) + '"' : '';
+    return '<div class="sent-dim-chip ' + v.c + '"' + titleAttr + '><span class="sent-dim-label">' + d.label + suffix + '</span>' +
+      valHtml +
       '<span class="sent-dim-verdict">' + v.t + '</span></div>';
   }).join('');
   var radarHTML =
@@ -712,88 +906,54 @@ function renderSentimentPanel(s) {
     } else {
       heatHTML += '<div class="placeholder-empty sm">未进入东财人气榜 TOP（非数据缺失，该榜仅覆盖高关注个股）</div>';
     }
-    // 社媒多空
-    if (hd.socialBullBear) {
-      heatHTML += '<div class="cap-sub-label">社媒多空情绪</div>' +
-        renderPercentBar('看多', hd.socialBullBear.bull, 'var(--up,#C0392B)') +
-        renderPercentBar('看空', hd.socialBullBear.bear, 'var(--down,#1E8E5A)');
+    // 东方财富股吧真实情绪（替代原「社媒多空」死维：heat_data.js 无 socialBullBear 字段，恒不渲染）
+    var gdat = (typeof GUBA_SENTIMENT !== 'undefined' && GUBA_SENTIMENT[s.symbol]) ? GUBA_SENTIMENT[s.symbol] : null;
+    if (gdat) {
+      heatHTML += '<div class="cap-sub-label">股吧情绪 <span class="src-tag">东方财富股吧</span></div>' +
+        renderPercentBar('关注指数', Math.round(gdat.focus), '#5B8DB8') +
+        renderPercentBar('个股评分', Math.round(gdat.score), 'var(--up,#C0392B)') +
+        renderPercentBar('机构参与度', Math.round(gdat.inst), '#5B8DB8');
     }
   } else {
     heatHTML += renderSkeletonMini('待接入（暂无热度序列数据）');
   }
   heatHTML += '</div>';
 
-  // 4. 相关新闻（含手动标注）
-  var newsSorted = (sd.news || []).slice().sort(function (a, b) { return (b.time || '').localeCompare(a.time || ''); });
-  var userMarks = sd.userMarks;
-  var newsItems = newsSorted.map(function (n, i) {
-    var cur = userMarks[i];
-    var btns = ['利好', '利空', '中性'].map(function (m) {
-      var active = cur === m ? ' active' : '';
-      var c = m === '利好' ? 'op-mk-bull' : m === '利空' ? 'op-mk-bear' : 'op-mk-mid';
-      return '<span class="op-mark-btn ' + c + active + '" onclick="markNewsSentiment(\'' + s.symbol + '\',' + i + ',\'' + m + '\')">' + m + '</span>';
-    }).join('');
-    return '<div class="op-news-item">' +
-      '<div class="op-news-head"><span class="op-news-sent ' + opNewsSentClass(normSent(n.sentiment)) + '">' + opEsc(normSent(n.sentiment)) + '</span>' +
-      '<span class="op-news-title">' + opEsc(n.title) + '</span>' +
-      '<span class="op-news-time">' + opEsc(n.time) + '</span></div>' +
-      '<div class="op-news-sum">' + opEsc(n.summary || '') + '</div>' +
-      '<div class="op-news-foot"><span class="op-news-src">来源：' + opEsc(n.source || '') + '</span>' +
-      '<span class="op-news-marks">我的标注：' + btns + '</span></div></div>';
-  }).join('');
-  var newsHTML = '<div class="panel-card" id="sentNews"><div class="panel-card-title">相关新闻' + (newsIsLive ? '' : sampleBadge) + '</div>' +
-    (newsItems || '<div class="placeholder-empty sm">待接入新闻源</div>') + '</div>';
+  // 5. 管理层及名人言论（合并：公司管理层公开言论 + 关联名人言论，去重合并为一个模块，避免数据重复）
+  var mgmtCelebHTML = renderMgmtAndCelebHTML(s, mgmtList, ss);
 
-  // 5. 关联名人言论（样本 + 名人模块关联）
-  var agg = ss.agg; var celebMerged = ss.celebMerged || [];
-  var vclsShort = agg ? agg.vcls.replace('cel-agg-', '') : 'none';
-  var aggHTML = '';
-  if (agg) {
-    aggHTML = '<div class="op-celeb-agg ' + vclsShort + '">' +
-      '<div class="op-celeb-agg-head"><span class="op-celeb-agg-verdict">' + opEsc(agg.verdict) + '</span>' +
-      '<span class="op-celeb-agg-count">共 ' + agg.total + ' 条关联言论</span></div>' +
-      '<div class="op-celeb-bar"><span class="op-celeb-bar-seg bull" style="width:' + agg.bullPct + '%"></span>' +
-      '<span class="op-celeb-bar-seg neu" style="width:' + agg.neuPct + '%"></span>' +
-      '<span class="op-celeb-bar-seg bear" style="width:' + agg.bearPct + '%"></span></div>' +
-      '<div class="op-celeb-agg-legend">利好 ' + agg.bull + ' · 中性 ' + agg.neutral + ' · 利空 ' + agg.bear + '</div>' +
-      (agg.total > 0 ? '<div class="op-celeb-agg-note">注：对「' + opEsc(s.name) + '」关联言论的主动汇总，仅作信息参考，不构成投资建议。</div>' : '') +
-      '</div>';
-  }
-  var celebItems = celebMerged.map(function (c) {
-    var stCls = (c.stance === '看多' || c.stance === '中性偏多') ? 'op-sent-bull'
-      : (c.stance === '看空' || c.stance === '中性偏空') ? 'op-sent-bear' : 'op-sent-mid';
-    var stTag = c.stance ? ' · <span class="' + stCls + '">方向:' + opEsc(c.stance) + '</span>' : '';
-    return '<div class="op-celeb-item"><div class="op-celeb-quote">“' + opEsc(c.quote) + '”</div>' +
-      '<div class="op-celeb-meta"><b>' + opEsc(c.name) + '</b> · ' + opEsc(c.title) + ' · ' + opEsc(c.date) + ' · ' +
-      '<span class="' + opNewsSentClass(c.sentiment) + '">' + opEsc(c.sentiment) + '</span>' + stTag + '</div></div>';
-  }).join('');
-  var celebHTML = '<div class="panel-card" id="sentCeleb"><div class="panel-card-title">关联名人言论<span class="example-badge">来自名人模块</span>' + sampleBadge + '</div>' +
-    aggHTML + (celebItems || '<div class="placeholder-empty sm">暂无关联到该股票的名人观点</div>') + '</div>';
-
-  // 6. 公司管理层公开言论（数据：window.MANAGEMENT_SPEECHES）
-  var mgmtHTML = renderManagementSpeeches(s, mgmtList);
+  // 6.1 外部观点（用户录入链接 + AI 提炼；落点 = 段⑥ sentExternal，DOM 须在 sentMgmt 之后）
+  var externalHTML = (typeof renderExternalViewCard === 'function') ? renderExternalViewCard(s) : '';
 
   var realGroupHTML =
     '<div class="detail-group real">' +
       '<div class="detail-group-h">真实组 <span class="gh-sub">实时 / 有源数据</span></div>' +
-      heatHTML + renderTurnover5yCard(s) + renderNewsModule(s) + newsHTML +
+      heatHTML + renderTurnover5yCard(s) + renderNewsModule(s) +
       (typeof renderResearchTrackCard === 'function' ? renderResearchTrackCard(s) : '') +
     '</div>';
   var sampleGroupHTML =
     '<div class="detail-group sample">' +
       '<div class="detail-group-h">样本组 <span class="gh-sub">样本 · 非实时（公开报道整理）</span></div>' +
-      celebHTML + mgmtHTML +
+      mgmtCelebHTML + externalHTML +
     '</div>';
   el.innerHTML = renderSectionNav('sentNav', SENT_NAV_ITEMS) +
     '<div class="section-title">情绪面</div>' +
-    '<div class="src-note">数据来源：<b>新闻（部分实时·东财）/ 名人言论</b> 取自样本舆论（<code>OPINION_DATA</code>·离线）· <b>热度</b> 取自真实数据（东方财富·换手率/成交量/人气榜）· <b>研报</b> 见「研报跟踪」（真实）</div>' +
+    '<div class="src-note">数据来源：<b>新闻（部分实时·东财）/ 名人言论</b> 取自样本舆论（<code>OPINION_DATA</code>·离线）· <b>热度</b> 取自真实数据（东方财富·换手率/成交量/人气榜）· <b>研报</b> 见「研报跟踪」（真实）· <b>外部观点</b> 为用户录入 + AI 提炼</div>' +
+    '<div class="mod-refresh-row"><button class="mod-refresh-btn" onclick="refreshModule(\'guba\', \'' + opEsc(s.symbol) + '\', \'' + opEsc((s && s.name) || '') + '\', this)">🔄 刷新股吧情绪</button>' +
+    '<span class="mod-refresh-hint">后端 /api/fetch_guba（股吧发帖量·情感，A股）</span></div>' +
     '<div class="detail-group"><div class="detail-group-h">概览 <span class="gh-sub">情绪雷达</span></div>' + radarHTML + '</div>' +
     realGroupHTML + sampleGroupHTML;
   initDetailNavSpy('sentNav', SENT_NAV_ITEMS);
+  // 外部观点：填充列表并绑定事件（卡片外壳已随 el.innerHTML 重建，元素全新无残留监听）
+  if (typeof renderExternalView === 'function') renderExternalView(s);
   // 上下文笔记：在情绪面各卡片标题注入徽标 + 写笔记入口
   noteDecorateDetailTab('sent');
   // 板块说明：在情绪面各卡片标题注入「📖 说明」入口（与写笔记并排）
   decorateSectionExplainDetailTab('sent');
+  // 数据说明（R3）：研报卡已在 renderResearchTrackCard 内联注入，此处去重跳过为 no-op
+  if (typeof decorateDataRigorDetailTab === 'function') decorateDataRigorDetailTab('sent');
+  // 真实化（B2e）：进入个股初始化抓取一次关键人物新闻提及言论（命中缓存不重抓）
+  if (typeof initSentimentRealData === 'function') initSentimentRealData(s);
 }
 
 // 公司管理层公开言论（数据：window.MANAGEMENT_SPEECHES，基于公开报道整理）
@@ -813,13 +973,22 @@ function mgmtDetailLink(sp, companyName) {
 
 
 function renderManagementSpeeches(s, list) {
-  var html = '<div class="panel-card" id="sentMgmt"><div class="panel-card-title">公司管理层公开言论 <span class="src-tag">公开报道整理</span></div>';
+  var html = '<div class="panel-card" id="sentMgmt"><div class="panel-card-title">公司管理层公开言论 <span class="src-tag">公开报道整理</span></div>' +
+    '<div id="sentMgmtBody">';
+  // 一视同仁：静态策展未覆盖的公司，自动降级到同一条运行时真实通道
+  //（公司资料关键人物名单 → 东财新闻检索），绝不用假样本填空。
   if (!list || !list.length) {
-    html += '<div class="placeholder-empty sm">暂无该公司管理层公开言论样本（可由 IR / 新闻源实时接入）</div></div>';
+    html += '<div class="kc-fallback-note">本公司暂无人工核对的策展发言，已自动切换到运行时真实通道：' +
+      '按公司资料关键人物在东财新闻的公开提及整理，每条标注来源与原文链接。</div>' +
+      (typeof renderExecRemarksHTML === 'function' ? renderExecRemarksHTML(s.symbol) : '') +
+      '</div></div>';
     return html;
   }
   var items = list.map(function (sp) {
     var link = mgmtDetailLink(sp, s.name);
+    var provTag = (typeof hxProvTag === 'function')
+      ? hxProvTag({ type: 'news', ref: sp.source || '公开报道', date: sp.date, url: link, confidence: sp.confidence || 'medium' }, { prefix: '' })
+      : '';
     return '<div class="mgmt-item">' +
       '<div class="mgmt-head">' +
         '<span class="mgmt-speaker">' + opEsc(sp.speaker) + '</span>' +
@@ -829,12 +998,316 @@ function renderManagementSpeeches(s, list) {
       '<div class="mgmt-sum">' + opEsc(sp.summary) + '</div>' +
       '<div class="mgmt-foot">' +
         '<span class="mgmt-source">来源：' + opEsc(sp.source || '') + '</span>' +
-        '<a class="mgmt-link" href="' + opEsc(link) + '" target="_blank" rel="noopener noreferrer">查看详情 ›</a>' +
+        provTag +
+        '<a class="mgmt-link" href="' + opEsc(link) + '" target="_blank" rel="noopener noreferrer">查看详情（东财核验）›</a>' +
       '</div>' +
     '</div>';
   }).join('');
-  html += items + '</div>';
+  html += items + '</div></div>';  // 闭合 #sentMgmtBody + .panel-card
   return html;
+}
+
+// ---------------- 管理层及名人言论（合并模块） ----------------
+// 把「公司管理层公开言论」与「关联名人言论」两个数据源合并为单一卡片，避免重复展示。
+// 结构：① 公司管理层公开言论（MANAGEMENT_SPEECHES 策展 ∪ 运行时东财新闻提及降级）② 关联名人言论（关键人物名单 + 新闻提及言论 + 用户自录）。
+// 去重：以言论标题(title)/说话人(speaker/name)组合为 key，剔除跨两源完全相同的条目。
+
+function _mgmtSpeechKey(it) {
+  var who = (it && (it.speaker || it.name || '')) || '';
+  var what = (it && (it.title || it.quote || '')) || '';
+  return String(who).trim() + '|' + String(what).trim();
+}
+
+function renderMgmtAndCelebHTML(s, mgmtList, ss) {
+  var parts = [];
+  // ① 公司管理层公开言论
+  var mgmtHTML = renderManagementSpeeches(s, mgmtList);
+  // renderManagementSpeeches 返回完整 panel-card（#sentMgmt，含标题与 #sentMgmtBody），
+  // 直接采用其标题「公司管理层公开言论」并将外壳标题改为合并标题，故此处剥离其外层包裹、沿用内部内容。
+  // 简化处理：保留原 panel-card 结构，仅在外层包一个合并容器，标题由合并卡片统一给出。
+  // 为避免双标题，提取 sentMgmtBody 内容（管理层言论条目）后由合并卡统一出标题。
+  var mgmtBodyInner = '';
+  var mgmtMatch = mgmtHTML.match(/<div id="sentMgmtBody">([\s\S]*?)<\/div>\s*<\/div>\s*$/);
+  if (mgmtMatch) {
+    mgmtBodyInner = mgmtMatch[1];
+  } else {
+    // 兜底：拿不到 body 则整段放入（含原标题，接受轻微重复）
+    mgmtBodyInner = mgmtHTML;
+  }
+
+  // ② 关联名人言论（renderSentimentCelebHTML 返回的是 body 内部片段，无外层 panel-card）
+  var celebInner = renderSentimentCelebHTML(s);
+
+  // 合并卡片外壳
+  var card =
+    '<div class="panel-card" id="sentMgmtCeleb">' +
+      '<div class="panel-card-title">管理层及名人言论 <span class="src-tag">公开报道整理 · 真实数据</span></div>' +
+      '<div class="cap-sub-label">公司管理层公开言论 <span class="src-tag">公开报道整理</span></div>' +
+      '<div id="sentMgmtBody">' + mgmtBodyInner + '</div>' +
+      '<div class="cap-sub-label" style="margin-top:14px;">关联名人言论 <span class="src-tag">真实数据·公开资料</span></div>' +
+      '<div id="sentCelebBody">' + celebInner + '</div>' +
+    '</div>';
+  return card;
+}
+
+// ---------------- 关联名人言论：真实化渲染（B2e） ----------------
+// 数据来源：KEY_PERSONS(静态种子∪抓取缓存∪手动增补) + exec_remarks(新闻提及) + 用户自录。
+// 一视同仁：所有股票走同一渲染与抓取路径，不在代码/文案上区分股票。绝不显示假样本。
+
+function _readJSON(key) {
+  try { var r = stateGet(key); return r ? JSON.parse(r) : null; } catch (e) { return null; }
+}
+
+function renderSentimentCelebHTML(s) {
+  var symbol = s.symbol;
+  var parts = [];
+
+  // 1) 关键人物名单
+  var kps = (typeof getMergedKeyPersons === 'function') ? getMergedKeyPersons(symbol) : [];
+  parts.push('<div class="kc-sub-h">关键人物名单 <span class="src-tag">公开资料·可修正</span></div>');
+  if (kps.length) {
+    var list = kps.map(function (p) {
+      var conf = (p.provenance && p.provenance.confidence) || 'low';
+      var roleTag = p.roleType ? '<span class="kc-role">' + opEsc(p.roleType) + '</span>' : '';
+      var prov = (p.provenance && p.provenance.ref)
+        ? '<span class="kc-prov kc-conf-' + conf + '" title="' + opEsc(p.provenance.ref) + '">' + opEsc(p.provenance.ref) + '</span>'
+        : '';
+      var del = p.manual
+        ? '<button type="button" class="kc-del" onclick="removeKeyPersonOverride(\'' + opEsc(symbol) + '\',\'' + opEsc(p.name) + '\')" title="删除">✕</button>'
+        : '';
+      return '<div class="kc-item kc-conf-' + conf + '">' +
+        '<span class="kc-name">' + opEsc(p.name) + '</span>' + roleTag +
+        (p.role ? '<span class="kc-role-text">' + opEsc(p.role) + '</span>' : '') +
+        prov + del + '</div>';
+    }).join('');
+    parts.push('<div class="kc-list">' + list + '</div>');
+    parts.push('<button type="button" class="kc-add-btn" onclick="kcOpenAdd(\'' + opEsc(symbol) + '\')">+ 添加关键人物</button>');
+  } else {
+    parts.push('<div class="placeholder-empty sm">关键人物名单待补充（可手动添加）</div>');
+    parts.push('<button type="button" class="kc-add-btn" onclick="kcOpenAdd(\'' + opEsc(symbol) + '\')">+ 添加关键人物</button>');
+  }
+
+  // 2) 新闻提及言论
+  parts.push(renderExecRemarksHTML(symbol));
+
+  // 3) 用户自录真实言论（来自名人模块，标「用户录入」）
+  var userQ = (typeof getCelebrityQuotesForStock === 'function') ? getCelebrityQuotesForStock(symbol) : [];
+  if (userQ.length) {
+    parts.push('<div class="kc-sub-h">用户录入的真实言论 <span class="src-tag user">用户录入</span></div>');
+    parts.push('<div class="kc-user-quotes">' + userQ.map(function (c) {
+      return '<div class="op-celeb-item"><div class="op-celeb-quote">“' + opEsc(c.quote) + '”</div>' +
+        '<div class="op-celeb-meta"><b>' + opEsc(c.name) + '</b> · ' + opEsc(c.title) + ' · ' + opEsc(c.date) + '</div></div>';
+    }).join('') + '</div>');
+  }
+
+  return parts.join('');
+}
+
+// 言说信号 → 展示标签与样式类（与 fetch_exec_remarks.classify_signal 对齐）
+function kcSignalLabel(sig) {
+  if (sig === 'speech') return { text: '本人言辞', cls: 'kc-tag-speech' };
+  if (sig === 'activity') return { text: '公开活动', cls: 'kc-tag-activity' };
+  return { text: '新闻提及', cls: 'kc-tag-mention' };
+}
+
+// 「只看本人言辞」筛选开关：仅影响本次会话的渲染，不落盘、不改数据。
+var _kcSpeechOnly = false;
+
+function kcToggleSpeechOnly(symbol) {
+  _kcSpeechOnly = !_kcSpeechOnly;
+  refreshSentimentCeleb(symbol);
+}
+
+function renderExecRemarksHTML(symbol) {
+  var data = _readJSON('stockinsight_execremarks') || {};
+  var entry = data[symbol];
+  var html = '<div class="kc-sub-h">公开言论（新闻提及） <span class="src-tag">东财新闻·诚实标注</span>' +
+    '<label class="kc-speech-toggle"><input type="checkbox" ' + (_kcSpeechOnly ? 'checked ' : '') +
+    'onchange="kcToggleSpeechOnly(\'' + opEsc(symbol) + '\')">只看本人言辞</label>' +
+    '<button type="button" class="kc-fetch-btn" onclick="kcFetchRemarks(\'' + opEsc(symbol) + '\')">抓取言论</button>' +
+    '<button type="button" class="kc-fetch-btn" onclick="kcFetchRemarks(\'' + opEsc(symbol) + '\',true)">刷新</button></div>';
+  if (!entry || !entry.remarks || !Object.keys(entry.remarks).length) {
+    html += '<div class="placeholder-empty sm">暂无抓取到该关键人物的公开言论（可点「抓取言论」或手动录入）</div>';
+    return html;
+  }
+  var persons = Object.keys(entry.remarks);
+  var blocks = persons.map(function (person) {
+    var all = entry.remarks[person];
+    if (!Array.isArray(all)) all = [];
+    // 旧缓存可能没有 speech_signal 字段：筛选时保守剔除，不筛选时按「新闻提及」渲染。
+    var list = _kcSpeechOnly
+      ? all.filter(function (r) { return r && r.speech_signal === 'speech'; })
+      : all;
+    if (!list.length) {
+      return '<div class="kc-person-group"><div class="kc-person-name">' + opEsc(person) + '</div>' +
+        '<div class="kc-speech-none">（该人物暂无本人言辞，可在上方取消筛选查看全部）</div></div>';
+    }
+    var items = list.map(function (r) {
+      var link = (r.url && /^https?:/i.test(r.url))
+        ? '<a class="ev-link" href="' + opEsc(r.url) + '" target="_blank" rel="noopener noreferrer">查看原文 ›</a>' : '';
+      var summary = (r.llm && r.summary)
+        ? '<div class="kc-ai-summary">AI 归纳·非原话：' + opEsc(r.summary) + '</div>' : '';
+      // 原话为 LLM 从新闻正文「抽取」所得（非生成），显式标注来源与性质，原文链接照旧保留。
+      var quotes = (Array.isArray(r.quotes) && r.quotes.length)
+        ? '<div class="kc-quotes">原文引述·经 AI 抽取（源自新闻正文，非生成）：' +
+          r.quotes.map(function (q) { return '<div class="kc-quote">“' + opEsc(q) + '”</div>'; }).join('') +
+          '</div>'
+        : '';
+      var sig = kcSignalLabel(r.speech_signal);
+      return '<div class="kc-remark' + (sig.cls === 'kc-tag-speech' ? ' kc-remark-speech' : '') + '">' +
+        '<div class="kc-remark-head">' + opEsc(r.title || '') + '</div>' +
+        '<div class="kc-remark-meta">' + opEsc(r.source || '') + (r.date ? ' · ' + opEsc(r.date) : '') +
+        ' · <span class="' + sig.cls + '">' + sig.text + '</span>' +
+        ' · <span class="kc-tag-raw">原文待核</span>' + (r.stance ? ' · ' + opEsc(r.stance) : '') + '</div>' +
+        (r.snippet ? '<div class="kc-remark-snip">' + opEsc(r.snippet) + '</div>' : '') +
+        summary + quotes + link + '</div>';
+    }).join('');
+    return '<div class="kc-person-group"><div class="kc-person-name">' + opEsc(person) + '</div>' + items + '</div>';
+  }).join('');
+  html += blocks;
+  return html;
+}
+
+// 局部重渲 sentCeleb 言论区（不整页重渲，避免滚动位置丢失）
+// 同时刷新 sentMgmt 的降级区（静态未策展的公司走同一份运行时言论）。
+function refreshSentimentCeleb(symbol) {
+  var body = document.getElementById('sentCelebBody');
+  if (body) body.innerHTML = renderSentimentCelebHTML({ symbol: symbol });
+  var mgmtBody = document.getElementById('sentMgmtBody');
+  if (mgmtBody && mgmtBody.querySelector('.kc-fallback-note')) {
+    mgmtBody.innerHTML =
+      '<div class="kc-fallback-note">本公司暂无人工核对的策展发言，已自动切换到运行时真实通道：' +
+      '按公司资料关键人物在东财新闻的公开提及整理，每条标注来源与原文链接。</div>' +
+      renderExecRemarksHTML(symbol);
+  }
+}
+
+// 公司简称：用于新闻共现过滤，压同名人物噪音（拿不到就传空串，后端只做宽松过滤）
+function _kcCompanyName(symbol) {
+  try {
+    if (typeof allStocks !== 'undefined' && allStocks && allStocks.length) {
+      var hit = allStocks.find(function (x) { return x.symbol === symbol; });
+      if (hit && hit.name) return String(hit.name).replace(/-W$|-S$|-WD$|\s+/g, '');
+    }
+  } catch (e) {}
+  return '';
+}
+
+function _kcPersonNames(symbol) {
+  var kps = (typeof getMergedKeyPersons === 'function') ? getMergedKeyPersons(symbol) : [];
+  var seen = {};
+  return kps.map(function (p) { return (p && p.name) ? String(p.name).trim() : ''; })
+    .filter(function (n) { if (!n || seen[n]) return false; seen[n] = 1; return true; });
+}
+
+// 抓取关键人物名单（唯一的「区分」在数据源：A股走巨潮、港股走港交所，均为公开免费源）
+function kcFetchKeyPersons(symbol) {
+  return fetch('/api/fetch_key_persons', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ symbol: symbol })
+  })
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (!res || !res.ok || !res.persons || !res.persons.length) return [];
+      var store = _readJSON('stockinsight_keypersons_cache') || {};
+      store[symbol] = { persons: res.persons, updatedAt: new Date().toISOString() };
+      try { stateSet('stockinsight_keypersons_cache', JSON.stringify(store)); } catch (e) {}
+      return res.persons;
+    })
+    .catch(function (e) { console.warn('[kc] 抓取关键人物网络错误：', e); return []; });
+}
+
+// 抓取关键人物新闻提及言论（命中缓存不重抓；force=true 忽略 TTL）
+// 两段式：名单为空则先补名单（公司资料源）→ 再按人名检索新闻。抓不到就诚实留空，不编造。
+function kcFetchRemarks(symbol, force) {
+  if (!symbol) return;
+  var cur = _readJSON('stockinsight_execremarks') || {};
+  if (!force && cur[symbol] && cur[symbol].ttlUntil && new Date(cur[symbol].ttlUntil).getTime() > Date.now()) {
+    return; // 缓存新鲜
+  }
+  var names = _kcPersonNames(symbol);
+  var ready = names.length
+    ? Promise.resolve(names)
+    : kcFetchKeyPersons(symbol).then(function () { return _kcPersonNames(symbol); });
+
+  ready.then(function (persons) {
+    if (!persons || !persons.length) {
+      console.warn('[kc] 无关键人物名单，跳过言论抓取：', symbol);
+      refreshSentimentCeleb(symbol);
+      return;
+    }
+    return fetch('/api/fetch_exec_remarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        symbol: symbol,
+        company: _kcCompanyName(symbol),
+        persons: persons,
+        force: !!force
+      })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || !res.ok) { console.warn('[kc] 抓取言论失败：', res && res.error); return; }
+        var store = _readJSON('stockinsight_execremarks') || {};
+        store[symbol] = {
+          updatedAt: new Date().toISOString(),
+          ttlUntil: new Date(Date.now() + 7 * 86400000).toISOString(),
+          remarks: res.remarks || {}
+        };
+        try { stateSet('stockinsight_execremarks', JSON.stringify(store)); } catch (e) {}
+        refreshSentimentCeleb(symbol);
+      });
+  }).catch(function (e) { console.warn('[kc] 抓取言论网络错误：', e); });
+}
+
+// 进入个股时初始化抓取一次（拍板 Q2：按需 + 进入个股初始化一次）
+function initSentimentRealData(s) {
+  if (!s || !s.symbol) return;
+  kcFetchRemarks(s.symbol, false);
+}
+
+// 手动添加关键人物（模态）
+function kcOpenAdd(symbol) {
+  var existing = document.getElementById('kcAddModal');
+  if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+  var m = document.createElement('div');
+  m.id = 'kcAddModal';
+  m.className = 'kc-modal-mask';
+  m.innerHTML = '<div class="kc-modal">' +
+    '<div class="kc-modal-h">添加关键人物 <span class="src-tag">公开认知·可修正</span></div>' +
+    '<label class="kc-field">姓名<input id="kcAddName" class="ev-input" type="text" placeholder="如 王传福"></label>' +
+    '<label class="kc-field">职务<input id="kcAddRole" class="ev-input" type="text" placeholder="如 创始人 / 董事长"></label>' +
+    '<label class="kc-field">角色类型<select id="kcAddRoleType" class="ev-input">' +
+      '<option value="创始人">创始人</option><option value="董事长">董事长</option>' +
+      '<option value="总经理/CEO">总经理/CEO</option><option value="法定代表人">法定代表人</option>' +
+      '<option value="董秘/公司秘书">董秘/公司秘书</option><option value="核心高管" selected>核心高管</option>' +
+    '</select></label>' +
+    '<div class="kc-modal-actions"><button type="button" class="ev-submit" onclick="kcSubmitAdd(\'' + opEsc(symbol) + '\')">保存</button>' +
+    '<button type="button" class="ev-cancel" onclick="kcCloseAdd()">取消</button></div>' +
+    '</div>';
+  document.body.appendChild(m);
+  var nameInput = document.getElementById('kcAddName');
+  if (nameInput) nameInput.focus();
+}
+function kcCloseAdd() {
+  var m = document.getElementById('kcAddModal');
+  if (m && m.parentNode) m.parentNode.removeChild(m);
+}
+function kcSubmitAdd(symbol) {
+  var nameEl = document.getElementById('kcAddName');
+  var roleEl = document.getElementById('kcAddRole');
+  var rtEl = document.getElementById('kcAddRoleType');
+  var name = nameEl ? nameEl.value.trim() : '';
+  var role = roleEl ? roleEl.value.trim() : '';
+  var roleType = rtEl ? rtEl.value : '核心高管';
+  if (!name) { if (nameEl) nameEl.focus(); return; }
+  if (typeof addKeyPersonOverride === 'function') {
+    addKeyPersonOverride(symbol, { name: name, role: role, roleType: roleType });
+  }
+  kcCloseAdd();
+  refreshSentimentCeleb(symbol);
 }
 
 

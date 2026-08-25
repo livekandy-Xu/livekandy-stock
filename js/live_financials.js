@@ -1,7 +1,4 @@
-// Auto-generated live financials (sixgate / annual_financials) - 2026-08-07T23:34:35
-// 由 gen_live_financials.py 生成：A股取东财财报摘要、港股取东财年度财务指标（akshare）。
-// 覆盖 58/65 只（universe.load_full_universe）；抓不到的股票整只不写入，绝不编造。
-// 本次新抓 0 只，与既有数据按 symbol union 合并（只增不减），文件内共 58 只。
+// Auto-generated live financials (sixgate / annual_financials / industry) - 2026-08-25 20:33
 const LIVE_FINANCIALS = {
   "bySymbol": {
     "000333.SZ": {
@@ -45,7 +42,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-20T21:31:58"
     },
     "000538.SZ": {
       "name": "云南白药",
@@ -88,7 +85,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:53:33"
     },
     "000725.SZ": {
       "name": "京东方A",
@@ -131,7 +128,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:53:42"
     },
     "000726.SZ": {
       "name": "鲁 泰A",
@@ -174,7 +171,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:53:53"
     },
     "000895.SZ": {
       "name": "双汇发展",
@@ -217,7 +214,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-21T10:38:21"
     },
     "002027.SZ": {
       "name": "分众传媒",
@@ -260,7 +257,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-20T00:37:28"
     },
     "002043.SZ": {
       "name": "兔宝宝",
@@ -303,7 +300,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:54:52"
     },
     "002293.SZ": {
       "name": "罗莱生活",
@@ -346,7 +343,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:55:04"
     },
     "002327.SZ": {
       "name": "富安娜",
@@ -389,7 +386,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:51:52"
     },
     "002352.SZ": {
       "name": "顺丰控股",
@@ -432,7 +429,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:55:09"
     },
     "002415.SZ": {
       "name": "海康威视",
@@ -475,7 +472,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:55:19"
     },
     "002416.SZ": {
       "name": "爱施德",
@@ -518,7 +515,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:51:42"
     },
     "002475.SZ": {
       "name": "立讯精密",
@@ -561,7 +558,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:56:10"
     },
     "002555.SZ": {
       "name": "三七互娱",
@@ -604,7 +601,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:52:06"
     },
     "002594.SZ": {
       "name": "比亚迪",
@@ -647,7 +644,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-20T18:38:13"
     },
     "002714.SZ": {
       "name": "牧原股份",
@@ -690,7 +687,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:56:20"
     },
     "00700.HK": {
       "name": "腾讯控股",
@@ -703,7 +700,7 @@ const LIVE_FINANCIALS = {
         "debt_ratio": 39.13,
         "roe": 21.13,
         "ocf_to_profit": 1.34,
-        "fetched_period": "20251231"
+        "fetched_period": "2025"
       },
       "annual_financials": {
         "2021": {
@@ -733,7 +730,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）",
-      "lastFetched": "2026-08-07T23:16:27"
+      "lastFetched": "2026-08-08T11:56:27"
     },
     "01585.HK": {
       "name": "雅迪控股",
@@ -745,8 +742,8 @@ const LIVE_FINANCIALS = {
         "profit_growth": 128.83,
         "debt_ratio": 65.12,
         "roe": 30.3,
-        "ocf_to_profit": 2.01,
-        "fetched_period": "20251231"
+        "ocf_to_profit": 2.0,
+        "fetched_period": "2025"
       },
       "annual_financials": {
         "2021": {
@@ -776,7 +773,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）",
-      "lastFetched": "2026-08-07T23:16:27"
+      "lastFetched": "2026-08-08T11:56:35"
     },
     "01810.HK": {
       "name": "小米集团-W",
@@ -789,7 +786,7 @@ const LIVE_FINANCIALS = {
         "debt_ratio": 47.58,
         "roe": 18.31,
         "ocf_to_profit": 0.81,
-        "fetched_period": "20251231"
+        "fetched_period": "2025"
       },
       "annual_financials": {
         "2021": {
@@ -819,7 +816,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）",
-      "lastFetched": "2026-08-07T23:16:27"
+      "lastFetched": "2026-08-08T11:51:57"
     },
     "02097.HK": {
       "name": "蜜雪集团",
@@ -832,7 +829,7 @@ const LIVE_FINANCIALS = {
         "debt_ratio": 19.57,
         "roe": 29.88,
         "ocf_to_profit": 1.02,
-        "fetched_period": "20251231"
+        "fetched_period": "2025"
       },
       "annual_financials": {
         "2021": {
@@ -862,7 +859,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）",
-      "lastFetched": "2026-08-07T23:16:27"
+      "lastFetched": "2026-08-20T21:27:11"
     },
     "03690.HK": {
       "name": "美团-W",
@@ -875,7 +872,7 @@ const LIVE_FINANCIALS = {
         "debt_ratio": 56.48,
         "roe": -14.43,
         "ocf_to_profit": 0.59,
-        "fetched_period": "20251231"
+        "fetched_period": "2025"
       },
       "annual_financials": {
         "2021": {
@@ -905,7 +902,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）",
-      "lastFetched": "2026-08-07T23:16:27"
+      "lastFetched": "2026-08-20T21:29:22"
     },
     "06049.HK": {
       "name": "保利物业",
@@ -917,8 +914,8 @@ const LIVE_FINANCIALS = {
         "profit_growth": 5.13,
         "debt_ratio": 41.17,
         "roe": 15.3,
-        "ocf_to_profit": 1.18,
-        "fetched_period": "20251231"
+        "ocf_to_profit": 1.17,
+        "fetched_period": "2025"
       },
       "annual_financials": {
         "2021": {
@@ -948,7 +945,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）",
-      "lastFetched": "2026-08-07T23:16:27"
+      "lastFetched": "2026-08-08T11:57:55"
     },
     "09633.HK": {
       "name": "农夫山泉",
@@ -961,7 +958,7 @@ const LIVE_FINANCIALS = {
         "debt_ratio": 39.43,
         "roe": 44.23,
         "ocf_to_profit": 1.33,
-        "fetched_period": "20251231"
+        "fetched_period": "2025"
       },
       "annual_financials": {
         "2021": {
@@ -991,7 +988,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）",
-      "lastFetched": "2026-08-07T23:16:27"
+      "lastFetched": "2026-08-08T11:58:02"
     },
     "09863.HK": {
       "name": "零跑汽车",
@@ -1003,8 +1000,8 @@ const LIVE_FINANCIALS = {
         "profit_growth": 119.09,
         "debt_ratio": 77.53,
         "roe": 4.45,
-        "ocf_to_profit": 22.76,
-        "fetched_period": "20251231"
+        "ocf_to_profit": 22.77,
+        "fetched_period": "2025"
       },
       "annual_financials": {
         "2021": {
@@ -1034,7 +1031,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）",
-      "lastFetched": "2026-08-07T23:16:27"
+      "lastFetched": "2026-08-08T11:58:11"
     },
     "09880.HK": {
       "name": "优必选",
@@ -1046,8 +1043,8 @@ const LIVE_FINANCIALS = {
         "profit_growth": 37.42,
         "debt_ratio": 28.47,
         "roe": -15.07,
-        "ocf_to_profit": 1.0,
-        "fetched_period": "20251231"
+        "ocf_to_profit": 1.01,
+        "fetched_period": "2025"
       },
       "annual_financials": {
         "2021": {
@@ -1077,7 +1074,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）",
-      "lastFetched": "2026-08-07T23:16:27"
+      "lastFetched": "2026-08-08T11:58:20"
     },
     "09961.HK": {
       "name": "携程集团-S",
@@ -1090,7 +1087,7 @@ const LIVE_FINANCIALS = {
         "debt_ratio": 35.45,
         "roe": 21.24,
         "ocf_to_profit": 0.4,
-        "fetched_period": "20251231"
+        "fetched_period": "2025"
       },
       "annual_financials": {
         "2021": {
@@ -1120,7 +1117,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）",
-      "lastFetched": "2026-08-07T23:16:27"
+      "lastFetched": "2026-08-08T11:59:10"
     },
     "09988.HK": {
       "name": "阿里巴巴",
@@ -1133,7 +1130,7 @@ const LIVE_FINANCIALS = {
         "debt_ratio": 41.02,
         "roe": 9.91,
         "ocf_to_profit": 0.7,
-        "fetched_period": "20260331"
+        "fetched_period": "2026"
       },
       "annual_financials": {
         "2022": {
@@ -1163,7 +1160,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）",
-      "lastFetched": "2026-08-07T23:16:27"
+      "lastFetched": "2026-08-08T11:50:19"
     },
     "09992.HK": {
       "name": "泡泡玛特",
@@ -1176,7 +1173,7 @@ const LIVE_FINANCIALS = {
         "debt_ratio": 29.43,
         "roe": 77.52,
         "ocf_to_profit": 0.84,
-        "fetched_period": "20251231"
+        "fetched_period": "2025"
       },
       "annual_financials": {
         "2021": {
@@ -1206,7 +1203,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财港股年度财务指标（akshare stock_financial_hk_analysis_indicator_em）",
-      "lastFetched": "2026-08-07T23:16:27"
+      "lastFetched": "2026-08-08T11:59:16"
     },
     "300033.SZ": {
       "name": "同花顺",
@@ -1249,7 +1246,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:51:36"
     },
     "300274.SZ": {
       "name": "阳光电源",
@@ -1292,7 +1289,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:53:07"
     },
     "300750.SZ": {
       "name": "宁德时代",
@@ -1335,7 +1332,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:59:28"
     },
     "300760.SZ": {
       "name": "迈瑞医疗",
@@ -1378,7 +1375,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:59:31"
     },
     "600028.SH": {
       "name": "中国石化",
@@ -1421,7 +1418,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:59:37"
     },
     "600036.SH": {
       "name": "招商银行",
@@ -1464,7 +1461,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:53:28"
     },
     "600048.SH": {
       "name": "保利发展",
@@ -1507,7 +1504,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:59:48"
     },
     "600066.SH": {
       "name": "宇通客车",
@@ -1550,7 +1547,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:59:58"
     },
     "600133.SH": {
       "name": "东湖高新",
@@ -1593,7 +1590,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:51:48"
     },
     "600276.SH": {
       "name": "恒瑞医药",
@@ -1636,7 +1633,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:50:33"
     },
     "600309.SH": {
       "name": "万华化学",
@@ -1679,7 +1676,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:00:02"
     },
     "600519.SH": {
       "name": "贵州茅台",
@@ -1722,7 +1719,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-18T15:02:08"
     },
     "600585.SH": {
       "name": "海螺水泥",
@@ -1765,7 +1762,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:53:12"
     },
     "600600.SH": {
       "name": "青岛啤酒",
@@ -1808,7 +1805,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:00:54"
     },
     "600660.SH": {
       "name": "福耀玻璃",
@@ -1851,7 +1848,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:00:59"
     },
     "600795.SH": {
       "name": "国电电力",
@@ -1894,7 +1891,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:01:04"
     },
     "600887.SH": {
       "name": "伊利股份",
@@ -1937,7 +1934,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:50:09"
     },
     "600900.SH": {
       "name": "长江电力",
@@ -1980,7 +1977,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:01:14"
     },
     "600941.SH": {
       "name": "中国移动",
@@ -2023,7 +2020,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:01:28"
     },
     "600989.SH": {
       "name": "宝丰能源",
@@ -2066,10 +2063,10 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:01:44"
     },
     "601012.SH": {
-      "name": "x",
+      "name": "隆基绿能",
       "currency": "CNY",
       "sixgate": {
         "gross_margin": 0.81,
@@ -2109,7 +2106,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:02:34"
     },
     "601088.SH": {
       "name": "中国神华",
@@ -2152,7 +2149,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:02:42"
     },
     "601138.SH": {
       "name": "工业富联",
@@ -2195,7 +2192,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:02:53"
     },
     "601318.SH": {
       "name": "中国平安",
@@ -2238,7 +2235,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:50:05"
     },
     "601398.SH": {
       "name": "工商银行",
@@ -2281,7 +2278,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:03:04"
     },
     "601615.SH": {
       "name": "明阳智能",
@@ -2324,7 +2321,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:03:15"
     },
     "601668.SH": {
       "name": "中国建筑",
@@ -2367,7 +2364,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:03:32"
     },
     "601717.SH": {
       "name": null,
@@ -2410,7 +2407,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-06T11:11:23"
+      "lastFetched": "2026-08-08T12:04:17"
     },
     "601766.SH": {
       "name": "中国中车",
@@ -2453,7 +2450,7 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T12:04:40"
     },
     "603259.SH": {
       "name": "药明康德",
@@ -2496,7 +2493,367 @@ const LIVE_FINANCIALS = {
         }
       },
       "source": "东财财报摘要（akshare stock_financial_abstract）",
-      "lastFetched": "2026-08-07T23:07:31"
+      "lastFetched": "2026-08-08T11:50:22"
+    },
+    "601899.SH": {
+      "sixgate": {
+        "gross_margin": 27.73,
+        "net_margin": 18.28,
+        "revenue_growth": 14.96,
+        "profit_growth": 61.55,
+        "debt_ratio": 51.56,
+        "roe": 33.04,
+        "ocf_to_profit": 1.46,
+        "fetched_period": "20251231"
+      },
+      "annual_financials": {
+        "2021": {
+          "revenue": 2251.02,
+          "profit": 156.73,
+          "eps": 0.6
+        },
+        "2022": {
+          "revenue": 2703.29,
+          "profit": 200.42,
+          "eps": 0.76
+        },
+        "2023": {
+          "revenue": 2934.03,
+          "profit": 211.19,
+          "eps": 0.8
+        },
+        "2024": {
+          "revenue": 3036.4,
+          "profit": 320.51,
+          "eps": 1.21
+        },
+        "2025": {
+          "revenue": 3490.79,
+          "profit": 517.77,
+          "eps": 1.95
+        }
+      },
+      "lastFetched": "2026-08-08T12:04:41"
+    },
+    "601919.SH": {
+      "sixgate": {
+        "gross_margin": 20.05,
+        "net_margin": 16.05,
+        "revenue_growth": -6.14,
+        "profit_growth": -37.13,
+        "debt_ratio": 41.42,
+        "roe": 13.17,
+        "ocf_to_profit": 1.48,
+        "fetched_period": "20251231"
+      },
+      "annual_financials": {
+        "2021": {
+          "revenue": 3336.94,
+          "profit": 893.49,
+          "eps": 5.59
+        },
+        "2022": {
+          "revenue": 3910.58,
+          "profit": 1097.03,
+          "eps": 6.83
+        },
+        "2023": {
+          "revenue": 1754.53,
+          "profit": 238.6,
+          "eps": 1.48
+        },
+        "2024": {
+          "revenue": 2338.59,
+          "profit": 491.0,
+          "eps": 3.08
+        },
+        "2025": {
+          "revenue": 2195.04,
+          "profit": 308.68,
+          "eps": 1.99
+        }
+      },
+      "lastFetched": "2026-08-08T12:04:50"
+    },
+    "603288.SH": {
+      "sixgate": {
+        "gross_margin": 40.22,
+        "net_margin": 24.4,
+        "revenue_growth": 7.32,
+        "profit_growth": 10.95,
+        "debt_ratio": 19.82,
+        "roe": 19.59,
+        "ocf_to_profit": 1.1,
+        "fetched_period": "20251231"
+      },
+      "annual_financials": {
+        "2021": {
+          "revenue": 250.04,
+          "profit": 66.71,
+          "eps": 1.44
+        },
+        "2022": {
+          "revenue": 256.1,
+          "profit": 61.98,
+          "eps": 1.11
+        },
+        "2023": {
+          "revenue": 245.59,
+          "profit": 56.27,
+          "eps": 1.01
+        },
+        "2024": {
+          "revenue": 269.05,
+          "profit": 63.44,
+          "eps": 1.14
+        },
+        "2025": {
+          "revenue": 288.73,
+          "profit": 70.38,
+          "eps": 1.23
+        }
+      },
+      "lastFetched": "2026-08-08T12:05:03"
+    },
+    "688017.SH": {
+      "sixgate": {
+        "gross_margin": 36.91,
+        "net_margin": 22.05,
+        "revenue_growth": 47.31,
+        "profit_growth": 121.42,
+        "debt_ratio": 9.82,
+        "roe": 3.57,
+        "ocf_to_profit": 1.22,
+        "fetched_period": "20251231"
+      },
+      "annual_financials": {
+        "2021": {
+          "revenue": 4.43,
+          "profit": 1.89,
+          "eps": 1.1222
+        },
+        "2022": {
+          "revenue": 4.46,
+          "profit": 1.55,
+          "eps": 0.9212
+        },
+        "2023": {
+          "revenue": 3.56,
+          "profit": 0.84,
+          "eps": 0.4992
+        },
+        "2024": {
+          "revenue": 3.87,
+          "profit": 0.56,
+          "eps": 0.3321
+        },
+        "2025": {
+          "revenue": 5.71,
+          "profit": 1.24,
+          "eps": 0.6924
+        }
+      },
+      "lastFetched": "2026-08-08T12:05:18"
+    },
+    "688256.SH": {
+      "sixgate": {
+        "gross_margin": 55.15,
+        "net_margin": 31.68,
+        "revenue_growth": 453.21,
+        "profit_growth": 555.24,
+        "debt_ratio": 11.87,
+        "roe": 26.96,
+        "ocf_to_profit": -0.24,
+        "fetched_period": "20251231"
+      },
+      "annual_financials": {
+        "2021": {
+          "revenue": 7.21,
+          "profit": -8.25,
+          "eps": -2.06
+        },
+        "2022": {
+          "revenue": 7.29,
+          "profit": -12.56,
+          "eps": -3.14
+        },
+        "2023": {
+          "revenue": 7.09,
+          "profit": -8.48,
+          "eps": -2.07
+        },
+        "2024": {
+          "revenue": 11.74,
+          "profit": -4.52,
+          "eps": -1.09
+        },
+        "2025": {
+          "revenue": 64.97,
+          "profit": 20.59,
+          "eps": 4.93
+        }
+      },
+      "lastFetched": "2026-08-08T12:06:01"
+    },
+    "688981.SH": {
+      "sixgate": {
+        "gross_margin": 21.62,
+        "net_margin": 10.71,
+        "revenue_growth": 16.49,
+        "profit_growth": 36.29,
+        "debt_ratio": 33.0,
+        "roe": 3.4,
+        "ocf_to_profit": 3.98,
+        "fetched_period": "20251231"
+      },
+      "annual_financials": {
+        "2021": {
+          "revenue": 356.31,
+          "profit": 107.33,
+          "eps": 1.36
+        },
+        "2022": {
+          "revenue": 495.16,
+          "profit": 121.33,
+          "eps": 1.53
+        },
+        "2023": {
+          "revenue": 452.5,
+          "profit": 48.23,
+          "eps": 0.61
+        },
+        "2024": {
+          "revenue": 577.96,
+          "profit": 36.99,
+          "eps": 0.46
+        },
+        "2025": {
+          "revenue": 673.23,
+          "profit": 50.41,
+          "eps": 0.63
+        }
+      },
+      "lastFetched": "2026-08-20T21:37:59"
+    },
+    "689009.SH": {
+      "sixgate": {
+        "gross_margin": 29.63,
+        "net_margin": 8.28,
+        "revenue_growth": 49.89,
+        "profit_growth": 62.17,
+        "debt_ratio": 66.26,
+        "roe": 26.08,
+        "ocf_to_profit": 2.53,
+        "fetched_period": "20251231"
+      },
+      "annual_financials": {
+        "2021": {
+          "revenue": 91.46,
+          "profit": 4.11,
+          "eps": 5.83
+        },
+        "2022": {
+          "revenue": 101.24,
+          "profit": 4.51,
+          "eps": 6.35
+        },
+        "2023": {
+          "revenue": 102.22,
+          "profit": 5.98,
+          "eps": 8.37
+        },
+        "2024": {
+          "revenue": 141.96,
+          "profit": 10.84,
+          "eps": 15.32
+        },
+        "2025": {
+          "revenue": 212.78,
+          "profit": 17.58,
+          "eps": 24.72
+        }
+      },
+      "lastFetched": "2026-08-08T12:06:30"
+    },
+    "09618.HK": {
+      "sixgate": {
+        "gross_margin": 16.04,
+        "net_margin": 1.77,
+        "revenue_growth": 12.97,
+        "profit_growth": -52.54,
+        "debt_ratio": 57.74,
+        "roe": 8.45,
+        "ocf_to_profit": 0.98,
+        "fetched_period": "2025"
+      },
+      "annual_financials": {
+        "2021": {
+          "revenue": 9515.92,
+          "profit": -35.6,
+          "eps": -1.15
+        },
+        "2022": {
+          "revenue": 10462.36,
+          "profit": 103.8,
+          "eps": 3.32
+        },
+        "2023": {
+          "revenue": 10846.62,
+          "profit": 241.67,
+          "eps": 7.69
+        },
+        "2024": {
+          "revenue": 11588.19,
+          "profit": 413.59,
+          "eps": 13.83
+        },
+        "2025": {
+          "revenue": 13090.85,
+          "profit": 196.31,
+          "eps": 6.89
+        }
+      },
+      "lastFetched": "2026-08-18T14:27:27"
+    },
+    "600522.SH": {
+      "lastFetched": "2026-08-25T20:33:50",
+      "sixgate": {
+        "gross_margin": 13.88,
+        "net_margin": 5.59,
+        "revenue_growth": 9.24,
+        "profit_growth": 2.25,
+        "debt_ratio": 38.11,
+        "roe": 8.0,
+        "ocf_to_profit": 1.64,
+        "fetched_period": "20251231"
+      },
+      "annual_financials": {
+        "2021": {
+          "revenue": 463.4,
+          "profit": 1.82,
+          "eps": 0.06
+        },
+        "2022": {
+          "revenue": 402.71,
+          "profit": 32.14,
+          "eps": 0.942
+        },
+        "2023": {
+          "revenue": 450.65,
+          "profit": 31.17,
+          "eps": 0.913
+        },
+        "2024": {
+          "revenue": 480.61,
+          "profit": 28.38,
+          "eps": 0.835
+        },
+        "2025": {
+          "revenue": 525.0,
+          "profit": 29.02,
+          "eps": 0.857
+        }
+      }
     }
   }
 };

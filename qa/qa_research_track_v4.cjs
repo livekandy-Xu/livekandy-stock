@@ -216,13 +216,13 @@ if (!loaded) {
   let dIntOk = true; try { ctx.openResearchDrawer(intRep, 'coreView'); } catch (e) { dIntOk = false; }
   const dInt = panelHTML();
   check('openResearchDrawer(内部 url:"#") 不抛错', dIntOk);
-  check('内部研报抽屉恒含下载按钮 class="rt-dl-btn"', dInt.indexOf('class="rt-dl-btn"') >= 0 && dInt.indexOf('下载研报原文') >= 0);
+  check('内部研报抽屉恒含下载按钮 class="rt-dl-btn"', dInt.indexOf('class="rt-dl-btn"') >= 0 && dInt.indexOf('下载 Markdown 摘要备份') >= 0);
 
   resetBody();
   let dExtOk = true; try { ctx.openResearchDrawer(extRep, 'coreView'); } catch (e) { dExtOk = false; }
   const dExt = panelHTML();
   check('openResearchDrawer(外部 url:"https://") 不抛错', dExtOk);
-  check('外部研报抽屉恒含下载按钮 class="rt-dl-btn"', dExt.indexOf('class="rt-dl-btn"') >= 0 && dExt.indexOf('下载研报原文') >= 0);
+  check('外部研报抽屉恒含下载按钮 class="rt-dl-btn"', dExt.indexOf('class="rt-dl-btn"') >= 0 && dExt.indexOf('下载 Markdown 摘要备份') >= 0);
   check('外部研报抽屉仍优先呈现原文（含 rt-dl-btn，可备份）', dExt.indexOf('class="rt-dl-btn"') >= 0);
 
   // K1-4：数据层全部 report 的 source.rawText 非空（长度>0 且 <=6000+截断符）

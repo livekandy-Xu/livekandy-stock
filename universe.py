@@ -1,6 +1,6 @@
-"""universe.py — 全量股票宇宙加载器（默认持仓 + 自选股 + 自定义股）。
+"""universe.py — 全量股票宇宙加载器（合并 real_data.js、extra_stocks.js 与 user_data 中的全部股票，一视同仁）。
 
-历史问题：各 fetch_* 脚本只扫描 real_data.js + extra_stocks.js（默认 16 只），
+历史问题：各 fetch_* 脚本只扫描 real_data.js + extra_stocks.js（当前全部 16 只），
 导致从同花顺导入 / 手动添加的自选股（存在 user_data.json）永远不在离线数据文件里，
 FCF / 近四季 / 研报 / 新闻量 / 融资融券 / 行业 等卡对这些股票恒为空。
 
@@ -188,7 +188,7 @@ def load_watchlist_from_user_data():
 
 
 def load_full_universe():
-    """返回全量股票列表（默认持仓 + 自选股 + 自定义股），按出现顺序去重。"""
+    """返回全量股票列表（合并全部股票，一视同仁），按出现顺序去重。"""
     out = []
     seen = set()
     # js/user_watchlist_runtime.js：运行时 UI 新增、由 data_server.py 固化的自选股，

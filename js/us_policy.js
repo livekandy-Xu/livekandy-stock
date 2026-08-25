@@ -61,7 +61,12 @@ function showUSPolicy() {
     '<div class="panel-card">' +
       '<div class="panel-card-title">💵 美国货币政策变化 · 联邦基金利率 / 美债 / 美元指数</div>' +
       renderUSMonetary(data.monetaryPolicy) +
-    '</div>';
+    '</div>' +
+    '<div class="mod-refresh-row">' +
+      '<button class="mod-refresh-btn" onclick="refreshStaticModule(\'us_policy\', this)">🔄 刷新数据</button>' +
+      '<span class="mod-refresh-hint">静态整理快照（us_policy_data.js）· 点此重整理并落库（非实时，无公开接口；更新需重新整理数据文件）</span>' +
+    '</div>' +
+    '<div class="src-note">数据来源：<b>公开政策与宏观文献整理（白宫行政令 / 国会立法 / 美联储 FOMC 声明 / 财政部国债数据 / 美元指数）</b>，基线为静态样本（<code>us_policy_data.js</code>，人工整理至最近可得时点，非实时）。本「刷新」= 后端重整理并落库（MySQL static_module_data），非实时抓取。</div>';
   // 上下文笔记：美国政策视图挂模块级入口（全局，无个股）
   injectNoteModuleRail('mainContent', 'us_policy', '');
   // 板块说明：美国政策视图挂模块级「📖 说明」入口（与写笔记并排）

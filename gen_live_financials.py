@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """生成 js/live_financials.js —— 全宇宙「六关指标 + 年度财务」实时快照。
 
-覆盖范围：universe.load_full_universe()（默认持仓 + 自选股 + 自定义股）。
+覆盖范围：universe.load_full_universe()（合并全部股票）。
 数据来源：
   · A 股 —— akshare `stock_financial_abstract`（东财财报摘要，口径与 gen_extra_stocks.py 一致）
   · 港股 —— akshare `stock_financial_hk_analysis_indicator_em`（东财港股年度财务指标）
@@ -295,6 +295,13 @@ def main():
     )
     with open(out_path, 'w', encoding='utf-8') as f:
         f.write(header + 'const LIVE_FINANCIALS = ' + json.dumps(payload, ensure_ascii=False, indent=2) + ';\n')
+
+    # T05：JS 落盘后并网写入 market.db（best-effort，失败不影响抓取）
+    try:
+        import db_write_market
+        db_write_market.sync_live_financials()
+    except Exception as _e:
+        print(f'  [warn] market.db 同步失败（不影响 JS 落盘）: {_e}')
 
     lost = [s for s in existing if s not in by_symbol]
     print(f'\n[OK] 已写入 {out_path}')

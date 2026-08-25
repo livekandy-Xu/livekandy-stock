@@ -31,6 +31,26 @@ function hsFmtShares(v) {  // 北向持股数：自适应 股/万股/亿股
   return Math.round(v) + ' 股';
 }
 
+// 由股东户数披露日历日推导「年-季」键（如 2025-06-30 → 2025Q2），
+// 用于股价季线桶对齐与 x 轴标签统一（避免日历日与季标签混排）。
+function hsYQ(dStr) {
+  var s = String(dStr || '');
+  // 兼容两种口径：日历日 'YYYY-MM-DD'（真实/实时源）与简写季键 'YYYYQn'（演示 demo 数据）
+  var m = /^(\d{4})-(\d{2})/.exec(s);
+  if (m) {
+    var yr = +m[1], mo = +m[2];
+    if (yr >= 1990 && mo >= 1 && mo <= 12) return yr + 'Q' + (Math.floor((mo - 1) / 3) + 1);
+    return null;
+  }
+  var q = /^(\d{4})Q([1-4])$/.exec(s);
+  if (q) return q[1] + 'Q' + q[2];
+  return null;
+}
+function hsFmtQLabel(dStr) {
+  var yq = hsYQ(dStr);
+  return yq ? yq : String(dStr || '');
+}
+
 // 股东结构 / 机构持仓 / 股价 —— 组合图（双 Y 轴）
 // 左 Y 轴：股东户数（户，转换为万）；右 Y 轴：股价（元）；
 // 机构持仓比例 (%) 在图内逐点标注（不占 Y 轴，避免和股价/户数三轴拥挤）。
@@ -77,10 +97,13 @@ function hsComboChart(opts) {
   var priceUp = (firstP != null && lastP != null) ? (lastP >= firstP) : true;
   var priceColor = priceUp ? 'var(--up)' : 'var(--down)';
 
-  // —— X 轴标签：每 4 季度（每年 Q1）+ 首末 —— //
+  // —— X 轴标签：每 4 季度（每年 Q1）+ 首末；统一用「年-季」标签避免日历日与季标签混排 —— //
   var xLabels = [];
   for (var i = 0; i < n; i++) {
-    if (i === 0 || i === n - 1 || (i % 4 === 0)) xLabels.push({ i: i, lbl: (holders[i] || inst[i] || prices[i] || {}).date || '' });
+    if (i === 0 || i === n - 1 || (i % 4 === 0)) {
+      var dl = (holders[i] || inst[i] || prices[i] || {}).date || '';
+      xLabels.push({ i: i, lbl: (typeof hsFmtQLabel === 'function') ? hsFmtQLabel(dl) : dl });
+    }
   }
 
   var f = '<svg class="hs-chart hs-combo" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" width="100%" height="' + H + '">';
@@ -143,13 +166,16 @@ function hsComboChart(opts) {
     f += '<text x="' + X(l.i).toFixed(1) + '" y="' + (H - 8) + '" class="hs-xl" text-anchor="middle">' + l.lbl + '</text>';
   });
 
-  // 图例
+  // 图例（机构持仓仅在有真实数据时展示，避免「无数据却显示图例」的误导）
+  var legendInst = (inst.length >= 2)
+    ? '<line x1="118" y1="3" x2="138" y2="3" stroke="#8b5cf6" stroke-width="1.6" stroke-dasharray="4 3"/>' +
+      '<circle cx="128" cy="3" r="2.2" fill="#8b5cf6"/>' +
+      '<text x="142" y="6" class="hs-legend">机构持仓(%)</text>'
+    : '';
   f += '<g transform="translate(' + padL + ',4)">' +
     '<rect x="0" y="0" width="10" height="6" fill="#3b82f6" opacity="0.72"/>' +
     '<text x="14" y="6" class="hs-legend">股东户数(左轴·万)</text>' +
-    '<line x1="118" y1="3" x2="138" y2="3" stroke="#8b5cf6" stroke-width="1.6" stroke-dasharray="4 3"/>' +
-    '<circle cx="128" cy="3" r="2.2" fill="#8b5cf6"/>' +
-    '<text x="142" y="6" class="hs-legend">机构持仓(%)</text>' +
+    legendInst +
     '<line x1="232" y1="3" x2="252" y2="3" stroke="' + priceColor + '" stroke-width="2"/>' +
     '<circle cx="242" cy="3" r="2.2" fill="' + priceColor + '"/>' +
     '<text x="256" y="6" class="hs-legend">股价(右轴·元)</text>' +
@@ -174,6 +200,12 @@ function renderHolderStructCard(s) {
   var inst = (live && live.instRatio && live.instRatio.length) ? live.instRatio
     : (demo ? demo.instRatio : []);
   var nb = (live && live.northbound) ? live.northbound : (demo ? demo.northbound : null);
+  // 北向(陆股通)持仓：优先实时/演示；缺失时回退到 fetch_westock.py 生成的
+  // NORTHBOUND_DATA（腾讯自选股 WeStock，最新披露期 ~2026-06-30，远新于旧 akshare 卡 2024 的数据）。
+  if ((!nb || nb.pct == null) && typeof NORTHBOUND_DATA !== 'undefined') {
+    var _ns = NORTHBOUND_DATA[sym] || NORTHBOUND_DATA[nsym];
+    if (_ns && _ns.pct != null) nb = _ns;
+  }
   var isReal = !!(live && live.real);
   var srcText = isReal ? ('真实数据来源：' + (live.source || 'akshare')) : (demo ? demo.source : '');
   // 标题与口径文案：北向（陆股通） vs 港股通（南向）
@@ -182,9 +214,10 @@ function renderHolderStructCard(s) {
   var nbEmptyText = isHK ? '该个股非港股通标的 / 港股通数据待接入' : '该个股非沪深港通标的 / 北向数据待接入';
   var nbInText = isHK ? '港股通南向' : '北向';
 
-  // 股价：从 price_history 聚到 5 年（2021Q1–2025Q4）季度均价，
-  // 与 holders[i].date 同键对齐；价格不足时该项为 null（图上断点）。
-  var prices = holders.map(function (h) { return { date: h.date, price: null }; });
+  // 股价：从 price_history 聚到季度均价，按「年-季」键与 holders 披露日对齐。
+  // 关键修复：holders[i].date 是日历披露日（如 2025-06-30），必须先推导成季键
+  //（2025Q2）才能命中 price_history 的季线桶；旧代码直接用日历日去匹配季键 → 永远 null。
+  var prices = holders.map(function (h) { return { date: h.date, qk: hsYQ(h.date), price: null }; });
   var ph = s.price_history;
   if (ph && ph.closes && ph.dates && ph.closes.length) {
     var bucket = {};  // '2021Q1' -> { sum, n }
@@ -195,15 +228,14 @@ function renderHolderStructCard(s) {
       var mo = parseInt(ym.slice(5, 7), 10);
       if (isNaN(yr) || isNaN(mo)) continue;
       var qn = Math.floor((mo - 1) / 3) + 1;
-      if (yr < 2021 || yr > 2025) continue;
       var key = yr + 'Q' + qn;
       if (!bucket[key]) bucket[key] = { sum: 0, n: 0 };
       bucket[key].sum += ph.closes[pi];
       bucket[key].n += 1;
     }
     prices = prices.map(function (p) {
-      var b = bucket[p.date];
-      return b && b.n ? { date: p.date, price: b.sum / b.n } : p;
+      var b = p.qk ? bucket[p.qk] : null;
+      return b && b.n ? { date: p.date, qk: p.qk, price: b.sum / b.n } : p;
     });
   }
 
@@ -217,16 +249,30 @@ function renderHolderStructCard(s) {
     holders: holders, inst: inst, prices: prices
   });
 
+  // 北向 stale 判定：免费源个股陆股通持股自 2024 年起停更，asof 远早于当前日期时显式标注口径
+  var nbStale = false;
+  if (nb && nb.asof) {
+    var _m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(nb.asof));
+    if (_m) {
+      var _ad = new Date(+_m[1], +_m[2] - 1, +_m[3]);
+      var _now = new Date();
+      if ((_now - _ad) / 86400000 > 365) nbStale = true;
+    }
+  }
+
   var nbHtml = nb
     ? '<div class="hs-nb">' +
       '<div class="hs-nb-h">' + nbTitle + (nb.asof ? ' · ' + nb.asof : '') + '</div>' +
+      (nbStale
+        ? '<div class="hs-nb-stale">数据源最新仅至 ' + nb.asof + '：陆股通个股持股披露自 2024 年规则调整，免费接口停更，非实时数据</div>'
+        : '') +
       '<div class="hs-nb-row"><span>持股数</span><b>' + (nb.shares != null ? hsFmtShares(nb.shares) : '—') + '</b></div>' +
       '<div class="hs-nb-row"><span>' + nbPctLbl + '</span><b>' + (nb.pct != null ? nb.pct.toFixed(1) + '%' : '—') + '</b></div>' +
       '</div>'
     : '<div class="hs-nb hs-nb-empty">' + nbEmptyText + '</div>';
 
   return '<div class="hs-combo-wrap">' +
-    '<div class="hs-combo-h">股东结构 / 机构持仓 / 股价（近 5 年 · 共 ' + holders.length + ' 季度）</div>' + combo +
+    '<div class="hs-combo-h">股东结构 / 机构持仓 / 股价（近 ' + Math.max(1, Math.round(holders.length / 4)) + ' 年 · 共 ' + holders.length + ' 期）</div>' + combo +
     '<div class="hs-stat-row">' +
       '<div class="hs-stat">最新股东户数 <b>' + (lastH ? hsFmtInt(lastH.count) : '—') + '</b>' +
       (lastH && lastH.qoq != null ? ' <span class="hs-qoq ' + (lastH.qoq <= 0 ? 'up' : 'down') + '">' + (lastH.qoq <= 0 ? '▼' : '▲') + ' ' + Math.abs(lastH.qoq).toFixed(1) + '%环比</span>' : '') +
@@ -240,7 +286,7 @@ function renderHolderStructCard(s) {
     '<div class="note">' + srcText + '。' +
     (isHK
       ? '港股「股东户数」交易所不规则披露（暂未接入，演示态为空）；「港股通南向」为内地资金经港股通持有该港股的股数与占港股流通股比例（接入 akshare stock_hsgt_individual_em）。'
-      : '股东户数来自交易所定期报告披露（真实接入经 akshare），机构持仓比例/' + nbInText + '为示意或待接入；股价为本股近 5 年季均价（取自 price_history）。') +
+      : '股东户数来自交易所定期报告披露（真实接入经 akshare）；' + nbInText + '持股来源：' + (nb && nb.source ? nb.source : '真实 akshare 数据') + '（披露期见上方标注）；机构持仓比例为示意/待接入；股价为本股近 5 年季均价（取自 price_history）。') +
     '数据均' +
     (isReal ? '以真实来源为准。' : '标注「演示」且<b>非真实披露</b>，仅供原型离线展示。') + '</div>';
 }

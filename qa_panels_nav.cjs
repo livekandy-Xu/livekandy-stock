@@ -34,6 +34,13 @@ const ctx = {
   window: {},
   getComputedStyle: () => ({ overflowY: 'auto' }),
   IntersectionObserver: function () { this.observe = function () {}; this.disconnect = function () {}; },
+  // 补齐受限沙箱缺失的浏览器/应用全局，使面板渲染在 initDetailNavSpy 不再抛错后能完整跑完：
+  // - setTimeout：holders.js 的 fetchHoldersLive / notes 装饰逻辑会用到；
+  // - decorateSectionExplainDetailTab：定义于 js/section_explain.js（本套件未加载），
+  //   此处以 no-op 兜底，避免 renderTechPanel/renderFundamentalPanel/renderSentimentPanel 在
+  //   initDetailNavSpy 之后的装饰步骤抛 ReferenceError（qa 套件仅校验导航锚点渲染，不依赖其副作用）。
+  setTimeout: function (cb, ms) { return 0; },
+  decorateSectionExplainDetailTab: function () {},
   localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
   alert: () => {}, confirm: () => true,
   getIVJudge: (d) => ({ text: d > 0 ? '低估' : (d < 0 ? '高估' : '合理'), cls: '' }),

@@ -70,7 +70,7 @@ load('real_data.js', 'if (typeof REAL_STOCK_DATA !== "undefined") globalThis.REA
 load('js/state.js');
 load('js/data.js');
 
-// 用内置样本构造可变 allStocks（避免使用真实数据被测试污染）
+// 用种子样本构造可变 allStocks（避免使用真实数据被测试污染）
 vm.runInContext('allStocks = REAL_STOCK_DATA.map(function(s){ return JSON.parse(JSON.stringify(s)); });', sandbox);
 function getStocks(){ return vm.runInContext('allStocks', sandbox); }
 

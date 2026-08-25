@@ -27,7 +27,8 @@ function makeCtx(store, broken) {
   const captured = { warnHTML: null, mainChildren: [] };
   const mainEl = {
     insertBefore: (node) => { if (node && node.className === 'storage-warn') captured.warnHTML = node.innerHTML; captured.mainChildren.push(node); },
-    firstChild: null
+    firstChild: null,
+    querySelector: () => null
   };
   const ctx = {
     console,

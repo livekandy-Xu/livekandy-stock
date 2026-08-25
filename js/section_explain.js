@@ -39,7 +39,7 @@ const SECTION_EXPLAIN = {
   },
   fundamental: {
     title: '基本面',
-    logic: '公司概况与估值 → 近四季营收/净利/毛利率趋势 → 关键财务指标(毛利率 / ROE / 负债率) → 行情 → 同业对比与行业赛道 → 投资亮点与风险 → 综合评价 → 深度研究(商业模式/财报体检/同业/一致预期/卖方)。数据来自 annual_financials、财报质量 calcSixGate、行业/同业/一致预期样本库。',
+    logic: '公司概况与估值 → 近四季营收/净利/毛利率趋势 → 关键财务指标(毛利率 / ROE / 负债率) → 行情 → 同业对比与行业赛道 → 投资亮点与风险 → 基本面评估·综合评价（顶部合并展示）→ 深度研究(商业模式/同业/一致预期/卖方)；财报体检(BEAT/MISS) 与 财报原文(巨潮/港交所法定披露) 相邻展示（季报(近4) 原文入口已归集至财报原文）。数据来自 annual_financials、财报质量 calcSixGate、行业/同业/一致预期样本库。',
     purpose: '从生意本身质量(盈利、现金流、负债、护城河)与同业定位回答"这是不是一门好生意、贵不贵"，是估值的地基。',
     value: '财报为历史数据，滞后于当下经营；一致预期/卖方评级多为样本或待接入，非实时；港股常缺六关财务，相关卡不可渲染；结论为信息汇总，非投资建议。'
   },
@@ -92,10 +92,10 @@ const SECTION_EXPLAIN = {
     value: '卡片数据多为宏观样本或局部真实序列，口径与更新频率不一；增长/通胀主题卡为概览性指标，需结合「宏观经济」板块的完整指标使用。'
   },
   observe: {
-    title: '观察指标（创新红利比）',
-    logic: 'renderObserve：观察指标 Tab 含 3 张卡——巴菲特指数·A股(总市值/GDP，含实时点)、巴菲特指数·美股(Wilshire 5000/GDP)、创新红利比(创业板指/中证红利)。创新红利比 = 创业板指/中证红利的相对比值，附 0.3/0.7 阈值带与日/周/月走势(akshare 口径)。',
-    purpose: '用跨市场估值温度计(巴菲特指数)与风格比价(创新红利比)回答"整体市场/成长-红利风格贵不贵"，作为仓位与风格的择时背景。',
-    value: '巴菲特指数(总市值/GDP)为粗略估值锚，忽略质量与利率结构；创新红利比仅表征创业板vs红利相对估值，不预测绝对涨跌；数据经 akshare 口径，样本/实时混合，仅供风格参考。'
+    title: '观察指标（创新红利比 / 中证红利）',
+    logic: 'renderObserve：观察指标 Tab 含 4 张卡——巴菲特指数·A股(总市值/GDP，含实时点)、巴菲特指数·美股(Wilshire 5000/GDP)、中证红利观察指标(000922，2015 起月线，附 4% 年化成长轨道与 ±10% 估值上沿)、创新红利比(创业板指/中证红利)。创新红利比 = 创业板指/中证红利的相对比值，附 0.3/0.7 阈值带与日/周/月走势(akshare 口径)。',
+    purpose: '用跨市场估值温度计(巴菲特指数)、红利指数成长轨道(中证红利)与风格比价(创新红利比)回答"整体市场/红利风格/成长-红利风格贵不贵"，作为仓位与风格的择时背景。',
+    value: '巴菲特指数(总市值/GDP)为粗略估值锚，忽略质量与利率结构；中证红利辅助线为历史年化约 4% 的经验轨道，波动约 ±20%，仅作长期中枢参考；创新红利比仅表征创业板vs红利相对估值，不预测绝对涨跌；数据经 akshare/腾讯公开接口 口径，样本/实时混合，仅供风格参考。'
   },
   buffett: {
     title: '巴菲特指数',
@@ -160,9 +160,9 @@ const SECTION_EXPLAIN = {
   },
   tech_priceFund: {
     title: '价格 vs 营收 / 净利润',
-    logic: 'renderTechPriceFundChart：把真实股价（年线）与公司年报营收/净利润（真实 annual_financials）放在同一图，看「价格是否跟随基本面」。',
-    purpose: '从价量-基本面映射角度验证估值合理性——价格长期应围绕盈利增长，背离时提示关注。',
-    value: '营收/净利取年报真实值，价格取真实收盘价年均值；上市未满 5 年标注；仅作相关性观察，不构成因果结论。'
+    logic: 'renderTechPriceFundChart：把真实股价（季度均价）与公司单季营收/净利润（由季度累计 YTD 差分所得，真实 QUARTERLY_FINANCIALS）放在同一图，看「价格是否跟随基本面」。',
+    purpose: '从价量-基本面映射角度验证估值合理性——价格长期应围绕盈利增长，背离时提示关注。改用 5 年季度（近 20 期）后颗粒度更细，可观察到年内季节性波动与单季背离。',
+    value: '营收/净利取单季真实值（累计值差分，非 YTD 原值），价格取真实收盘价季度均值；季度不足 5 年时回退年报年度口径并标注；仅作相关性观察，不构成因果结论。'
   },
   tech_priceIndustry: {
     title: '价格 vs 行业增长 / 通胀',
@@ -208,9 +208,9 @@ const SECTION_EXPLAIN = {
   },
   fund_quarterly: {
     title: '财报跟踪（单季）',
-    logic: 'renderQuarterlyTrackCard：新浪单季利润表（QUARTERLY_FINANCIALS），近 8 个报告期逐季展示营收/净利润/经营·投资·筹资现金流/资产负债率，含同比与官方披露下载。单季值由累计营收/净利/现金流差分得到（Q2=H1−Q1、Q3=前三季−H1、Q4=全年−前三季），与同比口径一致；资产负债率为时点快照，不差分。',
+    logic: 'renderQuarterlyTrackCard：新浪单季利润表（QUARTERLY_FINANCIALS，营收/净利）+ akshare 东财现金流量表（现金流/FCF），近 8 个报告期逐季展示营收/净利润/经营·投资·筹资现金流/自由现金流/资产负债率，含同比。单季值由累计营收/净利/现金流差分得到（Q2=H1−Q1、Q3=前三季−H1、Q4=全年−前三季），与同比口径一致；资产负债率为时点快照，不差分；原始定期报告归集于底部「财报原文 · 巨潮/港交所法定披露」。',
     purpose: '把公司「每个季度的真实经营节奏」摆在面前，看营收/利润趋势与现金质量，捕捉边际变化。',
-    value: '数据来自新浪单季利润表（本地快照，非实时），同比=同季上一年；单季值由累计值差分计算，避免累计同比被误读为单季表现；差分所需相邻期缺失或现金流/负债率缺失时显式标「—」；港股单季口径待确认时提示，绝不编造。'
+    value: '数值来源：新浪单季利润表（营收/净利，本地快照非实时）+ akshare 东财现金流量表（现金流/FCF）；原始定期报告见底部「财报原文」。同比=同季上一年；单季值由累计值差分计算，避免累计同比被误读为单季表现；差分所需相邻期缺失或现金流/负债率缺失时显式标「—」；港股单季口径待确认时提示，绝不编造。'
   },
   fund_dividend: {
     title: '分红回报',
@@ -232,9 +232,9 @@ const SECTION_EXPLAIN = {
   },
   fund_earnings: {
     title: '财报体检（BEAT/MISS）',
-    logic: 'r2EarningsCheck：用最新年报六关的营收/净利增速，对比 allStocks 样本中位数给出「超预期/不及预期/基本持平」的程序化代理（阈值 ±2pct），并展示毛利率/净利率/ROE 等真实质量指标。',
-    purpose: '用「实际增速 vs 市场样本」快速体检财报成色，作为基本面质量的横向扫描。',
-    value: '增速对比的是样本中位数而非分析师一致预期（卖方一致预期仅接入目标价/空间，逐年预测暂缺）；数据基准期为最新年报，结论仅供横向比较，不构成建议。'
+    logic: 'r2EarningsCheck + ReportAnalysis：分「年报 / 季报(近4)」两段。年报段做 BEAT/MISS 双基准判定（实际净利增速 vs 分析师一致预期 ANALYST_FORECASTS + vs allStocks 六关样本中位，阈值 ±2pct），并从年报原文抽取业务发展/行业情况/战略规划/公司治理/资金流向 五类关键提要（含年报原文入口）；季报段展示近 4 季利润表/现金流量表/资产负债表关键指标，季报(近4) 原文入口已归集至底部「财报原文 · 巨潮/港交所法定披露」，本段不再重复提供。',
+    purpose: '用「实际增速 vs 一致预期 + vs 全样本中位」双基准体检财报成色，并以原文摘录呈现年报核心信息，作为基本面质量的横向扫描。',
+    value: '一致预期来自真实研报聚合（已接入净利增速预测）；样本中位来自 allStocks 六关。年报五类提要为原文逐句摘录、不改写，抽不到的章节诚实留空；季报三大报表来自 QUARTERLY_FINANCIALS。数据基准期为最新年报，结论仅供横向比较，不构成建议。'
   },
   fund_peers: {
     title: '同业对比（深度研究）',
@@ -256,9 +256,9 @@ const SECTION_EXPLAIN = {
   },
   fund_fcf: {
     title: '自由现金流 FCF',
-    logic: 'renderFreeCashFlowCard：FCF = 经营活动现金流量净额 − 资本开支（capex），取新浪单季利润表中年报期（period 末 4 位 1231）的真实自由现金流，近 8 年展示。',
-    purpose: '用「真金白银」的自由现金流检验会计利润的含金量，看公司自我造血能力。',
-    value: '取年报期真实现金流量，缺失时诚实降级标「—」，绝不编造；为单一年度快照，需结合趋势判断。'
+    logic: 'renderFreeCashFlowCard：FCF = 经营活动现金流量净额 − 资本开支（capex），优先按单季展示近 5 年季度（约 20 期，由累计 YTD 现金流量表差分得到真实单季值），单季不足 4 期时回退年报口径。',
+    purpose: '用「真金白银」的自由现金流检验会计利润的含金量，看公司自我造血能力；按季展示可观察季节性波动与趋势拐点。',
+    value: '取真实现金流量（单季由累计 YTD 差分、非 YTD 原值），差分不可得的季度诚实跳过标「—」，绝不编造；需结合趋势与行业季节性判断。'
   },
   sent_turnover: {
     title: '5 年换手率 · 成交额 · 热度',
@@ -481,7 +481,7 @@ function decorateSectionExplainDetailTab(tab) {
     : (tab === 'fund')
       ? {
           fundSixgate: 'sixgate', consensusBox: 'consensus', fundOverview: 'fund_overview',
-          fundProfitQuality: 'fund_ratios', fundQuarterlyTrack: 'fund_quarterly', fundDividend: 'fund_dividend',
+          fundProfitQuality: 'fund_ratios', fundQuarterly: 'fund_quarterly', fundDividend: 'fund_dividend',
           fundIndustryCard: 'fund_industry', bizModelBox: 'fund_bizSegments', earningsCheckBox: 'fund_earnings',
           peerCompareBox: 'fund_peers', sellsideBox: 'fund_sellside', reportNotesBox: 'fund_reportNotes',
           freeCashFlowBox: 'fund_fcf'
@@ -513,11 +513,14 @@ function decorateSectionExplainDetailTab(tab) {
 }
 
 // 宏观视图（镜像 noteDecorateMacroView；观察指标 tab 内巴菲特卡单独归 buffett）。
-function decorateSectionExplainMacro(category) {
+// skipRail=true 时只注入卡片级「📖 说明」按钮，不注入模块级「📖 说明」rail
+// （宏观经济四个 tab 顶部模块级 rail 经用户反馈为冗余，由 js/macro.js 调用时传入 true 跳过）。
+// 其他全局视图（美国政策/名人/总览等）仍走默认 skipRail=false，保留模块级 rail。
+function decorateSectionExplainMacro(category, skipRail) {
   const root = document.getElementById('macro-category-root');
   if (!root) return;
   if (category === 'observe') {
-    injectSectionExplainRail(root, 'observe');
+    if (!skipRail) injectSectionExplainRail(root, 'observe');
     const cards = root.querySelectorAll('.panel-card');
     if (cards) cards.forEach(function (card) {
       if (card.querySelector('.section-explain-btn')) return;
@@ -529,7 +532,7 @@ function decorateSectionExplainMacro(category) {
       injectSectionExplainInto(card, mod);
     });
   } else {
-    injectSectionExplainRail(root, 'macro');
+    if (!skipRail) injectSectionExplainRail(root, 'macro');
     const cards = root.querySelectorAll('.panel-card');
     if (cards) cards.forEach(function (card) {
       if (card.querySelector('.section-explain-btn')) return;

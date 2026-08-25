@@ -4,31 +4,35 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>StockInsightNote - 股票价值测算工具</title>
-<script src="real_data.js"></script>
-<script src="extra_stocks.js"></script>
-<script src="js/user_watchlist.js"></script>
-<script src="js/user_watchlist_runtime.js"></script>
+<script src="real_data.js?v=20260825a"></script>
+<script src="extra_stocks.js?v=20260825a"></script>
+<script src="js/user_watchlist.js?v=20260820a"></script>
+<script src="js/user_watchlist_runtime.js?v=20260820a"></script>
 <script src="data_cache.js"></script>
-  <script src="business_segments.js"></script>
-  <script src="policy_data.js"></script>
-  <script src="plan_data.js"></script>
-  <script src="us_policy_data.js"></script>
-  <script src="opinion_data.js"></script>
-  <script src="heat_data.js"></script>
-  <script src="social_data.js"></script>
-  <script src="macro_data.js"></script>
-  <script src="buffett_data.js"></script>
-  <script src="buffett_us_data.js"></script>
-  <script src="observe_data.js"></script>
-  <script src="macro_growth_data.js"></script>
-  <script src="stock_listing.js"></script>
-  <script src="js/region_split_demo.js"></script>
-  <script src="celebrity_data.js"></script>
-  <script src="management_speech_data.js"></script>
-  <script src="industry_data.js"></script>
-  <script src="js/fundamental_live.js"></script>
-  <script src="js/live_financials.js"></script>
-  <script src="holders_data.js"></script>
+  <script src="business_segments.js" defer></script>
+  <script src="policy_data.js" defer></script>
+  <script src="plan_data.js" defer></script>
+  <script src="us_policy_data.js" defer></script>
+  <script src="opinion_data.js" defer></script>
+  <script src="heat_data.js" defer></script>
+  <script src="social_data.js" defer></script>
+  <script src="macro_data.js" defer></script>
+  <script src="buffett_data.js" defer></script>
+  <script src="buffett_us_data.js" defer></script>
+  <script src="observe_data.js" defer></script>
+  <script src="macro_growth_data.js" defer></script>
+  <script src="stock_listing.js" defer></script>
+  <script src="js/region_split_real.js?v=20260821a" defer></script>
+  <script src="celebrity_data.js" defer></script>
+  <script src="management_speech_data.js" defer></script>
+  <script src="js/key_persons.js?v=20260820a" defer></script>
+  <script src="industry_data.js" defer></script>
+  <script src="js/fundamental_live.js?v=20260820a" defer></script>
+  <script src="js/live_financials.js?v=20260820a"></script>
+  <script src="js/analyst_forecast.js?v=20260820a"></script>
+  <script src="js/consensus_forecast.js?v=20260820a" defer></script>
+  <script src="js/report_narrative.js?v=20260820a" defer></script>
+  <script src="holders_data.js" defer></script>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="app-theme.css">
 </head>
@@ -49,52 +53,61 @@
   <div class="main" id="mainContent"></div>
 </div>
 
-<script src="js/state.js"></script>
-<script src="js/stocktags.js"></script>
-<script src="js/data.js"></script>
-<script src="js/sidebar.js"></script>
-<script src="js/list.js"></script>
-<script src="js/detail.js"></script>
-  <script src="js/panels.js"></script>
-  <script src="js/panels_tech.js"></script>
-  <script src="js/holders.js"></script>
-  <script src="js/quarterly_financials.js"></script>
-  <script src="js/panels_fund.js"></script>
-  <script src="js/report_notes.js"></script>
-  <script src="js/news_count.js"></script>
-  <script src="js/margin_data.js"></script>
-  <script src="js/market_margin_data.js"></script>
-  <script src="js/turnover_5y.js"></script>
-  <script src="js/panels_sent.js"></script>
-  <script src="js/policy.js"></script>
-  <script src="js/us_policy.js"></script>
-  <script src="js/macro.js"></script>
-  <script src="js/buffett.js"></script>
-  <script src="js/observe.js"></script>
-  <script src="js/plan_diff.js"></script>
-  <script src="js/macro_growth.js"></script>
-  <script src="js/celebrity.js"></script>
-  <script src="js/intrinsic.js"></script>
+<script src="js/state.js?v=20260825a"></script>
+<script src="js/stocktags.js?v=20260820a"></script>
+<script src="js/data.js?v=20260825b"></script>
+<script src="js/sidebar.js?v=20260820a"></script>
+<script src="js/list.js?v=20260825a"></script>
+<script src="js/detail.js?v=20260820a" defer></script>
+  <script src="js/panels.js?v=20260820a" defer></script>
+  <script src="js/panels_tech.js?v=20260820a" defer></script>
+  <script src="js/holders.js?v=20260820a" defer></script>
+  <script src="js/quarterly_financials.js?v=20260820a" defer></script>
+  <script src="js/northbound_data.js?v=20260820a" defer></script>
+  <script src="js/panels_fund.js?v=20260820a" defer></script>
+  <script src="js/report_notes.js?v=20260820a" defer></script>
+  <script src="js/news_count.js?v=20260820a" defer></script>
+  <script src="js/margin_data.js?v=20260820a" defer></script>
+  <script src="js/market_margin_data.js?v=20260820a" defer></script>
+  <script src="js/turnover_5y.js?v=20260820a" defer></script>
+  <script src="js/panels_sent.js?v=20260820a" defer></script>
+  <script src="js/external_view.js?v=20260820a" defer></script>
+  <script src="js/policy.js?v=20260820a" defer></script>
+  <script src="js/us_policy.js?v=20260820a" defer></script>
+  <script src="js/macro.js?v=20260820a" defer></script>
+  <script src="js/buffett.js?v=20260820a" defer></script>
+  <script src="csi_dividend_data.js" defer></script>
+  <script src="js/observe.js?v=20260820a" defer></script>
+  <script src="js/plan_diff.js?v=20260820a" defer></script>
+  <script src="js/macro_growth.js?v=20260820a" defer></script>
+  <script src="js/celebrity.js?v=20260820a" defer></script>
+  <script src="js/intrinsic.js?v=20260820a" defer></script>
   <!-- 全局数据层（L0 事实包 / L2+L3 分析 / L1 溯源 UI）：均为懒构建，调用时才读取全局数据 -->
-  <script src="js/data_holistic.js"></script>
-  <script src="js/analysis.js"></script>
-  <script src="js/provenance_ui.js"></script>
-  <script src="js/business_structure.js"></script>
-  <script src="js/roe_history.js"></script>
-  <script src="js/pe_history.js"></script>
-  <script src="js/sixgate.js"></script>
-  <script src="js/sotp.js"></script>
-  <script src="js/buysell.js"></script>
-<script src="js/notes.js"></script>
-  <script src="js/section_explain.js"></script>
-  <script src="js/research.js"></script>
-  <script src="js/research2.js"></script>
-  <script src="js/research_reports.js"></script>
-  <script src="js/research_track.js"></script>
-  <script src="js/tooltips.js"></script>
-  <script src="js/keyboard.js"></script>
-  <script src="js/data_meta.js"></script>
-  <script src="js/app.js"></script>
-<script src="js/merge_cache.js"></script>
+  <script src="js/data_holistic.js?v=20260820a" defer></script>
+  <script src="js/analysis.js?v=20260820a" defer></script>
+  <script src="js/provenance_ui.js?v=20260820a" defer></script>
+  <script src="js/business_structure.js?v=20260820a" defer></script>
+  <script src="js/roe_history.js?v=20260820a" defer></script>
+  <script src="js/pe_history.js?v=20260820a" defer></script>
+  <script src="js/sixgate.js?v=20260820a"></script>
+  <script src="js/sotp.js?v=20260820a" defer></script>
+  <script src="js/buysell.js?v=20260820a" defer></script>
+<script src="js/notes.js?v=20260820a"></script>
+  <script src="js/events_data.js?v=20260820a" defer></script>
+  <script src="js/panels_event.js?v=20260820a" defer></script>
+  <script src="js/section_explain.js?v=20260820a" defer></script>
+  <script src="js/section_data_rigor.js?v=20260820a" defer></script>
+  <script src="js/research.js?v=20260820a" defer></script>
+  <script src="js/research2.js?v=20260820a" defer></script>
+  <script src="js/report_analysis.js?v=20260820a" defer></script>
+  <script src="js/research_reports.js?v=20260820a" defer></script>
+  <script src="js/research_track.js?v=20260820a" defer></script>
+  <script src="js/tooltips.js?v=20260820a" defer></script>
+  <script src="js/keyboard.js?v=20260820a" defer></script>
+  <script src="js/data_meta.js?v=20260820a" defer></script>
+  <script src="js/app.js?v=20260825a"></script>
+<script src="js/merge_cache.js?v=20260820a"></script>
+  <!-- 登录/登出入口 + 管理员面板（阶段C；认证接口由 data_server.py 8090 提供） -->
+  <script src="js/auth_ui.js?v=20260825a"></script>
 </body>
 </html>

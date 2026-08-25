@@ -7,19 +7,31 @@ import gzip
 import sys
 import os
 
+# 去代理：本机 HTTP_PROXY/HTTPS_PROXY=127.0.0.1:7897 会让出站请求全部失败
+os.environ.pop("HTTP_PROXY", None)
+os.environ.pop("HTTPS_PROXY", None)
+
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
     'Referer': 'https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/Index',
     'Accept-Encoding': 'gzip',
 }
 
-# A-share stocks only (HK stocks don't have this data)
-STOCKS = {
-    'SZ002594': {'name': '比亚迪', 'symbol': '002594.SZ'},
-    'SH601318': {'name': '中国平安', 'symbol': '601318.SH'},
-    'SH600887': {'name': '伊利股份', 'symbol': '600887.SH'},
-    'SZ002027': {'name': '分众传媒', 'symbol': '002027.SZ'},
-}
+# 受管股票列表：取自 universe.load_full_universe()（仅 A 股；港股无此分部数据）。
+# 不再硬编码子集，确保「更新全部数据」覆盖全量 A 股。
+def build_stock_map():
+    out = {}
+    try:
+        from universe import load_full_universe
+        for u in load_full_universe():
+            sym = u["symbol"]
+            if sym.endswith(".HK"):
+                continue
+            code = ("SH" if sym.endswith("SH") else "SZ") + sym.split(".")[0]
+            out[code] = {"name": u["name"], "symbol": sym}
+    except Exception as _e:
+        sys.stderr.write("[segments] universe 加载失败: %s\n" % _e)
+    return out
 
 def fetch_business_segments(code):
     """Fetch business segment data from EastMoney."""
@@ -123,9 +135,69 @@ def fetch_business_segments(code):
         return None
 
 
+def load_existing_segments(path):
+    """加载既有 business_segments.js，返回 dict 或空 dict（merge 安全，非破坏性）。"""
+    if not os.path.exists(path):
+        return {}
+    try:
+        txt = open(path, encoding='utf-8').read()
+        m = re.search(r'const\s+BUSINESS_SEGMENTS\s*=\s*(\{)', txt)
+        if not m:
+            return {}
+        start = m.start(1)
+        depth = 0
+        for i in range(start, len(txt)):
+            if txt[i] == '{':
+                depth += 1
+            elif txt[i] == '}':
+                depth -= 1
+                if depth == 0:
+                    break
+        return json.loads(txt[start:i + 1])
+    except Exception:
+        return {}
+
+
 def main():
+    import argparse
+    import re
+    parser = argparse.ArgumentParser(description='抓取业务分部数据 → business_segments.js')
+    parser.add_argument('--symbol', help='单只 symbol（如 002594.SZ），仅更新该股（merge 安全）')
+    args = parser.parse_args()
+
+    output_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'business_segments.js')
+
+    if args.symbol:
+        # 单只 merge 模式：加载既有 + 仅更新该 symbol
+        all_segments = load_existing_segments(output_path)
+        sym = args.symbol.strip()
+        code_part = sym.split('.')[0]
+        suffix = sym.split('.')[1] if '.' in sym else ''
+        code = ('SH' if suffix == 'SH' else 'SZ') + code_part
+        print(f'[segments] 单只模式: {sym} (东财 code={code})')
+        segments = fetch_business_segments(code)
+        if segments:
+            all_segments[sym] = segments
+            print(f'  Report date: {segments["report_date"]}')
+            print(f'  Product segments: {len(segments["by_product"])}')
+            print(f'  Industry segments: {len(segments["by_industry"])}')
+        else:
+            print(f'  No data available')
+        from datetime import datetime
+        today_str = datetime.now().strftime('%Y-%m-%d')
+        js_content = f"""// Auto-generated business segment data for SOTP valuation - {today_str}
+const BUSINESS_SEGMENTS = {json.dumps(all_segments, ensure_ascii=False, indent=2)};
+"""
+        with open(output_path, 'w', encoding='utf-8') as f:
+            f.write(js_content)
+        print(f'Merged {sym} into {output_path} (total {len(all_segments)} stocks)')
+        return
+
+    # 全量模式（原逻辑）
     all_segments = {}
-    
+    STOCKS = build_stock_map()
+    print(f'[segments] 共 {len(STOCKS)} 只 A 股（取自 universe）')
+
     for code, info in STOCKS.items():
         print(f'Fetching {info["name"]} ({code})...')
         segments = fetch_business_segments(code)
@@ -140,23 +212,24 @@ def main():
         else:
             print(f'  No data available')
         print()
-    
+
     # Write to business_segments.js
-    output_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'business_segments.js')
-    js_content = f"""// Auto-generated business segment data for SOTP valuation - {dates_str if 'dates_str' in dir() else '2026-07-01'}
-const BUSINESS_SEGMENTS = {json.dumps(all_segments, ensure_ascii=False, indent=2)};
-"""
-    
-    # Fix the date reference
     from datetime import datetime
     today_str = datetime.now().strftime('%Y-%m-%d')
     js_content = f"""// Auto-generated business segment data for SOTP valuation - {today_str}
 const BUSINESS_SEGMENTS = {json.dumps(all_segments, ensure_ascii=False, indent=2)};
 """
-    
+
     with open(output_path, 'w', encoding='utf-8') as f:
         f.write(js_content)
-    
+
+    # T05：JS 落盘后并网写入 market.db（best-effort，失败不影响抓取）
+    try:
+        import db_write_market
+        db_write_market.sync_business_segments()
+    except Exception as _e:
+        print(f'  [warn] market.db 同步失败（不影响 JS 落盘）: {_e}')
+
     print(f'Written to {output_path}')
     print(f'Total stocks with segment data: {len(all_segments)}')
 

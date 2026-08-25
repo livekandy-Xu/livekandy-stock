@@ -6,13 +6,13 @@
 // 架构：纯原生、无构建；全部函数挂全局，供 list.js 按钮 / panels.js 舆论面调用。
 // ============================================================================
 
-// ---------- 持久化（localStorage，健康降级；file:// 下由导出/导入兜底） ----------
+// ---------- 持久化（stateStore 内存态，防抖同步服务端；完全弃用 localStorage，2026-08-23） ----------
 function celLS(key, def) {
-  try { var v = localStorage.getItem(key); return v == null ? def : JSON.parse(v); }
+  try { var v = stateGet(key); return v == null ? def : JSON.parse(v); }
   catch (e) { return def; }
 }
 function celSave(key, val) {
-  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* 存储不可用时静默 */ }
+  try { stateSet(key, JSON.stringify(val)); } catch (e) { /* 存储不可用时静默 */ }
 }
 var CEL_KEYS = {
   people: 'stockinsight_cel_people',   // 用户新增名人
@@ -132,6 +132,8 @@ function renderCelBox() {
     '<button class="refresh-btn" style="background:' + (CEL_UI.favs ? '#e0962f' : '#555') + ';margin-left:8px" onclick="celToggleFavs()">' + (CEL_UI.favs ? '★ 收藏夹' : '☆ 收藏夹') + '</button>' +
     '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showAddPersonForm()">＋ 添加名人</button>' +
     '<button class="refresh-btn" style="background:#2f7ed8;margin-left:8px" onclick="showAddQuoteForm()">＋ 添加言论</button>' +
+    '<button class="mod-refresh-btn" style="margin-left:8px" onclick="refreshStaticModule(\'celebrity\', this)">🔄 刷新数据</button>' +
+    '<span class="mod-refresh-hint" style="margin-left:8px">静态整理快照（celebrity_data.js）</span>' +
     '</div>';
 
   // 方向总览：统计当前名人库的方向分布

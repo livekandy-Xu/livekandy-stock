@@ -1,0 +1,14 @@
+# StockInsight 公网 HTTPS（Caddy，仅 docker compose --profile public 启用）
+#
+# - Caddy 自动为域名签发 Let's Encrypt 证书（ACME HTTP-01 需要 80 端口可达）。
+# - 所有请求反代到 app:8090（FastAPI 已自行服务静态资源 + 敏感路径兜底 404）。
+# - 域名通过环境变量 SI_DOMAIN 注入；未设置时回退 localhost（仅本地，不自签公网证书）。
+# - 启用公网时，记得在 app 服务设 DEPLOY_PUBLIC=1 让会话 Cookie 带 Secure。
+#
+# 用法：
+#   SI_DOMAIN=stock.example.com docker compose --profile public up -d
+
+{$SI_DOMAIN:localhost} {
+    encode gzip zstd
+    reverse_proxy app:8090
+}

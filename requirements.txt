@@ -1,0 +1,9 @@
+# StockInsight 运行时依赖（容器镜像用）
+# 直接 import 的第三方包：fastapi / uvicorn / bcrypt / akshare
+# akshare 会拉入 pandas / numpy / lxml / requests 等大依赖树；与 py-backend/requirements.txt 对齐。
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+bcrypt>=4.0.1
+akshare>=1.17.0
+numpy>=2.0.0
+pandas>=2.0.0

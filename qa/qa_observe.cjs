@@ -107,6 +107,15 @@ ok('美股巴菲特卡用区域带色带(buffett-zone-bubble)', buffettUs.indexO
 ok('A股巴菲特图含悬停数据 data-pts', buffett.indexOf('data-pts=') >= 0);
 ok('美股巴菲特图含悬停数据 data-pts', buffettUs.indexOf('data-pts=') >= 0);
 
+// ---- 4c) 美股巴菲特卡「当前读数」方案 B：2025 年度快照 · 非实时 ----
+ok('美股 current 字段存在且标记 non-realtime', win.__BUFFETT_US_DATA.current && win.__BUFFETT_US_DATA.current.realtime === false);
+ok('美股 current.ratio 取自 2025 真实年度值(198)', win.__BUFFETT_US_DATA.current && win.__BUFFETT_US_DATA.current.ratio === 198);
+ok('美股 current 不向图表追加重复点(chartPoint=false)', win.__BUFFETT_US_DATA.current && win.__BUFFETT_US_DATA.current.chartPoint === false);
+ok('美股卡显示「年度·非实时」标签', buffettUs.indexOf('年度·非实时') >= 0);
+ok('美股卡不冒充实时(无纯「实时」标签)', buffettUs.indexOf('>实时</span>') < 0);
+ok('美股卡用年度快照样式类', buffettUs.indexOf('buffett-live-tag-annual') >= 0);
+ok('美股卡读数区含「2025 年度」', buffettUs.indexOf('2025 年度') >= 0);
+
 // ---- 5) 创新红利比（图形化：区域带 + 阈值线，与巴菲特同风格） ----
 const inv = win.__renderInnovationDividendCard();
 const r = win.__OBSERVE_DATA.current.ratio;

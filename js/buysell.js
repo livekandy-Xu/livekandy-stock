@@ -46,7 +46,7 @@ function bsDefaultSegments(symbol) {
 
 function bsLoadModel(symbol) {
   let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(bsStorageKey(symbol)) || 'null'); } catch (e) { saved = null; }
+  try { saved = JSON.parse(stateGet(bsStorageKey(symbol)) || 'null'); } catch (e) { saved = null; }
   if (saved && saved.segments && saved.segments.length) {
     // v1 → v2 schema 升级：v1 的时间列填的是"价值"，v2 改为"营收"，必须清空让用户重填
     if (saved.schemaVersion !== BS_SCHEMA_VERSION) {
@@ -62,7 +62,7 @@ function bsLoadModel(symbol) {
         if (!seg.notes) seg.notes = {};
       });
       saved.schemaVersion = BS_SCHEMA_VERSION;
-      try { localStorage.setItem(bsStorageKey(symbol), JSON.stringify(saved)); } catch (e) {}
+      try { stateSet(bsStorageKey(symbol), JSON.stringify(saved)); } catch (e) {}
     } else {
       // v2 → 兼容补字段（老 v2 数据可能缺 notes 等）
       saved.segments.forEach(function (seg) {
@@ -80,7 +80,7 @@ function bsSaveModel(symbol, model) {
   try {
     model.updatedAt = Date.now();
     model.schemaVersion = BS_SCHEMA_VERSION;
-    localStorage.setItem(bsStorageKey(symbol), JSON.stringify(model));
+    stateSet(bsStorageKey(symbol), JSON.stringify(model));
   } catch (e) { /* 存储不可用时静默跳过 */ }
 }
 

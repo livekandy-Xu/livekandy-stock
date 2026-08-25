@@ -148,6 +148,30 @@ function renderZoneLineChart(cfg) {
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" preserveAspectRatio="xMidYMid meet" class="buffett-chart-svg" data-pts="' + ptsAttr + '">' + svg + '</svg>';
 }
 
+// ============= 悬停 tooltip 内容渲染 =============
+// p.label/p.val/p.sub：旧三图（巴菲特A股/美股、创新红利比）原有三行结构，保持兼容。
+// p.rows = [[标签, 值, 可选样式类]]：多数值明细（如 K 线的开高低收 + 辅助线），样式类白名单化。
+function buffettTipHTML(p) {
+  if (!p) return '';
+  var html = '<div class="buffett-tip-label">' + escapeHTML(p.label) + '</div>' +
+    '<div class="buffett-tip-val">' + escapeHTML(p.val) + '</div>';
+  if (p.sub) html += '<div class="buffett-tip-sub">' + escapeHTML(p.sub) + '</div>';
+  var CLS_OK = { up: 1, down: 1, sep: 1, dim: 1 };
+  if (p.rows && p.rows.length) {
+    html += '<div class="buffett-tip-rows">';
+    for (var r = 0; r < p.rows.length; r++) {
+      var row = p.rows[r] || [];
+      var cls = CLS_OK[row[2]] ? (' buffett-tip-row-' + row[2]) : '';
+      html += '<div class="buffett-tip-row' + cls + '">' +
+        '<span>' + escapeHTML(String(row[0] == null ? '' : row[0])) + '</span>' +
+        '<b>' + escapeHTML(String(row[1] == null ? '—' : row[1])) + '</b>' +
+        '</div>';
+    }
+    html += '</div>';
+  }
+  return html;
+}
+
 // ============= 全局委托：鼠标悬停图表显示当时数值（含十字线 + 浮动 tooltip） =============
 // 三张图（A股/美股 巴菲特指数 + 创新红利比）共用 renderZoneLineChart，结构一致，故一处接管。
 (function wireBuffettHoverTip() {
@@ -174,9 +198,17 @@ function renderZoneLineChart(cfg) {
     return tip;
   }
   function parsePts(svg) {
-    try { return JSON.parse(svg.getAttribute('data-pts')); } catch (e) { return null; }
+    // 缓存到元素上：mousemove 高频触发，K 线图 data-pts 可达数十 KB，
+    // 每次重复 JSON.parse 会导致明显卡顿。卡片重渲染会生成新 svg 元素，缓存自动失效。
+    if (svg.__ptsCache !== undefined) return svg.__ptsCache;
+    try { svg.__ptsCache = JSON.parse(svg.getAttribute('data-pts')); } catch (e) { svg.__ptsCache = null; }
+    return svg.__ptsCache;
   }
+  let shown = false;
   function hideAll() {
+    // 鼠标在页面任何位置移动都会走到这里，加显隐标志避免每次都做三次全局查询
+    if (!shown) return;
+    shown = false;
     const cs = document.querySelectorAll('.buffett-crosshair');
     for (let i = 0; i < cs.length; i++) cs[i].style.display = 'none';
     const ds = document.querySelectorAll('.buffett-hover-dot');
@@ -188,7 +220,7 @@ function renderZoneLineChart(cfg) {
     const svg = (e.target && e.target.nodeType === 1) ? chartOf(e.target) : null;
     if (!svg) { hideAll(); return; }
     const pts = parsePts(svg);
-    if (!pts || !pts.length) return;
+    if (!pts || !pts.length) { hideAll(); return; }
     const rect = svg.getBoundingClientRect();
     if (!rect.width) return;
     const W = 680, Hh = 320;
@@ -203,12 +235,11 @@ function renderZoneLineChart(cfg) {
     const dot = svg.querySelector('.buffett-hover-dot');
     if (cross) { cross.setAttribute('x1', p.xb); cross.setAttribute('x2', p.xb); cross.style.display = ''; }
     if (dot) { dot.setAttribute('cx', p.xb); dot.setAttribute('cy', p.yb); dot.style.display = ''; }
+    shown = true;
     const tip = ensureTip(svg);
     if (tip) {
-      let html = '<div class="buffett-tip-label">' + escapeHTML(p.label) + '</div>' +
-        '<div class="buffett-tip-val">' + escapeHTML(p.val) + '</div>';
-      if (p.sub) html += '<div class="buffett-tip-sub">' + escapeHTML(p.sub) + '</div>';
-      tip.innerHTML = html;
+      tip.innerHTML = buffettTipHTML(p);
+      tip.className = 'buffett-tip' + ((p.rows && p.rows.length) ? ' buffett-tip-rich' : '');
       tip.style.display = '';
       const wrap = svg.parentNode;
       const px = (svg.offsetLeft || 0) + p.xb / W * rect.width;
@@ -246,10 +277,13 @@ function renderBuffettCard(d) {
   const gdpD = (gdp || []).slice();
   let curIdx = -1;
   if (cur && cur.ratio != null) {
-    curIdx = yearsD.length;
-    yearsD.push('当前');
-    ratioD.push(cur.ratio);
-    gdpD.push(cur.gdp != null ? cur.gdp : (gdpD.length ? gdpD[gdpD.length - 1] : null));
+    // chartPoint=false：当前读数即最新年度点（如美股 2025），不向图表追加重复点
+    if (cur.chartPoint !== false) {
+      curIdx = yearsD.length;
+      yearsD.push(cur.label || '当前');
+      ratioD.push(cur.ratio);
+      gdpD.push(cur.gdp != null ? cur.gdp : (gdpD.length ? gdpD[gdpD.length - 1] : null));
+    }
   }
 
   const unit = meta.unit || '万亿';
@@ -286,10 +320,14 @@ function renderBuffettCard(d) {
 
   let html = '';
   html += '<div class="buffett-head">';
+  const liveTag = (cur && cur.ratio != null)
+    ? (cur.realtime === false
+        ? ' · <span class="buffett-live-tag buffett-live-tag-annual">年度·非实时</span>'
+        : ' · <span class="buffett-live-tag">实时</span>')
+    : '';
   html += '<div class="buffett-current">' +
     '<div class="buffett-current-val">' + dispVal.toFixed(1) + '%</div>' +
-    '<div class="buffett-current-sub">' + escapeHTML(dispYear) + ' · ' + escapeHTML(dispZone.label || '') +
-      (cur && cur.ratio != null ? ' · <span class="buffett-live-tag">实时</span>' : '') + '</div>' +
+    '<div class="buffett-current-sub">' + escapeHTML(dispYear) + ' · ' + escapeHTML(dispZone.label || '') + liveTag + '</div>' +
     '</div>';
   html += '<div class="buffett-meta">' +
     (dispMc != null ? '<div class="buffett-meta-row"><span>' + escapeHTML(meta.mcapLabel || '估算总市值') + '</span><b>≈' + dispMc + ' ' + escapeHTML(unit) + '</b></div>' : '') +
@@ -323,6 +361,9 @@ function renderBuffettCard(d) {
   if (meta.note) {
     html += '<div class="policy-disclaimer buffett-note">' + escapeHTML(meta.note) + '</div>';
   }
+  html += '<div class="src-note">数据来源：<b>总市值 / GDP 年度序列（2011–' + escapeHTML(String(lastYear)) + '）</b>来自公开数据整理样本（<code>buffett_data.js</code> / <code>buffett_us_data.js</code>，雪球 / Longtermtrends 等逐年披露，非实时）；当前实时值由 <code>/api/fetch_observe</code> 覆盖（点观察指标页「🔄 刷新数据」）。' +
+    '<div class="mod-refresh-row"><button class="mod-refresh-btn" onclick="refreshModule(\'buffett\', \'\', \'\', this)">🔄 刷新年度序列</button>' +
+    '<span class="mod-refresh-hint">后端 /api/fetch_buffett（重整理总市值/GDP 年度序列并落 MySQL buffett_indicator）</span></div></div>';
   return html;
 }
 

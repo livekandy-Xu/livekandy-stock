@@ -68,7 +68,7 @@ function rnLinkLabel(url) {
 // 兼容：若历史上被写成扁平数组，按元素 symbol 字段归组。
 function rnLoadStore() {
   try {
-    const raw = localStorage.getItem(RN_STORE_KEY);
+    const raw = stateGet(RN_STORE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return {};
@@ -100,7 +100,7 @@ function saveReportNotes(symbol, arr) {
   try {
     const store = rnLoadStore();
     store[symbol] = Array.isArray(arr) ? arr : [];
-    localStorage.setItem(RN_STORE_KEY, JSON.stringify(store));
+    stateSet(RN_STORE_KEY, JSON.stringify(store));
     return true;
   } catch (e) {
     return false;

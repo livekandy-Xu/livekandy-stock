@@ -1,11 +1,11 @@
 // ============= SOTP VALUATION (分部估值) =============
 function loadCustomSegments(symbol) {
-  const raw = localStorage.getItem('stockinsight_sotp_custom_' + symbol) || '[]';
+  const raw = stateGet('stockinsight_sotp_custom_' + symbol) || '[]';
   try { return JSON.parse(raw); } catch(e) { return []; }
 }
 
 function saveCustomSegments(symbol, segments) {
-  localStorage.setItem('stockinsight_sotp_custom_' + symbol, JSON.stringify(segments));
+  stateSet('stockinsight_sotp_custom_' + symbol, JSON.stringify(segments));
 }
 
 function updateSOTP(s) {
@@ -67,9 +67,9 @@ function updateSOTP(s) {
     const profitMarginPct = (seg.profit_margin || 0) * 100;
     const ratioPct = (seg.ratio || 0) * 100;
     
-    // Load saved PE from localStorage
+    // Load saved PE from state store
     const storageKey = 'stockinsight_sotp_pe_' + s.symbol + '_' + encodeURIComponent(seg.name);
-    const savedPE = localStorage.getItem(storageKey);
+    const savedPE = stateGet(storageKey);
     const defaultPE = seg.profit > 0 ? 15 : 0;
     const currentPE = savedPE ? parseFloat(savedPE) : defaultPE;
     
@@ -257,7 +257,7 @@ function updateSOTPPE(inputEl) {
   if (isNaN(v) || v < 0) return;
   
   const storageKey = 'stockinsight_sotp_pe_' + symbol + '_' + segEncoded;
-  localStorage.setItem(storageKey, v);
+  stateSet(storageKey, v);
   
   const s = allStocks.find(x => x.id === sid);
   if (s) updateSOTP(s);

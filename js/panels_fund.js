@@ -19,64 +19,85 @@ function renderFundamentalPanel(s) {
 
   el.innerHTML =
     renderSectionNav('fundNav', FUND_NAV_ITEMS) +
-    '<div class="section-title">基本面</div>' +
-    renderAssessmentGauge(fass.score, fass.label, fass.detail, '基本面评估') +
-    // ① 公司概况与估值
+    '<div class="section-title">基本面' +
+      '<span class="section-title-actions">' +
+        '<button class="mod-refresh-btn" onclick="refreshModule(\'financials\', \'' + s.symbol + '\', \'' + opEsc((s && s.name) || '') + '\', this)">🔄 刷新财报类数据</button>' +
+        '<span class="mod-refresh-hint">后端 /api/fetch_financials（新浪单季利润表+东财现金流·全量重抓）</span>' +
+      '</span>' +
+    '</div>' +
+    // ⑧ 基本面评估 · 综合评价（非投资建议）合并为同一评估区（按用户要求合并）
+    '<div class="fund-seg" id="fundVerdict">' +
+      '<div class="fund-seg-h"><span class="fund-seg-n">⑧</span>基本面评估 · 综合评价（非投资建议）</div>' +
+      renderAssessmentGauge(fass.score, fass.label, fass.detail, '基本面评估') +
+      renderFundVerdict(s, fass, six) +
+    '</div>' +
+    // ① 公司概况与估值（含 预期市盈率·倒推 + 盈利一致预期）
     '<div class="fund-seg" id="fundOverview">' +
       '<div class="fund-seg-h"><span class="fund-seg-n">①</span>公司概况与估值</div>' +
       renderFundOverviewCard(s) +
-      '<div class="panel-card" id="fundForwardPE"><div class="panel-card-title">预期市盈率 · 倒推</div>' + forwardPEHTML + '</div>' +
+      '<div class="panel-card" id="fundForwardPE"><div class="panel-card-title">预期市盈率 · 倒推</div>' + forwardPEHTML +
+        '<div class="mod-refresh-row">' +
+          '<button class="mod-refresh-btn" onclick="refreshModule(\'analyst\', \'' + s.symbol + '\', \'' + opEsc((s && s.name) || '') + '\', this)">🔄 刷新分析师预期</button>' +
+          '<span class="mod-refresh-hint">后端 /api/fetch_analyst_forecast（A股同花顺/港股经济通一致预期净利润增速·增量重抓）</span>' +
+        '</div>' +
+      '</div>' +
+      // ③ 盈利一致预期 放到「预期市盈率 · 倒推」下面
+      '<div id="consensusBox" class="section-box" style="margin-bottom:12px"></div>' +
       dividendHTML +
     '</div>' +
-    // ② 近四季营收 / 净利润 / 毛利率（年度 3 年趋势 + 近四季单季）
+    // ② 近四季营收 / 净利润 / 毛利率（含 国内外占比 / FCF / 财报跟踪 / 财报体检 / 关键财务指标 / 财报原文）
       '<div class="fund-seg" id="fundTrend">' +
       '<div class="fund-seg-h"><span class="fund-seg-n">②</span>近四季营收 / 净利润 / 毛利率</div>' +
       renderFinancialTrendCard(s, cur, isHK) +
-      renderRegionSplitCard(s, cur) +
-      renderQuarterlyCard(s) +
+      (function(){ try { return renderRegionSplitCard(s, cur); } catch(e){ return '<div class="panel-card" id="fundRegion"><div class="panel-card-title">营收 · 国内 vs 海外占比</div><div class="placeholder-empty">渲染出错: ' + (e.message||e) + '</div></div>'; } })() +
+      // ① 自由现金流 FCF（年报 · 亿元）放到「近5年营收/利润 · 国内 vs 海外占比」下面
       '<div id="freeCashFlowBox" class="section-box" style="margin-bottom:12px"></div>' +
+      renderQuarterlyCard(s) +
+      // ③ 财报体检（BEAT/MISS）在 财报原文 上方；年报原文入口已独立归集至底部财报原文
+      '<div id="earningsCheckBox" class="section-box" style="margin-bottom:12px"></div>' +
+      // ④ 关键财务指标（毛利率 / ROE / 负债率 …）放到 财报体检 下面
+      '<div id="fundMetrics" style="margin-bottom:12px">' +
+        renderProfitQualityCard(s, cur, isHK) +
+        financialsHTML +
+      '</div>' +
+      '<div id="fundFilingsBox" class="section-box" style="margin-bottom:12px"></div>' +
     '</div>' +
-    // ③ 关键财务指标（毛利率 / ROE / 负债率 …）
-    '<div class="fund-seg" id="fundMetrics">' +
-      '<div class="fund-seg-h"><span class="fund-seg-n">③</span>关键财务指标（毛利率 / ROE / 负债率 …）</div>' +
-      renderProfitQualityCard(s, cur, isHK) +
-      financialsHTML +
-    '</div>' +
-    // ④ 同业对比与行业赛道（原⑤；「行情与 52 周区间」已迁至技术面 Tab）
+    // ⑤ 同业对比与行业赛道（行业赛道 / 行业景气 / 同业对比 / 政策分析）
     '<div class="fund-seg" id="fundIndustry">' +
-      '<div class="fund-seg-h"><span class="fund-seg-n">④</span>同业对比与行业赛道</div>' +
+      '<div class="fund-seg-h"><span class="fund-seg-n">⑤</span>同业对比与行业赛道</div>' +
       renderIndustryCard(s) +
-      renderPolicyPlaceholder(s) +
       '<div id="industryTrendBox" class="section-box" style="margin-bottom:12px"></div>' +
+      // ⑪ 同业对比（样本分位）放到 政策分析 上面
+      '<div id="peerCompareBox" class="section-box" style="margin-bottom:12px"></div>' +
+      // 政策分析 放到 行业赛道 & 景气 下面
+      renderPolicyPlaceholder(s) +
     '</div>' +
-    // ⑤ 投资亮点与风险（原⑥）
+    // ⑦ 投资亮点与风险
     '<div class="fund-seg" id="fundHighRisk">' +
-      '<div class="fund-seg-h"><span class="fund-seg-n">⑤</span>投资亮点与风险</div>' +
+      '<div class="fund-seg-h"><span class="fund-seg-n">⑦</span>投资亮点与风险</div>' +
       renderFundHighlightsRisks(s, six) +
     '</div>' +
-    // ⑥ 综合评价（非投资建议，原⑦）
-    '<div class="fund-seg" id="fundVerdict">' +
-      '<div class="fund-seg-h"><span class="fund-seg-n">⑥</span>综合评价（非投资建议）</div>' +
-      renderFundVerdict(s, fass, six) +
-    '</div>' +
-    // ⑦ 深度研究融合模块（原⑧；原买卖测算中的研究模块，已归位至基本面，去重每模块仅一份）
+    // ⑨ 深度研究（商业模式 / 卖方；同业对比与一致预期已按用户要求移出本段）
     '<div class="fund-seg" id="fundDeep">' +
-      '<div class="fund-seg-h"><span class="fund-seg-n">⑦</span>深度研究（商业模式 / 财报体检 / 同业 / 一致预期 / 卖方）</div>' +
+      '<div class="fund-seg-h"><span class="fund-seg-n">⑨</span>深度研究（商业模式 / 卖方）</div>' +
       '<div id="bizModelBox" class="section-box" style="margin-bottom:12px"></div>' +
-      '<div id="earningsCheckBox" class="section-box" style="margin-bottom:12px"></div>' +
-      '<div id="peerCompareBox" class="section-box" style="margin-bottom:12px"></div>' +
-      '<div id="consensusBox" class="section-box" style="margin-bottom:12px"></div>' +
       '<div id="sellsideBox" class="section-box" style="margin-bottom:12px"></div>' +
     '</div>' +
-    // ⑧ 财报&研报点评（用户自填：链接 + 核心观点 + 关联财报 + 自动记录时间）
+    // ⑫ 财报&研报点评（用户自填：链接 + 核心观点 + 关联财报 + 自动记录时间）
     '<div class="fund-seg" id="fundReportNotes">' +
-      '<div class="fund-seg-h"><span class="fund-seg-n">⑧</span>财报&amp;研报点评</div>' +
+      '<div class="fund-seg-h"><span class="fund-seg-n">⑫</span>财报&amp;研报点评</div>' +
       '<div id="reportNotesBox" class="section-box" style="margin-bottom:12px"></div>' +
     '</div>';
   rsRenderSubset(s, FUND_MODULES);
   // 自由现金流图：独立于 rsRenderSubset（不在 FUND_MODULES 内），此处填充 segment ② 容器
   var fcfEl = document.getElementById('freeCashFlowBox');
   if (fcfEl) fcfEl.innerHTML = renderFreeCashFlowCard(s);
+  // 段⑨ 卖方研究卡：渲染真实卖方研报（RESEARCH_REPORTS），无数据时诚实占位
+  var ssEl = document.getElementById('sellsideBox');
+  if (ssEl) ssEl.innerHTML = (typeof renderSellsideCard === 'function') ? renderSellsideCard(s) : '';
+  // 财报原文（年报/季报）源链接：异步回填，data_server 未启动时诚实降级
+  var ffEl = document.getElementById('fundFilingsBox');
+  if (ffEl) loadFundFilings(s);
   // 段⑧ 财报&研报点评：模块自管内容 + 事件（report_notes.js），填充 #reportNotesBox
   if (typeof renderReportNotes === 'function') renderReportNotes(s);
   initDetailNavSpy('fundNav', FUND_NAV_ITEMS);
@@ -84,6 +105,8 @@ function renderFundamentalPanel(s) {
   noteDecorateDetailTab('fund');
   // 板块说明：在基本面各卡片标题注入「📖 说明」入口（与写笔记并排）
   decorateSectionExplainDetailTab('fund');
+  // 数据说明（R3）：在基本面各卡片标题注入「📊 数据说明」入口（与「📖 说明」并列双按钮）
+  if (typeof decorateDataRigorDetailTab === 'function') decorateDataRigorDetailTab('fund');
 }
 
 // 段① 公司概况（真实）：名称/代码/市场/行业阶段/主营业务 + 已溯源行业锚点
@@ -150,8 +173,11 @@ function buildDisclosureLink(symbol) {
   };
 }
 
-// T5 全局状态：财报对比卡 数值/同比 切换 + 重渲染用股票映射
-var _qtrackMode = 'value';          // 'value' | 'yoy'
+// T5 全局状态：财报对比卡 数值/增速 切换 + 增速口径（同比/环比）+ 重渲染用股票映射
+var _qtrackMode = 'value';          // 'value'（数值 + 小字增速） | 'yoy'（只看增速百分比）
+// 增速口径：'yoy' = 同比（本期单季 vs 去年同季单季）；'qoq' = 环比（本期单季 vs 上一季单季）
+// 仅影响当前视图，不持久化；整页刷新后回到默认「同比」，同一会话内 SPA 切股沿用当前口径。
+var _qtrackBasis = 'yoy';           // 'yoy' | 'qoq'
 var _qtrackStockMap = {};           // symbol -> stock（供切换时重渲染）
 
 // T04 取数收口：离线单季列表统一由 L0 hxFacts(symbol).quarters 供给（排序 + {meta,bySymbol}/直挂数组
@@ -260,12 +286,28 @@ function _qtrackNarr(sym) {
   return html;
 }
 
-// 数值/同比 切换并重渲染卡片（仅替换 #fundQuarterlyTrack，避免整面板重绘）
-function qtrackToggleMode(sym) {
-  _qtrackMode = (_qtrackMode === 'value') ? 'yoy' : 'value';
+// 局部重渲染：仅替换 #fundQuarterlyTrack，避免整面板重绘。
+// 找不到卡片容器或未登记 stock 时静默返回（不抛错、不破坏页面）。
+function qtrackRerender(sym) {
   var st = _qtrackStockMap[sym];
   var host = document.getElementById('fundQuarterlyTrack');
-  if (st && host) host.outerHTML = renderQuarterlyTrackCard(st);
+  if (st && host) {
+    host.outerHTML = renderQuarterlyTrackCard(st);
+  }
+}
+
+// 数值/只看增速 切换并重渲染卡片
+function qtrackToggleMode(sym) {
+  _qtrackMode = (_qtrackMode === 'value') ? 'yoy' : 'value';
+  qtrackRerender(sym);
+}
+
+// 增速口径切换（同比 / 环比）。单选语义：重复点击当前项为幂等空操作。
+function qtrackSetBasis(sym, basis) {
+  var next = (basis === 'qoq') ? 'qoq' : 'yoy';
+  if (next === _qtrackBasis) return;
+  _qtrackBasis = next;
+  qtrackRerender(sym);
 }
 
 // ============= 单季差分（数据诚实性 · 方案 2） =============
@@ -282,6 +324,23 @@ function qtrackToggleMode(sym) {
 
 // 累计口径下「同年前一期」的 MMDD 映射；仅这 4 个 MMDD 为规范报告期
 var QTRACK_PREV_MMDD = { '0630': '0331', '0930': '0630', '1231': '0930' };
+
+// 环比用「时间轴上的上一个报告期」映射（跨年：Q1 的上一季是去年 Q4）
+var QTRACK_PREV_QUARTER_MMDD = { '0331': '1231', '0630': '0331', '0930': '0630', '1231': '0930' };
+
+// 由报告期推出「上一季报告期」（YYYYMMDD）。非规范 MMDD / 非法年份 → 返回 ''（调用方显示「—」）。
+//   20260630 → 20260331 ；20260331 → 20251231
+function qtrackPrevQuarterPeriod(period) {
+  var p = (period == null) ? '' : String(period);
+  if (p.length !== 8) return '';
+  var mmdd = p.slice(4, 8);
+  var prevMMDD = QTRACK_PREV_QUARTER_MMDD[mmdd];
+  if (!prevMMDD) return '';
+  var year = parseInt(p.slice(0, 4), 10);
+  if (!isFinite(year)) return '';
+  var prevYear = (mmdd === '0331') ? (year - 1) : year;   // Q1 的上一季跨年回退
+  return String(prevYear) + prevMMDD;
+}
 
 // 安全取数：null / '' / NaN / 非有限值 → null
 function qtrackNum(v) {
@@ -317,14 +376,29 @@ function qtrackSub(curV, prevV) {
   return Math.round((curV - prevV) * 1e6) / 1e6;
 }
 
-// 取某报告期的「单季四项 + 营收/净利单季值」；不可得的项为 null。
-// 返回 { revenue, netProfit, opCF, invCF, finCF }
+// 取某报告期的「单季五项 + 营收/净利单季值」；不可得的项为 null。
+// 返回 { revenue, netProfit, opCF, invCF, finCF, fcf }
+// fcf = 自由现金流 = 经营活动现金流量净额 − 资本开支；按累计值差分得到单季值。
 function qtrackSingleOf(idx, period) {
-  var out = { revenue: null, netProfit: null, opCF: null, invCF: null, finCF: null };
+  var out = { revenue: null, netProfit: null, opCF: null, invCF: null, finCF: null, fcf: null };
   var p = (period == null) ? '' : String(period);
   if (p.length !== 8) return out;                       // 非 YYYYMMDD → 不可判口径
   var cur = idx[p];
   if (!cur) return out;
+
+  // preSingle：该行已是预差分的真实单季值（如阿里 09988.HK，财年非自然年，
+  // 由 fetch_westock.py 在 Python 端按财年组内差分得到）。见标志直接取存储值，
+  // 禁止再走日历季度差分（否则会把单季值当累计值二次差分，得出错误数字）。
+  if (cur.preSingle === true) {
+    out.revenue = qtrackNum(cur.revenue_yi);
+    out.netProfit = qtrackNetProfitRaw(cur);
+    out.opCF = qtrackNum(cur.net_cash_flow_operate_yi);
+    out.invCF = qtrackNum(cur.net_cash_flow_invest_yi);
+    out.finCF = qtrackNum(cur.net_cash_flow_finance_yi);
+    out.fcf = qtrackNum(cur.free_cash_flow_yi);
+    return out;
+  }
+
   var mmdd = p.slice(4, 8);
 
   // Q1：累计值本身即单季值
@@ -334,6 +408,7 @@ function qtrackSingleOf(idx, period) {
     out.opCF = qtrackNum(cur.net_cash_flow_operate_yi);
     out.invCF = qtrackNum(cur.net_cash_flow_invest_yi);
     out.finCF = qtrackNum(cur.net_cash_flow_finance_yi);
+    out.fcf = qtrackNum(cur.free_cash_flow_yi);
     return out;
   }
 
@@ -347,10 +422,12 @@ function qtrackSingleOf(idx, period) {
   out.opCF = qtrackSub(qtrackNum(cur.net_cash_flow_operate_yi), qtrackNum(prev.net_cash_flow_operate_yi));
   out.invCF = qtrackSub(qtrackNum(cur.net_cash_flow_invest_yi), qtrackNum(prev.net_cash_flow_invest_yi));
   out.finCF = qtrackSub(qtrackNum(cur.net_cash_flow_finance_yi), qtrackNum(prev.net_cash_flow_finance_yi));
+  out.fcf = qtrackSub(qtrackNum(cur.free_cash_flow_yi), qtrackNum(prev.free_cash_flow_yi));
   return out;
 }
 
-// 单季同比：(本期单季 − 去年同季单季) / |去年同季单季| × 100
+// 单季增速：(本期单季 − 基期单季) / |基期单季| × 100
+// 同比取基期 = 去年同季单季；环比取基期 = 上一季单季（qtrackPrevQuarterPeriod）。两者公式同构，共用本函数。
 // 基数缺失 → null；基数为 0 → null（除零）；基数为负 → null
 //   （亏损基数下的"增长率"符号会反转、量级失真，属于误导性数字，按诚实红线显式标「—」）
 function qtrackYoyPct(curV, prevV) {
@@ -361,11 +438,14 @@ function qtrackYoyPct(curV, prevV) {
 }
 
 // 由累计 YTD 值差分出真实单季值。rows = 该 sym 全量降序数组，targetPeriod 如 '20260630'。
-// 返回 { revenue, netProfit, opCF, invCF, finCF, revYoy, npYoy }（任一不可得为 null，永不抛异常）
+// 返回 { revenue, netProfit, opCF, invCF, finCF, fcf, revYoy, npYoy, revQoq, npQoq }
+//   revYoy/npYoy = 单季同比（vs 去年同季单季）；revQoq/npQoq = 单季环比（vs 上一季单季）
+//   fcf = 自由现金流单季值（经营现金流 − 资本开支）
+// 任一不可得为 null（展示「—」），永不抛异常。
 function qtrackDiffSingle(rows, targetPeriod) {
   var res = {
-    revenue: null, netProfit: null, opCF: null, invCF: null, finCF: null,
-    revYoy: null, npYoy: null
+    revenue: null, netProfit: null, opCF: null, invCF: null, finCF: null, fcf: null,
+    revYoy: null, npYoy: null, revQoq: null, npQoq: null
   };
   try {
     var p = (targetPeriod == null) ? '' : String(targetPeriod);
@@ -377,6 +457,7 @@ function qtrackDiffSingle(rows, targetPeriod) {
     res.opCF = cur.opCF;
     res.invCF = cur.invCF;
     res.finCF = cur.finCF;
+    res.fcf = cur.fcf;
 
     // 单季同比：去年同季（year-1 + 相同 MMDD）同样走差分
     var year = parseInt(p.slice(0, 4), 10);
@@ -384,6 +465,14 @@ function qtrackDiffSingle(rows, targetPeriod) {
     var prevSingle = qtrackSingleOf(idx, String(year - 1) + p.slice(4, 8));
     res.revYoy = qtrackYoyPct(cur.revenue, prevSingle.revenue);
     res.npYoy = qtrackYoyPct(cur.netProfit, prevSingle.netProfit);
+
+    // 单季环比：时间轴上一季（Q1 跨年回退到去年 Q4）同样走差分，口径与同比对齐（均为单季 vs 单季）
+    var prevQPeriod = qtrackPrevQuarterPeriod(p);
+    if (prevQPeriod) {
+      var prevQSingle = qtrackSingleOf(idx, prevQPeriod);
+      res.revQoq = qtrackYoyPct(cur.revenue, prevQSingle.revenue);
+      res.npQoq = qtrackYoyPct(cur.netProfit, prevQSingle.netProfit);
+    }
   } catch (e) {
     // 数据异常时退化为全 null（显示「—」），绝不抛错打断卡片渲染
     if (typeof console !== 'undefined' && console.warn) console.warn('qtrackDiffSingle 失败：', e);
@@ -394,13 +483,13 @@ function qtrackDiffSingle(rows, targetPeriod) {
 function renderQuarterlyTrackCard(s) {
   if (typeof QUARTERLY_FINANCIALS === 'undefined' || !QUARTERLY_FINANCIALS ||
       !QUARTERLY_FINANCIALS.bySymbol || !Array.isArray(QUARTERLY_FINANCIALS.bySymbol[s.symbol])) {
-    return '<div class="panel-card" id="fundQuarterlyTrack">' +
+    return '<div class="qtrack-inner-card" id="fundQuarterlyTrack">' +
       '<div class="panel-card-title">财报跟踪（单季）</div>' +
       fundGap(['quarters'], '运行 fetch_financials.py 抓取新浪单季利润表') + '</div>';
   }
   var rows = QUARTERLY_FINANCIALS.bySymbol[s.symbol];
   if (!rows.length) {
-    return '<div class="panel-card" id="fundQuarterlyTrack">' +
+    return '<div class="qtrack-inner-card" id="fundQuarterlyTrack">' +
       '<div class="panel-card-title">财报跟踪（单季）</div>' +
       fundGap(['quarters'], '该股票暂无新浪单季利润表数据') + '</div>';
   }
@@ -412,42 +501,41 @@ function renderQuarterlyTrackCard(s) {
   }
 
   var mode = _qtrackMode;
-  // 取最近最多 8 个报告期（降序），net_profit_yi 缺失时回退 profit_yi
-  var periods = rows.slice(0, 8);
+  var basis = (_qtrackBasis === 'qoq') ? 'qoq' : 'yoy';
+  var basisLabel = (basis === 'qoq') ? '环比' : '同比';
+  // 取最近最多 20 个报告期 = 5 年单季对比；按时间倒序展示（最新季度在左）。
+  // 源数据 comments 写降序但实际为升序，故显式 .slice().reverse() 保证 UI  newest-left。
+  var periods = rows.slice(0, 20).slice().reverse();
   var anyUnconfirmed = periods.some(function (r) { return r.unconfirmed; });
   var link = buildDisclosureLink(s.symbol);
 
-  function colCell(value, yoy) {
-    if (mode === 'yoy') return fmtPct(yoy);
+  // growth = 当前口径（同比 / 环比）下的增速百分比，null → 「—」
+  function colCell(value, growth) {
+    if (mode === 'yoy') return fmtPct(growth);
     var main = (value != null) ? fmtNum(value) : '—';
-    var sub = (yoy != null) ? ' <small class="' + yoyCls(yoy) + '">' + fmtPct(yoy) + '</small>' : '';
+    var sub = (growth != null) ? ' <small class="' + yoyCls(growth) + '">' + fmtPct(growth) + '</small>' : '';
     return main + sub;
   }
 
-  // 表头：报告期 + 每列一个官方下载链接（CNInfo/HKEX）+ 本地 .md 摘要下载按钮
+  // 表头：报告期（原文链接统一归集到底部 fundFilingsBox 列表，不再在表头注入）
   // #5 重构：div 布局改为真实 <table>（table-layout:fixed + colgroup），数值列右对齐、
   // 列宽固定、表头与数据列严格对齐，消除行间距/表头偏移错位。
-  // 注意：symbol 形如 002594.SZ、period 形如 2026Q1，均不含单引号，可直接嵌入 onclick 属性。
   var colgroup = '<colgroup><col class="qtrack-col-label2" />' +
     periods.map(function () { return '<col class="qtrack-col-period2" />'; }).join('') + '</colgroup>';
   var head = '<table class="qtrack-table2">' + colgroup +
     '<thead><tr class="qtrack-head2">' +
     '<th class="qtrack-rowlabel2">指标 \\ 报告期</th>' +
     periods.map(function (r) {
-      var mdBtn = '<button class="qtrack-dl qtrack-dl-md" type="button" title="下载该期摘要(.md)" ' +
-        'onclick="qtrackDownloadMD(\'' + s.symbol + '\',\'' + (r.period || '') + '\')">⬇</button>';
-      var dl = link.url
-        ? ' <a class="qtrack-dl" href="' + link.url + '" target="_blank" rel="noopener" title="下载该期财报（' + rtEsc(link.label) + '）">⤓</a>'
-        : '';
-      return '<th class="qtrack-col2">' + rtEsc(r.label || r.period || '—') + mdBtn + dl + '</th>';
+      return '<th class="qtrack-col2">' + rtEsc(r.label || r.period || '—') + '</th>';
     }).join('') + '</tr></thead><tbody>';
 
-  function metricRow(label, vals, yoys) {
+  // growths 传 null 表示该指标不展示增速（现金流 / 资产负债率），同比与环比口径下行为一致
+  function metricRow(label, vals, growths) {
     return '<tr class="qtrack-row2">' +
       '<td class="qtrack-rowlabel2">' + label + '</td>' +
       periods.map(function (r, i) {
         var v = vals[i];
-        var y = (yoys ? yoys[i] : null);
+        var y = (growths ? growths[i] : null);
         var cls = (y != null) ? (' ' + yoyCls(y)) : '';
         return '<td class="qtrack-col2' + cls + '">' + colCell(v, y) + '</td>';
       }).join('') + '</tr>';
@@ -459,21 +547,24 @@ function renderQuarterlyTrackCard(s) {
   var singles = periods.map(function (r) { return qtrackDiffSingle(rows, r.period); });
 
   var revVals = singles.map(function (q) { return q.revenue; });
-  var revYoy = singles.map(function (q) { return q.revYoy; });
+  // 增速按当前口径取用：同比 = vs 去年同季；环比 = vs 上一季（两者均为单季 vs 单季）
+  var revGrowth = singles.map(function (q) { return (basis === 'qoq') ? q.revQoq : q.revYoy; });
   var npVals = singles.map(function (q) { return q.netProfit; });
-  var npYoy = singles.map(function (q) { return q.npYoy; });
+  var npGrowth = singles.map(function (q) { return (basis === 'qoq') ? q.npQoq : q.npYoy; });
   var opVals = singles.map(function (q) { return q.opCF; });
   var invVals = singles.map(function (q) { return q.invCF; });
   var finVals = singles.map(function (q) { return q.finCF; });
+  var fcfVals = singles.map(function (q) { return q.fcf; });
   // 资产负债率是时点快照（存量指标），不可差分 → 保持原值
   var alrVals = periods.map(function (r) { return r.asset_liab_ratio != null ? r.asset_liab_ratio : null; });
 
   var body = '';
-  body += metricRow('营收(亿)', revVals, revYoy);
-  body += metricRow('净利润(亿)', npVals, npYoy);
+  body += metricRow('营收(亿)', revVals, revGrowth);
+  body += metricRow('净利润(亿)', npVals, npGrowth);
   body += metricRow('经营现金流(亿)', opVals, null);
   body += metricRow('投资现金流(亿)', invVals, null);
   body += metricRow('筹资现金流(亿)', finVals, null);
+  body += metricRow('自由现金流(亿)', fcfVals, null);
   body += metricRow('资产负债率(%)', alrVals, null);
 
   var linkHTML = link.url
@@ -484,20 +575,85 @@ function renderQuarterlyTrackCard(s) {
     : '';
   var narrHTML = _qtrackNarr(s.symbol);
 
-  return '<div class="panel-card" id="fundQuarterlyTrack">' +
+  // 年度对比子表：20 期单季 → 按年/财年聚合（年度 = 单季求和），与上面单季对比并列。
+  // 不完整年（单季起始/截止不齐）标注且不参与同比增速。
+  // 财年适配：行带 fy_end_mm（如阿里 0331，财年 3 月截止）时按财年归组，否则按自然年。
+  function fiscalYearOf(period, fyEndMM) {
+    var p = String(period), y = parseInt(p.slice(0, 4), 10), mmdd = p.slice(4, 8);
+    if (!fyEndMM) return String(y);
+    return (mmdd <= fyEndMM) ? String(y) : String(y + 1);
+  }
+  var isFiscal = periods.some(function (r) { return r.fy_end_mm; });
+  var repFyEnd = (periods.find(function (r) { return r.fy_end_mm; }) || {}).fy_end_mm || '0331';
+  var STD4 = ['0331', '0630', '0930', '1231'];
+  var yAgg = {};
+  singles.forEach(function (q, i) {
+    var fyEnd = periods[i].fy_end_mm;
+    var yr = fyEnd ? fiscalYearOf(periods[i].period, fyEnd) : String(periods[i].period).slice(0, 4);
+    if (!yAgg[yr]) yAgg[yr] = { rev: 0, prof: 0, mm: [] };
+    if (q.revenue != null) yAgg[yr].rev += q.revenue;
+    if (q.netProfit != null) yAgg[yr].prof += q.netProfit;
+    yAgg[yr].mm.push(String(periods[i].period).slice(4, 8));
+  });
+  var agYrs = Object.keys(yAgg).sort();
+  var agComplete = {};
+  agYrs.forEach(function (yr) { agComplete[yr] = STD4.every(function (m) { return yAgg[yr].mm.indexOf(m) >= 0; }); });
+  var agPrev = {};
+  agYrs.forEach(function (yr) {
+    var py = String(+yr - 1);
+    agPrev[yr] = (agComplete[yr] && agComplete[py] && yAgg[py]) ? yAgg[py] : null;
+  });
+  var annualTbl = '<div class="qtrack-annual"><div class="qtrack-annual-h">' + (isFiscal ? '财年对比' : '年度对比') + '（单季求和 · ' + agYrs.length + (isFiscal ? ' 财年' : ' 年') + '）</div>' +
+    '<div class="ft-table"><div class="ft-th"><span>年度</span><span>营收(亿)</span><span>营收YoY</span><span>净利润(亿)</span><span>净利YoY</span></div>';
+  agYrs.forEach(function (yr) {
+    var o = yAgg[yr], rY = null, pY = null, pc = agPrev[yr];
+    if (pc) {
+      if (pc.rev) rY = (o.rev - pc.rev) / Math.abs(pc.rev) * 100;
+      if (pc.prof) pY = (o.prof - pc.prof) / Math.abs(pc.prof) * 100;
+    }
+    var tag = agComplete[yr] ? '' : ' <small class="ft-partial">(不完整年)</small>';
+    annualTbl += '<div class="ft-tr">' +
+      '<span class="ft-td-yr">' + yr + tag + '</span>' +
+      '<span>' + fmtNum(o.rev) + '</span>' +
+      '<span class="' + yoyCls(rY) + '">' + (rY == null ? '—' : (rY >= 0 ? '+' : '') + rY.toFixed(1) + '%') + '</span>' +
+      '<span>' + fmtNum(o.prof) + '</span>' +
+      '<span class="' + yoyCls(pY) + '">' + (pY == null ? '—' : (pY >= 0 ? '+' : '') + pY.toFixed(1) + '%') + '</span>' +
+    '</div>';
+  });
+  annualTbl += '</div></div>';
+
+  return '<div class="qtrack-inner-card" id="fundQuarterlyTrack">' +
     '<div class="panel-card-title">财报跟踪（单季）<span class="src-tag">新浪单季利润表</span>' +
+      // 增速口径切换（单选）：同比（vs 去年同季） / 环比（vs 上一季），默认同比（_qtrackBasis）
+      '<span class="qtrack-basis" role="group" aria-label="增速口径">' +
+        '<button type="button" class="qtrack-basis-btn' + (basis === 'yoy' ? ' active' : '') + '" ' +
+          'onclick="qtrackSetBasis(\'' + rtEsc(s.symbol) + '\',\'yoy\')">同比</button>' +
+        '<button type="button" class="qtrack-basis-btn' + (basis === 'qoq' ? ' active' : '') + '" ' +
+          'onclick="qtrackSetBasis(\'' + rtEsc(s.symbol) + '\',\'qoq\')">环比</button>' +
+      '</span>' +
+      // 数值 / 只看增速 切换（保留原交互）
       '<button class="qtrack-toggle" onclick="qtrackToggleMode(\'' + rtEsc(s.symbol) + '\')">' +
-      (mode === 'yoy' ? '数值' : '同比') + '</button></div>' +
+      (mode === 'yoy' ? '数值' : '增速') + '</button></div>' +
+    '<div class="qtrack-caliber-note">列序：最新季度在左。口径：单季值由累计 YTD 利润表差分还原（Q2=H1−Q1、Q3=前三季−H1、Q4=全年−前三季）；资产负债率为时点快照、不差分；差分所需的相邻报告期/去年同季缺失时显示「—」，不以累计值冒充单季。当前增速口径：' + basisLabel + '。</div>' +
     '<div class="qtrack-scroll">' + head + body + '</tbody></table></div>' +
     (narrHTML ? narrHTML : '') +
+    annualTbl +
     '<div class="qtrack-foot">' + linkHTML + '</div>' +
     unconfirmedHTML +
-    '<div class="src-note">数据来源：<b>新浪单季利润表 + 官方披露（CNInfo/HKEX）</b> · 同比=同季上一年；' +
-    '单季营收/净利/现金流 = 累计值差分得出（Q2=H1−Q1、Q3=前三季−H1、Q4=全年−前三季），' +
-    '资产负债率为时点快照、不差分（原始值）；差分所需的同年前一期或去年同季缺失时显示「—」，不以累计值冒充单季。' +
-    '现金流/负债率缺失时显示「—」（港股源未稳定提供）。' + fundQuarterProvTag(s.symbol, '最新一期：') + '</div>' +
+    '<div class="src-note">数据来源：<b>新浪单季利润表（营收/净利润）+ akshare 东财现金流量表（经营/投资/筹资现金流 · 自由现金流）</b>；原始定期报告归集于底部「财报原文 · 巨潮 CNInfo（A股）/ 港交所 HKEX（港股）法定披露」。 · ' +
+    (basis === 'qoq'
+      ? '环比=本季单季 vs 上一季单季（26Q2↔26Q1、26Q1↔25Q4…）；'
+      : '同比=同季上一年（本季单季 vs 去年同季单季）；') +
+    '现金流/负债率缺失时显示「—」（港股源未稳定提供）。' +
+    (isFiscal
+      ? '⚠️ ' + rtEsc(s.symbol) + ' 财年非自然年（财年末 ' + repFyEnd + '），单季由累计值按财年组内差分得出（腾讯自选股 WeStock），年度对比按财年归组；货币为港元(HKD)，单位：亿港元。'
+      : '') +
+    fundQuarterProvTag(s.symbol, '最新一期：') + '</div>' +
     '</div>';
 }
+
+// 注：fundQuarterlyTrack 内层不再用 .panel-card，避免 section_explain / data_rigor 重复注入；
+// 说明与数据说明按钮由外层 fundQuarterly 统一挂载，标题控制（同比/环比/增速）保留在内部。
 
 // T14.2b 财报本地 .md 摘要下载。
 // 参数：symbol（如 002594.SZ）、period（如 2026Q1）。函数按 symbol+period 从
@@ -533,8 +689,8 @@ function qtrackDownloadMD(symbol, period) {
 
   var md = '';
   md += '# ' + name + '（' + symbol + '）财报摘要 · ' + (row.label || row.period || period) + '\n\n';
-  md += '> 数据来源：新浪单季利润表（本地快照，非实时）\n';
-  md += '> 口径：营收/净利/现金流为**单季值**，由累计值差分得出（Q2=H1−Q1、Q3=前三季−H1、Q4=全年−前三季）；\n';
+  md += '> 数据来源：' + (row.preSingle ? '腾讯自选股 WeStock（财年口径单季，已预差分，港币）' : '新浪单季利润表') + '（本地快照，非实时）\n';
+  md += '> 口径：营收/净利/现金流为**单季值**' + (row.preSingle ? '（财年口径，由腾讯自选股 WeStock 按财年组内差分得出，货币 HKD）' : '（由累计值差分得出：Q2=H1−Q1、Q3=前三季−H1、Q4=全年−前三季）') + '；\n';
   md += '> 同比=同季上一年（单季 vs 单季）；资产负债率为时点快照、不差分。差分所需相邻期缺失时标「—」。\n\n';
   md += '| 指标 | 数值 |\n';
   md += '| --- | --- |\n';
@@ -581,10 +737,19 @@ function renderQuarterlyCard(s) {
         '<div class="panel-card-title">近四季财报跟踪（新浪单季利润表）</div>' +
         renderQuarterlyTrackCard(s) + '</div>';
     }
+    // 对已知被数据源明确跳过的港股（财年非自然年等），给出具体原因，避免用户误以为“没数据就是 bug”。
+    const skipped = (typeof QUARTERLY_FINANCIALS !== 'undefined' && QUARTERLY_FINANCIALS &&
+                     QUARTERLY_FINANCIALS.meta && QUARTERLY_FINANCIALS.meta.hkQuarterly &&
+                     Array.isArray(QUARTERLY_FINANCIALS.meta.hkQuarterly.skipped))
+      ? QUARTERLY_FINANCIALS.meta.hkQuarterly.skipped.find(function (x) { return x.symbol === s.symbol; })
+      : null;
+    const skipReason = skipped
+      ? '该港股被单季数据源明确跳过：' + (skipped.reason || '暂无兼容口径') + '。'
+      : '当前样本未接入季报真实数据，接入后自动渲染「营收柱 + 净利线 + 毛利率折线」组合图，绝不编造占位数字。';
     return '<div class="panel-card" id="fundQuarterly">' +
       '<div class="panel-card-title">近四季营收 / 净利润 / 毛利率</div>' +
       '<div class="placeholder-empty">近四季单季财报（交易所季报）· 待接入</div>' +
-      '<div class="note">当前样本未接入季报真实数据，接入后自动渲染「营收柱 + 净利线 + 毛利率折线」组合图，绝不编造占位数字。</div></div>';
+      '<div class="note">' + skipReason + '</div></div>';
   }
   const labels = q.labels, rev = q.revenue, prof = q.profit, gm = q.gross_margin, nm = q.net_margin;
   const maxRev = Math.max.apply(null, rev.filter(function (v) { return v != null; })) || 1;
@@ -650,32 +815,182 @@ function renderQuarterlyCard(s) {
     svg + legend + tbl + src;
 }
 
-// 段②b 自由现金流（FCF）曲线图：按年报展示近几年自由现金流（亿元）。
-// 口径：FCF = 经营活动现金流量净额 − 资本开支(capex)。数据源 QUARTERLY_FINANCIALS（新浪单季，
-// 取年报期 period 末 4 位 == '1231'）。数据缺失时诚实降级，绝不编造。
+// 段②b 自由现金流（FCF）图：优先按「单季」展示近 5 年季度（约 20 期），单季值由累计 YTD 差分所得；
+// 单季数据不足（< 4 期）时回退年报口径（renderFreeCashFlowAnnual，保持原功能）。
+// 口径：FCF = 经营活动现金流量净额 − 资本开支(capex)。数据源 QUARTERLY_FINANCIALS（新浪单季 / 腾讯自选股 WeStock）。
+// 数据缺失时诚实降级，绝不编造。
 function renderFreeCashFlowCard(s) {
   const qf = (typeof QUARTERLY_FINANCIALS !== 'undefined' && QUARTERLY_FINANCIALS &&
               QUARTERLY_FINANCIALS.bySymbol && Array.isArray(QUARTERLY_FINANCIALS.bySymbol[s.symbol]))
     ? QUARTERLY_FINANCIALS.bySymbol[s.symbol] : null;
 
-  // 取年报期（period 末 4 位），按年升序，取 free_cash_flow_yi 非 None 的最近若干年
-  const annual = (qf || [])
-    .filter(function (r) { return r.period && String(r.period).slice(-4) === '1231' && r.free_cash_flow_yi != null; })
-    .map(function (r) { return { year: String(r.period).slice(0, 4), val: Number(r.free_cash_flow_yi) }; })
-    .sort(function (a, b) { return a.year < b.year ? -1 : (a.year > b.year ? 1 : 0); });
-  const MAX_YEARS = 8;
-  const data = annual.slice(Math.max(0, annual.length - MAX_YEARS));
+  var fcfCur = ((qf || []).some(function (r) { return r.currency === 'HKD'; }) || (typeof isHKStock === 'function' && isHKStock(s)))
+    ? '港元' : '元';
 
-  const head = '<div class="panel-card-title">自由现金流 FCF（年报 · 亿元）</div>';
-  if (!data.length) {
-    // 无现金流量数据：季报源缺失（qf 空）或季报在但无 capex / 经营净额（free_cash_flow_yi 全 null）。
-    // 两种情形对本卡等价——「自由现金流」指标无数据可用 → 按规范降级为字面量「不适用（无现金流量数据）」，
-    // 既不编造占位数字，也不静默消失（与 hxRenderGap 同款 .placeholder-empty 样式，仅文案为规范要求的 N/A 文案）。
-    return '<div class="panel-card" id="fundFCF">' + head +
-      '<div class="placeholder-empty">不适用（无现金流量数据）</div>' +
-      '<div class="note">自由现金流 FCF = 经营活动现金流量净额 − 资本开支(capex)；该股票未接入现金流量表（capex / 经营净额缺失或季报源缺失），本卡不适用，绝不编造占位数字。接数后自动绘制年度 FCF 柱状图。</div></div>';
+  // 全量行按 period 升序（单季差分与年报回退共用一份索引）
+  var asc = (qf || []).slice().sort(function (a, b) { return String(a.period) < String(b.period) ? -1 : 1; });
+  // 港股：现金流量表仅半年度(0630/1231)披露 capex，单季 FCF 无法可靠差分
+  // （Q1 无 capex → 同季锚点为 null），故港股统一用单季经营现金流(opCF) 作代理蓝柱，
+  // 保证四季节奏一致、绝不混入半年度 H2 FCF 冒充单季。
+  var isHK = (typeof isHKStock === 'function') ? isHKStock(s) : false;
+
+  // —— 单季 FCF 序列：累计 YTD 差分得到真实单季值，近 20 期（5 年季度）——
+  function fcfQuarterLabel(period) {
+    var mm = String(period).slice(4, 8);
+    var q = ({ '0331': 'Q1', '0630': 'Q2', '0930': 'Q3', '1231': 'Q4' })[mm];
+    if (!q) return null;
+    var y = parseInt(String(period).slice(0, 4), 10);
+    if (!isFinite(y)) return null;
+    return { label: (y % 100) + q, year: y, mmdd: mm };
+  }
+  var series = [];
+  asc.forEach(function (r) {
+    var q = fcfQuarterLabel(r.period);
+    if (!q) return; // 非标准季末（含 'other'）→ 跳过
+    var single = qtrackDiffSingle(asc, r.period);
+    if (!isHK && single.fcf != null) {
+      // 真实单季 FCF（经营净额 − capex 差分可得，A 股等），按正负着色
+      series.push({ label: q.label, year: q.year, mmdd: q.mmdd, val: single.fcf, isProxy: false });
+    } else if (single.opCF != null) {
+      // 港股/缺口：单季 FCF 不可得时，用单季经营现金流净额(opCF) 作透明代理蓝柱，
+      // 使港股也按季呈现；绝不以 YTD 冒充单季、绝不编造。
+      series.push({ label: q.label, year: q.year, mmdd: q.mmdd, val: single.opCF, isProxy: true });
+    }
+    // fcf 与 opCF 皆不可得 → 诚实跳过
+  });
+  var MAX_Q = 20;
+  var qData = series.slice(Math.max(0, series.length - MAX_Q));
+
+  // —— 年报回退序列 ——
+  var annual = asc
+    .filter(function (r) { return r.period && r.free_cash_flow_yi != null &&
+      (String(r.period).slice(-4) === '1231' || r.is_annual === true); })
+    .map(function (r) { return { year: String(r.period).slice(0, 4), val: Number(r.free_cash_flow_yi) }; });
+  var MAX_YEARS = 8;
+  var aData = annual.slice(Math.max(0, annual.length - MAX_YEARS));
+
+  // 单季不足 → 年报口径
+  if (qData.length < 4) {
+    return renderFreeCashFlowAnnual(s, aData, fcfCur);
   }
 
+  // ===== 季度图（单季 FCF / 港股 opCF 代理）=====
+  const proxyCount = qData.filter(function (d) { return d.isProxy === true; }).length;
+  const fcfProxyBadge = proxyCount
+    ? ' <span style="font-size:10px;color:#3b6fb0;border:1px solid #3b6fb0;border-radius:8px;padding:1px 6px;margin-left:6px;vertical-align:middle;">蓝柱=经营现金流代理</span>'
+    : '';
+  const head = '<div class="panel-card-title">自由现金流 FCF（单季 · 亿' + fcfCur + '）' + fcfProxyBadge + '</div>';
+  const W = 720, H = 214, x0 = 50, x1 = 706, y0 = 18, y1 = 184;
+  const n = qData.length;
+  const gap = (x1 - x0) / n;
+  const bw = Math.min(26, gap * 0.62);
+  const vals = qData.map(function (d) { return d.val; });
+  const maxV = Math.max.apply(null, vals.concat([0]));
+  const minV = Math.min.apply(null, vals.concat([0]));
+  const total = (maxV - minV) || 1;
+  function yOf(v) { return y1 - (v - minV) / total * (y1 - y0); }
+  const zeroY = yOf(0);
+
+  let bars = '';
+  let xlabels = '';
+  qData.forEach(function (d, i) {
+    const cx = x0 + gap * (i + 0.5);
+    const yv = yOf(d.val);
+    const top = Math.min(zeroY, yv);
+    const h = Math.abs(yv - zeroY);
+    // 代理柱(港股 opCF) 用蓝色区分；真实 FCF 按正负着色（红涨绿跌对应净流入/流出惯例）
+    const cls = (d.isProxy === true) ? '#3b6fb0'
+      : (d.val >= 0 ? 'var(--up)' : 'var(--down)');
+    const tipVal = (d.val >= 0 ? '+' : '') + fmtNum(d.val) + ' 亿' + (d.isProxy === true ? '（经营现金流代理）' : '');
+    bars += '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) +
+      '" height="' + Math.max(1, h).toFixed(1) + '" rx="2" fill="' + cls +
+      '" data-tip="' + tipAttr(d.label + (d.isProxy ? ' 经营现金流' : ' FCF') + ' ' + tipVal) + '"/>';
+    const ly = d.val >= 0 ? (yv - 4) : (yv + 12);
+    bars += '<text x="' + cx.toFixed(1) + '" y="' + ly.toFixed(1) + '" class="fq-yl" text-anchor="middle" style="font-size:8px">' +
+      (d.val >= 0 ? '+' : '') + fmtNum(d.val) + '</text>';
+    xlabels += '<text x="' + cx.toFixed(1) + '" y="' + (y1 + 14) + '" class="fq-xl" style="font-size:9px">' + d.label + '</text>';
+  });
+
+  const ymaxTxt = '<text x="' + (x0 - 6) + '" y="' + (y0 + 4) + '" class="fq-yl" text-anchor="end">' + fmtNum(maxV) + '</text>';
+  const yminTxt = '<text x="' + (x0 - 6) + '" y="' + (y1 + 4) + '" class="fq-yl" text-anchor="end">' + fmtNum(minV) + '</text>';
+
+  const svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="fq-svg" preserveAspectRatio="xMidYMid meet">' +
+    '<line x1="' + x0 + '" y1="' + y0 + '" x2="' + x0 + '" y2="' + y1 + '" class="fq-axis"/>' +
+    '<line x1="' + x0 + '" y1="' + y1 + '" x2="' + x1 + '" y2="' + y1 + '" class="fq-axis"/>' +
+    '<line x1="' + x0 + '" y1="' + zeroY.toFixed(1) + '" x2="' + x1 + '" y2="' + zeroY.toFixed(1) + '" class="fq-axis"/>' +
+    ymaxTxt + yminTxt + bars + xlabels + '</svg>';
+
+  const legend = '<div class="fq-legend"><span class="fq-lg fq-lg-rev">现金流(柱·亿元)</span>' +
+    '<span class="fq-lg" style="color:var(--up)">正=净流入</span>' +
+    '<span class="fq-lg" style="color:var(--down)">负=净流出</span>' +
+    (proxyCount ? '<span class="fq-lg" style="color:#3b6fb0">蓝柱=经营现金流代理(港股capex半年度)</span>' : '') +
+    '</div>';
+
+  // 最新季度 vs 去年同季（YoY）：仅当同比基数可得且非 0
+  let yoyLine = '';
+  const last = qData[qData.length - 1];
+  const prevYearPeriod = (last.year - 1) + last.mmdd;
+  const prevSingle = qtrackDiffSingle(asc, prevYearPeriod);
+  const lastIsProxy = (last.isProxy === true);
+  const lastVal = last.val;
+  const prevVal = lastIsProxy ? prevSingle.opCF : prevSingle.fcf;
+  const metricName = lastIsProxy ? '经营现金流' : '自由现金流';
+  if (prevVal != null && prevVal !== 0 && isFinite(prevVal)) {
+    const yoy = (lastVal - prevVal) / Math.abs(prevVal) * 100;
+    let word, color;
+    if (lastVal > prevVal) {
+      color = 'var(--up)';
+      word = (prevVal < 0 && lastVal >= 0) ? '扭亏为盈' : (prevVal < 0 ? '净流出收窄' : '净流入扩大');
+    } else if (lastVal < prevVal) {
+      color = 'var(--down)';
+      word = (prevVal >= 0 && lastVal < 0) ? '由盈转亏' : (lastVal < 0 ? '净流出扩大' : '净流入收窄');
+    } else {
+      color = 'var(--muted, #888)';
+      word = '持平';
+    }
+    const pyLbl = (last.year - 1) + (last.mmdd === '0331' ? 'Q1' : last.mmdd === '0630' ? 'Q2' : last.mmdd === '0930' ? 'Q3' : 'Q4');
+    yoyLine = '<div class="fcf-yoy-line" style="margin:6px 0;font-size:12px;">最新季度（' + last.label +
+      '）' + metricName + ' ' + (lastVal >= 0 ? '+' : '') + fmtNum(lastVal) + ' 亿，较去年同季（' + pyLbl +
+      '） <b style="color:' + color + '">' + (yoy >= 0 ? '+' : '') + yoy.toFixed(1) + '%</b>（' + word + '）</div>';
+  } else {
+    yoyLine = '<div class="fcf-yoy-line" style="margin:6px 0;font-size:12px;color:var(--muted,#888);">最新季度（' +
+      last.label + '）' + metricName + ' ' + (lastVal >= 0 ? '+' : '') + fmtNum(lastVal) +
+      ' 亿；去年同季基数缺失/为 0，不计算同比。</div>';
+  }
+
+  var noteSrc = (fcfCur === '港元') ? '腾讯自选股 WeStock（真实披露，港币）。' : '新浪单季现金流量表（真实披露）。';
+  var noteProxy = '';
+  if (proxyCount) {
+    noteProxy = '注：港股现金流量表仅半年度(6/12 月末)披露资本开支(capex)，单季 FCF 无法可靠差分（Q1 无 capex 致同季锚点为 null）；' +
+      '图中<b style="color:#3b6fb0">蓝柱为单季经营现金流净额(opCF)代理</b>，非完整 FCF，仅作季度趋势参考，绝不以 YTD 冒充单季、绝不编造。';
+  }
+  return '<div class="panel-card" id="fundFCF">' + head + svg + legend + yoyLine +
+    '<div class="note">自由现金流 FCF = 经营活动现金流量净额 − 资本开支(capex)，单位：亿' + fcfCur +
+    '；取单季值（由累计 YTD 现金流量表差分得到，非 YTD 原值），按季升序展示近 ' + qData.length + ' 期（约 5 年季度）。数据来源：' +
+    noteSrc +
+    '正值为净流入、负值为净流出；差分不可得（如缺同年前一期）的季度诚实跳过，绝不编造。' + noteProxy +
+    fundQuarterProvTag(s.symbol, '最新一期：') + '</div></div>';
+}
+
+// FCF 年报口径（单季不足 4 期时回退）：取年报期 free_cash_flow_yi，按年升序展示近几年。
+function renderFreeCashFlowAnnual(s, data, fcfCur) {
+  const head = '<div class="panel-card-title">自由现金流 FCF（年报 · 亿' + fcfCur + '）</div>';
+  if (!data || !data.length) {
+    const qf = (typeof QUARTERLY_FINANCIALS !== 'undefined' && QUARTERLY_FINANCIALS &&
+                QUARTERLY_FINANCIALS.bySymbol && Array.isArray(QUARTERLY_FINANCIALS.bySymbol[s.symbol]))
+      ? QUARTERLY_FINANCIALS.bySymbol[s.symbol] : null;
+    const skipped = (qf && QUARTERLY_FINANCIALS.meta && QUARTERLY_FINANCIALS.meta.hkQuarterly &&
+                     Array.isArray(QUARTERLY_FINANCIALS.meta.hkQuarterly.skipped))
+      ? QUARTERLY_FINANCIALS.meta.hkQuarterly.skipped.find(function (x) { return x.symbol === s.symbol; })
+      : null;
+    const skipReason = skipped
+      ? '该港股被单季现金流量数据源明确跳过：' + (skipped.reason || '暂无兼容口径') + '。'
+      : '该股票未接入现金流量表（capex / 经营净额缺失或季报源缺失）。';
+    return '<div class="panel-card" id="fundFCF">' + head +
+      '<div class="placeholder-empty">不适用（无现金流量数据）</div>' +
+      '<div class="note">自由现金流 FCF = 经营活动现金流量净额 − 资本开支(capex)；' + skipReason +
+      '本卡不适用，绝不编造占位数字。接数后自动绘制 FCF 柱状图。</div></div>';
+  }
   const vals = data.map(function (d) { return d.val; });
   const maxV = Math.max.apply(null, vals.concat([0]));
   const minV = Math.min.apply(null, vals.concat([0]));
@@ -686,10 +1001,7 @@ function renderFreeCashFlowCard(s) {
   const total = (maxV - minV) || 1;
   function yOf(v) { return y1 - (v - minV) / total * (y1 - y0); }
   const zeroY = yOf(0);
-
-  let bars = '';
-  let xlabels = '';
-  let yhits = '';
+  let bars = '', xlabels = '';
   data.forEach(function (d, i) {
     const cx = x0 + gap * (i + 0.5);
     const yv = yOf(d.val);
@@ -699,32 +1011,118 @@ function renderFreeCashFlowCard(s) {
     bars += '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) +
       '" height="' + Math.max(1, h).toFixed(1) + '" rx="2" fill="' + cls +
       '" data-tip="' + tipAttr(d.year + ' FCF ' + (d.val >= 0 ? '+' : '') + fmtNum(d.val) + ' 亿') + '"/>';
-    // 数值标注：正值标在柱顶上方，负值标在柱底下方
     const ly = d.val >= 0 ? (yv - 5) : (yv + 13);
     bars += '<text x="' + cx.toFixed(1) + '" y="' + ly.toFixed(1) + '" class="fq-yl" text-anchor="middle">' +
       (d.val >= 0 ? '+' : '') + fmtNum(d.val) + '</text>';
     xlabels += '<text x="' + cx.toFixed(1) + '" y="' + (y1 + 14) + '" class="fq-xl">' + d.year + '</text>';
   });
-
-  // 纵轴端点标注（最大/最小年份值）
   const ymaxTxt = '<text x="' + (x0 - 6) + '" y="' + (y0 + 4) + '" class="fq-yl" text-anchor="end">' + fmtNum(maxV) + '</text>';
   const yminTxt = '<text x="' + (x0 - 6) + '" y="' + (y1 + 4) + '" class="fq-yl" text-anchor="end">' + fmtNum(minV) + '</text>';
-
   const svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="fq-svg" preserveAspectRatio="xMidYMid meet">' +
     '<line x1="' + x0 + '" y1="' + y0 + '" x2="' + x0 + '" y2="' + y1 + '" class="fq-axis"/>' +
     '<line x1="' + x0 + '" y1="' + y1 + '" x2="' + x1 + '" y2="' + y1 + '" class="fq-axis"/>' +
     '<line x1="' + x0 + '" y1="' + zeroY.toFixed(1) + '" x2="' + x1 + '" y2="' + zeroY.toFixed(1) + '" class="fq-axis"/>' +
-    ymaxTxt + yminTxt +
-    bars + xlabels + yhits +
-    '</svg>';
-
+    ymaxTxt + yminTxt + bars + xlabels + '</svg>';
   const legend = '<div class="fq-legend"><span class="fq-lg fq-lg-rev">自由现金流(柱·亿元)</span>' +
     '<span class="fq-lg" style="color:var(--up)">正=净流入</span>' +
     '<span class="fq-lg" style="color:var(--down)">负=净流出</span></div>';
+  let yoyLine = '';
+  if (data.length >= 2) {
+    const cur = data[data.length - 1], prev = data[data.length - 2];
+    const delta = cur.val - prev.val;
+    if (prev.val !== 0 && isFinite(prev.val)) {
+      const yoy = (delta / Math.abs(prev.val)) * 100;
+      let word, color;
+      if (delta > 0) { color = 'var(--up)'; word = (prev.val < 0 && cur.val >= 0) ? '扭亏为盈' : (prev.val < 0 ? '净流出收窄' : '净流入扩大'); }
+      else if (delta < 0) { color = 'var(--down)'; word = (prev.val >= 0 && cur.val < 0) ? '由盈转亏' : (cur.val < 0 ? '净流出扩大' : '净流入收窄'); }
+      else { color = 'var(--muted, #888)'; word = '持平'; }
+      yoyLine = '<div class="fcf-yoy-line" style="margin:6px 0;font-size:12px;">最新年度（' + cur.year +
+        '）自由现金流 ' + (cur.val >= 0 ? '+' : '') + fmtNum(cur.val) + ' 亿，较上年（' + prev.year +
+        '） <b style="color:' + color + '">' + (yoy >= 0 ? '+' : '') + yoy.toFixed(1) + '%</b>（' + word + '）</div>';
+    } else {
+      yoyLine = '<div class="fcf-yoy-line" style="margin:6px 0;font-size:12px;color:var(--muted,#888);">最新年度（' +
+        cur.year + '）自由现金流 ' + (cur.val >= 0 ? '+' : '') + fmtNum(cur.val) + ' 亿；上年基数缺失/为 0，不计算同比。</div>';
+    }
+  }
+  return '<div class="panel-card" id="fundFCF">' + head + svg + legend + yoyLine +
+    '<div class="note">自由现金流 FCF = 经营活动现金流量净额 − 资本开支(capex)，单位：亿' + fcfCur +
+    '；单季数据不足 4 期，自动回退年报口径（取年报期按年升序，A 股/多数港股为自然年 12-31）。数据来源：' +
+    (fcfCur === '港元' ? '腾讯自选股 WeStock（真实披露，港币）。' : '新浪单季现金流量表（真实披露）。') +
+    '正值为净流入、负值为净流出。' + fundQuarterProvTag(s.symbol, '最新一期：') + '</div></div>';
+}
 
-  return '<div class="panel-card" id="fundFCF">' + head + svg + legend +
-    '<div class="note">自由现金流 FCF = 经营活动现金流量净额 − 资本开支(capex)，单位：亿元；取年报期（12-31）按年升序展示近几年。数据来源：新浪单季现金流量表（真实披露）。正值为净流入、负值为净流出。' +
-    fundQuarterProvTag(s.symbol, '最新一期：') + '</div></div>';
+// 段⑨ 深度研究 · 卖方研究：展示真实卖方研报（来源 RESEARCH_REPORTS，绝不编造）。
+function renderSellsideCard(s) {
+  if (!s || !s.symbol) return '<div class="placeholder-empty">无股票信息</div>';
+  var sym = s.symbol;
+  var entry = (typeof RESEARCH_REPORTS !== 'undefined' && RESEARCH_REPORTS.bySymbol)
+    ? RESEARCH_REPORTS.bySymbol[sym] : undefined;
+  var reports = (entry && entry.reports) ? entry.reports.slice() : [];
+  // 按发布日期降序（最新在前）
+  reports.sort(function (a, b) {
+    var da = (a && a.publishDate) ? String(a.publishDate) : '';
+    var db = (b && b.publishDate) ? String(b.publishDate) : '';
+    return da < db ? 1 : (da > db ? -1 : 0);
+  });
+  var total = reports.length;
+  var MAX = 12;
+  var shown = reports.slice(0, MAX);
+  var curUnit = (s.currency === 'HK$') ? ' HK$' : ' 元';
+  function ssEsc(t) {
+    return String(t == null ? '' : t)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function ratingCls(rating) {
+    if (!rating) return '';
+    if (/买入|增持|推荐|强推|买入（|Outperform|Overweight/i.test(rating)) return ' up';
+    if (/卖出|减持|回避|Underperform|Underweight/i.test(rating)) return ' down';
+    return '';
+  }
+  function fmtTp(v) {
+    var n = Number(v);
+    if (v == null || v === '' || isNaN(n)) return '— 未披露';
+    return n.toFixed(2) + curUnit;
+  }
+  function fmtEps(e) {
+    if (!e || e.thisYear == null) return '—';
+    return e.thisYear + ' / ' + (e.nextYear != null ? e.nextYear : '—') + ' / ' + (e.nextTwoYear != null ? e.nextTwoYear : '—');
+  }
+  var head = '<div class="panel-card-title">卖方研究 <span class="src-tag">真实·研报 · ' + total + ' 篇</span></div>';
+  if (!total) {
+    var code = (sym || '').split('.')[0];
+    return '<div class="panel-card" id="fundSellside">' + head +
+      '<div class="placeholder-empty">该股票暂无真实卖方研报数据（不编造）。' +
+      '运行 <code>python fetch_research_reports_em.py --symbol ' + ssEsc(code) + ' ' + ssEsc(s.name || '') +
+      '</code> 后刷新，或于个股详情「研报」页抓取。</div></div>';
+  }
+  var items = shown.map(function (r) {
+    var inst = r.institution || '—';
+    var author = r.author ? '（' + r.author + '）' : '';
+    var rating = r.rating || '—';
+    var rc = ratingCls(rating);
+    var date = r.publishDate || '—';
+    var tp = fmtTp(r.targetPrice);
+    var eps = fmtEps(r.eps);
+    var title = (r.source && r.source.title) ? r.source.title : (r.coreView || '—');
+    var risks = (r.riskPoints && r.riskPoints.length) ? r.riskPoints.join('；') : '';
+    var link = (r.pdfUrl)
+      ? '<a class="ss-link" href="' + ssEsc(r.pdfUrl) + '" target="_blank" rel="noopener">📄 原文 PDF</a>'
+      : (r.source && r.source.url ? '<a class="ss-link" href="' + ssEsc(r.source.url) + '" target="_blank" rel="noopener">🔗 来源</a>' : '');
+    return '<div class="ss-item">' +
+      '<div class="ss-head"><span class="ss-inst">' + ssEsc(inst) + ssEsc(author) + '</span>' +
+      '<span class="ss-rating' + rc + '">' + ssEsc(rating) + (r.ratingChange ? (' · ' + ssEsc(r.ratingChange)) : '') + '</span>' +
+      '<span class="ss-date">' + ssEsc(date) + '</span></div>' +
+      '<div class="ss-title">' + ssEsc(title) + '</div>' +
+      '<div class="ss-meta">目标价 <b>' + ssEsc(tp) + '</b> · EPS(当年/次年/+2) <b>' + ssEsc(eps) + '</b></div>' +
+      (risks ? '<div class="ss-risk">⚠ 风险：' + ssEsc(risks) + '</div>' : '') +
+      (link ? '<div class="ss-linkrow">' + link + '</div>' : '') +
+      '</div>';
+  }).join('');
+  var more = total > MAX ? '<div class="ss-more">仅展示最新 ' + MAX + ' 篇，共 ' + total + ' 篇（完整列表见个股详情「研报」页）</div>' : '';
+  var note = '<div class="note">数据来源：东方财富 reportapi（A 股结构化 + PDF 深链）/ 腾讯自选股脱水研报（港股）/ NeoData（头部机构全文）；' +
+    '评级、目标价、EPS 均取自真实研报，缺失显式标「— 未披露」，绝不编造。研报观点为机构立场，非投资建议。</div>';
+  return '<div class="panel-card" id="fundSellside">' + head +
+    '<div class="ss-list">' + items + '</div>' + more + note + '</div>';
 }
 
 // 段④ 行情与 52 周区间（真实 price_history 收盘价；离线原型按近 252 交易日计算）
@@ -862,7 +1260,7 @@ function renderFundVerdict(s, fass, six) {
   } catch (e) { /* calcIntrinsicValues 不可用时忽略 */ }
   const sixTxt = (six && !six.noData && six.overall) ? six.overall.text : '（港股六关数据缺失）';
   const verdict = '综合基本面评分「' + fass.label + '」（' + fass.score + ' 分）；六关综合判断「' + sixTxt + '」；' + devTxt + '。' + (fass.detail ? fass.detail : '');
-  return '<div class="panel-card" id="fundVerdict"><div class="panel-card-title">综合评价</div>' +
+  return '<div class="panel-card" id="fundVerdictCard"><div class="panel-card-title">综合评价</div>' +
     '<div class="fv-verdict">' + verdict + '</div>' +
     '<div class="note">以上为程序化多维汇总（基本面评分 + 六关 + 内在价值偏离），基于真实字段推导，<b>不构成任何投资建议</b>。市场有风险，决策需谨慎。</div></div>';
 }
@@ -1115,15 +1513,146 @@ function renderDividendHistoryTable(s) {
     '<div class="note">数据来源：新浪财经分红数据。当时股价基于未复权收盘价计算。' + noteExtra + '</div>';
 }
 
-// 财务趋势图（真实 annual_financials）：营收/净利润 3 年柱状 + 同比增速
+// 财务趋势图：图表按季度展示近 5 年 20 个单季（营收柱·左轴 + 净利线·右轴，均带数字），
+// 列表按年展示（年度 = 同族单季求和，与年报口径一致）。数据来源：新浪单季利润表（QUARTERLY_FINANCIALS），
+// 单季值由累计 YTD 差分还原（qtrackSingleOf）。无单季数据时回退年报复合柱状（renderFinancialTrendCardFallback）。
 
 function renderFinancialTrendCard(s, cur, isHK) {
+  const qf = (typeof QUARTERLY_FINANCIALS !== 'undefined' && QUARTERLY_FINANCIALS &&
+              QUARTERLY_FINANCIALS.bySymbol && Array.isArray(QUARTERLY_FINANCIALS.bySymbol[s.symbol]))
+             ? QUARTERLY_FINANCIALS.bySymbol[s.symbol] : null;
+
+  // 无单季数据 → 回退年报复合柱状（仅展示可得年度，最多 5 年）
+  if (!qf || !qf.length) return renderFinancialTrendCardFallback(s, isHK);
+
+  // 取最近 20 期（降序取前 20）→ 升序
+  const periods = qf.slice(0, 20).slice().reverse();
+  const idx = qtrackBuildIndex(qf);
+  const singles = periods.map(function (r) { return qtrackSingleOf(idx, r.period); });
+  const qRev = singles.map(function (q) { return q.revenue; });
+  const qProf = singles.map(function (q) { return q.netProfit; });
+  const labels = periods.map(function (r) { return r.label || String(r.period); });
+
+  // —— 图表：20 季单季营收(柱·左轴) + 净利(线·右轴) + 数字 ——
+  const revVals = qRev.filter(function (v) { return v != null; });
+  const profVals = qProf.filter(function (v) { return v != null; });
+  const maxRev = revVals.length ? Math.max.apply(null, revVals) : 1;
+  const maxProf = profVals.length ? Math.max.apply(null, profVals) : 1;
+  const leftMax = maxRev * 1.12 || 1;
+  const rightMax = maxProf * 1.18 || 1;
+  const W = 720, H = 320, x0 = 58, x1 = W - 14, y0 = 18, y1 = H - 48;
+  const n = periods.length, gap = (x1 - x0) / n;
+  const yL = function (v) { return y1 - (v / leftMax) * (y1 - y0); };
+  const yR = function (v) { return y1 - (v / rightMax) * (y1 - y0); };
+
+  let grid = '', bars = '', valLabels = '', profPts = '', profValsTxt = '', xl = '', lineHits = '', comboHits = '';
+  [0, 0.25, 0.5, 0.75, 1].forEach(function (f) {
+    const yy = y0 + (y1 - y0) * f;
+    const lv = leftMax * (1 - f);
+    grid += '<line x1="' + x0 + '" y1="' + yy + '" x2="' + x1 + '" y2="' + yy + '" class="ft-sgrid"/>';
+    grid += '<text x="' + (x0 - 6) + '" y="' + (yy + 3) + '" class="ft-syl" text-anchor="end">' + fmtNum(lv) + '</text>';
+  });
+  [0, 0.5, 1].forEach(function (f) {
+    const yy = y0 + (y1 - y0) * f;
+    const pv = rightMax * (1 - f);
+    grid += '<text x="' + (x1 + 6) + '" y="' + (yy + 3) + '" class="ft-syr" text-anchor="start">' + fmtNum(pv) + '</text>';
+  });
+
+  periods.forEach(function (r, i) {
+    const cx = x0 + gap * (i + 0.5);
+    const bw = Math.min(24, gap * 0.5);
+    const rv = qRev[i];
+    if (rv != null) {
+      const yTop = yL(rv);
+      bars += '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + yTop.toFixed(1) + '" width="' + bw.toFixed(1) +
+        '" height="' + (y1 - yTop).toFixed(1) + '" class="ft-sbar ft-srev" data-tip="' + tipAttr(labels[i] + ' 单季营收 ' + fmtNum(rv) + ' 亿') + '"/>';
+      valLabels += '<text x="' + cx.toFixed(1) + '" y="' + (yTop - 3).toFixed(1) + '" class="ft-svl" text-anchor="middle">' + fmtNum(rv) + '</text>';
+    }
+    const p = qProf[i];
+    if (p != null) {
+      profPts += cx.toFixed(1) + ',' + yR(p).toFixed(1) + ' ';
+      profValsTxt += '<text x="' + cx.toFixed(1) + '" y="' + (yR(p) - 4).toFixed(1) + '" class="ft-svl ft-svl-prof" text-anchor="middle">' + fmtNum(p) + '</text>';
+      lineHits += '<circle cx="' + cx.toFixed(1) + '" cy="' + yR(p).toFixed(1) + '" r="7" fill="transparent" data-tip="' + tipAttr(labels[i] + ' 单季净利润 ' + fmtNum(p) + ' 亿') + '"/>';
+    }
+    // 组合 hover：鼠标进入该季度区域即同时显示营收+净利（营收缺失时只显净利，反之亦然）
+    const tipParts = [labels[i]];
+    if (rv != null) tipParts.push('单季营收 ' + fmtNum(rv) + ' 亿');
+    if (p != null) tipParts.push('单季净利 ' + fmtNum(p) + ' 亿');
+    const hitW = Math.min(gap * 0.92, bw + 10);
+    comboHits += '<rect x="' + (cx - hitW / 2).toFixed(1) + '" y="' + y0 + '" width="' + hitW.toFixed(1) + '" height="' + (y1 - y0) + '" fill="transparent" data-tip="' + tipAttr(tipParts.join('\n')) + '"/>';
+    xl += '<text x="' + cx.toFixed(1) + '" y="' + (y1 + 14) + '" class="ft-sxl" text-anchor="middle">' + labels[i] + '</text>';
+  });
+
+  const svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="ft-svg" preserveAspectRatio="xMidYMid meet">' +
+    grid + bars +
+    (profPts ? '<polyline points="' + profPts + '" class="ft-sline ft-sprof"/>' : '') +
+    lineHits + valLabels + profValsTxt + comboHits + xl +
+    '<text x="' + (x0 - 6) + '" y="' + (y0 - 7) + '" class="ft-syl" text-anchor="end">营收(亿·左)</text>' +
+    '<text x="' + (x1 + 6) + '" y="' + (y0 - 7) + '" class="ft-syr" text-anchor="start">净利(亿·右)</text>' +
+    '</svg>';
+
+  // —— 列表：按年聚合（年度 = 同族单季求和），不完整年标注 ——
+  const STD = ['0331', '0630', '0930', '1231'];
+  const ym = {};
+  periods.forEach(function (r, i) {
+    const yr = String(r.period).slice(0, 4);
+    if (!ym[yr]) ym[yr] = { rev: 0, prof: 0, mm: [] };
+    if (qRev[i] != null) ym[yr].rev += qRev[i];
+    if (qProf[i] != null) ym[yr].prof += qProf[i];
+    ym[yr].mm.push(String(r.period).slice(4, 8));
+  });
+  const yrs = Object.keys(ym).sort();
+  const completeOf = {};
+  yrs.forEach(function (yr) { completeOf[yr] = STD.every(function (m) { return ym[yr].mm.indexOf(m) >= 0; }); });
+  const prevComplete = {};
+  yrs.forEach(function (yr) {
+    const py = String(+yr - 1);
+    prevComplete[yr] = (completeOf[yr] && completeOf[py] && ym[py]) ? ym[py] : null;
+  });
+  let tbl = '<div class="ft-table"><div class="ft-th"><span>年度</span><span>营收(亿)</span><span>营收YoY</span><span>净利润(亿)</span><span>净利YoY</span></div>';
+  yrs.forEach(function (yr) {
+    const o = ym[yr];
+    let rY = null, pY = null;
+    const pc = prevComplete[yr];
+    if (pc) {
+      if (pc.rev) rY = (o.rev - pc.rev) / Math.abs(pc.rev) * 100;
+      if (pc.prof) pY = (o.prof - pc.prof) / Math.abs(pc.prof) * 100;
+    }
+    const tag = completeOf[yr] ? '' : ' <small class="ft-partial">(不完整年)</small>';
+    tbl += '<div class="ft-tr">' +
+      '<span class="ft-td-yr">' + yr + tag + '</span>' +
+      '<span>' + fmtNum(o.rev) + '</span>' +
+      '<span class="' + yoyCls(rY) + '">' + (rY == null ? '—' : (rY >= 0 ? '+' : '') + rY.toFixed(1) + '%') + '</span>' +
+      '<span>' + fmtNum(o.prof) + '</span>' +
+      '<span class="' + yoyCls(pY) + '">' + (pY == null ? '—' : (pY >= 0 ? '+' : '') + pY.toFixed(1) + '%') + '</span>' +
+    '</div>';
+  });
+  tbl += '</div>';
+
+  const legend = '<div class="ft-slegend"><span class="ft-slg ft-slg-rev">单季营收(柱·左轴)</span>' +
+    '<span class="ft-slg ft-slg-prof">单季净利润(线·右轴)</span></div>';
+
+  const hasPartial = yrs.some(function (yr) { return !completeOf[yr]; });
+  const partialNote = hasPartial
+    ? ' 标注「不完整年」的年度因单季数据起始/截止不齐（如仅含部分季度），年度值为可得单季求和、未做年化处理，同比增速依相邻完整年计算。'
+    : '';
+
+  return '<div class="panel-card" id="fundTrend">' +
+    '<div class="panel-card-title">财务趋势（营收 / 净利润）</div>' +
+    '<span class="src-tag">新浪单季利润表</span>' +
+    legend + svg + tbl +
+    '<div class="note">图表按季度展示近 5 年（20 个单季）：营收为柱（左轴）、净利润为线（右轴），均标注单季数值（亿元）；单季值由累计 YTD 利润表差分还原。列表按年展示：年度营收/净利润 = 同族单季求和（与年报口径一致），同比增速在相邻完整年之间计算。' + partialNote + ' 数据来源：新浪单季利润表（营收/净利润）+ akshare 东财现金流量表（现金流/FCF）；原始定期报告见底部「财报原文 · 巨潮/港交所法定披露」。</div>' +
+  '</div>';
+}
+
+// 回退：无单季利润表时，按年报 annual_financials 展示复合柱状（最多 5 年）
+function renderFinancialTrendCardFallback(s, isHK) {
   const af = s.annual_financials;
   if (!af || !Object.keys(af).length) {
     return '<div class="panel-card"><div class="panel-card-title">财务趋势（营收 / 净利润）</div>' +
       '<div class="placeholder-empty">年度财务数据缺失，趋势图暂不可渲染</div></div>';
   }
-  const years = Object.keys(af).sort();
+  const years = Object.keys(af).filter(function (y) { return /^\d{4}$/.test(y); }).sort().slice(-5);
   const rev = years.map(function (y) { return af[y].revenue; });
   const prof = years.map(function (y) { return af[y].profit; });
   const revYoY = rev.map(function (v, i) { return i === 0 ? null : (rev[i - 1] ? (v - rev[i - 1]) / rev[i - 1] * 100 : null); });
@@ -1159,10 +1688,14 @@ function renderFinancialTrendCard(s, cur, isHK) {
   tbl += '</div>';
 
   const legend = '<div class="ft-legend"><span class="ft-lg ft-lg-rev">营收</span><span class="ft-lg ft-lg-prof">净利润</span></div>';
+  const hkNote = isHK
+    ? ' 港股公司若财年起于 4 月（如阿里巴巴 09988.HK），与自然年累计口径不兼容，' +
+      '新浪/东财单季接口暂无法稳定差分，故单季数据未接入；当前按年报口径展示。'
+    : '';
   return '<div class="panel-card" id="fundTrend">' +
-    '<div class="panel-card-title">财务趋势（营收 / 净利润）</div>' +
+    '<div class="panel-card-title">财务趋势（营收 / 净利润）' + (isHK ? ' · 年报口径' : '') + '</div>' +
     legend + bars + tbl +
-    '<div class="note">柱高按各自年度最大值归一化（营收/净利润量级差异大，不可直接跨色比较）；绝对额与同比增速见下表。数据来源：real_data.js · annual_financials（单位：亿元）</div>' +
+    '<div class="note">单季利润表未接入，按年报 annual_financials 展示（最多 5 年）。柱高按各自年度最大值归一化；绝对额与同比增速见下表。数据来源：real_data.js · annual_financials（单位：亿元）。' + hkNote + '</div>' +
   '</div>';
 }
 
@@ -1173,72 +1706,112 @@ function yoyCls(v) {
   return v >= 0 ? 'up' : 'down';
 }
 
-// 近5年营收 / 利润 · 国内 vs 海外占比（演示 / 示意拆分，详见 region_split_demo.js）
-// 以堆叠条展示占比结构 + 精确占比表；Hover 显示绝对额（基于真实年度总额按比例拆分）。
-
+// 近5年营收 / 利润 · 国内 vs 海外占比 —— 真实年报分地区披露（REGION_SPLIT_REAL）
+// 数据源：js/region_split_real.js（由 data_server.fetch_region_split_neodata 经 NeoData 聚合年报分地区披露生成，含原文链接）
+// status="ok" 展示真实海外占比/绝对额；status="not_found" 诚实标「年报未披露分地区」；
+// 该股无任何记录时标「未抽取」。绝不编造、绝不以默认比例冒充真实披露。
 function renderRegionSplitCard(s, cur) {
-  if (typeof RegionSplit === 'undefined' || !RegionSplit) {
-    return '<div class="panel-card"><div class="panel-card-title">近5年营收/利润 · 国内 vs 海外占比</div>' +
-      '<div class="placeholder-empty">区域拆分模块未加载</div></div>';
-  }
-  var data = RegionSplit.getRegionSplit(s, 5);
-  if (!data || !data.rows.length) {
-    return '<div class="panel-card"><div class="panel-card-title">近5年营收/利润 · 国内 vs 海外占比</div>' +
-      '<div class="placeholder-empty">年度财务数据缺失，区域拆分暂不可渲染</div></div>';
-  }
-  var rows = data.rows; // 近5年，升序（最早→最新）
+  var real = (typeof REGION_SPLIT_REAL !== 'undefined') ? REGION_SPLIT_REAL[s.symbol] : null;
+  var curSym = cur || '¥';
 
-  // 堆叠条：某类（营收/利润）一排 5 个年份，每列 100% 高，国内(底)/海外(顶)
-  function stackBars(kind) {
-    var html = '<div class="rs-rows">';
-    rows.forEach(function (r) {
-      var dom = kind === 'rev' ? r.revDPct : r.profDPct;
-      var forP = kind === 'rev' ? r.revOPct : r.profOPct;
-      var domAbs = kind === 'rev' ? r.revD : r.profD;
-      var forAbs = kind === 'rev' ? r.revO : r.profO;
-      html += '<div class="rs-col">' +
-        '<div class="rs-stack">' +
-          '<div class="rs-seg rs-for" style="height:' + forP.toFixed(1) + '%" data-tip="' + tipAttr(r.year + ' 海外 ' + forP.toFixed(1) + '%（' + fmtNum(forAbs) + ' 亿）') + '">' +
-            (forP >= 12 ? '<span>' + forP.toFixed(0) + '%</span>' : '') + '</div>' +
-          '<div class="rs-seg rs-dom" style="height:' + dom.toFixed(1) + '%" data-tip="' + tipAttr(r.year + ' 国内 ' + dom.toFixed(1) + '%（' + fmtNum(domAbs) + ' 亿）') + '">' +
-            (dom >= 12 ? '<span>' + dom.toFixed(0) + '%</span>' : '') + '</div>' +
-        '</div>' +
-        '<div class="rs-yr">' + r.year + '</div>' +
-      '</div>';
-    });
-    return html + '</div>';
+  if (!real || !real.years || !Object.keys(real.years).length) {
+    return '<div class="panel-card" id="fundRegion"><div class="panel-card-title">营收 · 国内 vs 海外占比</div>' +
+      '<div class="placeholder-empty">该股暂无分地区营收数据（年报未披露分地区构成，或当前数据源未覆盖）。</div></div>';
   }
 
-  // 精确占比表：年份 | 营收国内% | 营收海外% | 利润国内% | 利润海外%
-  var tbl = '<div class="rs-table"><div class="rs-th"><span>年份</span>' +
-    '<span>营收国内</span><span>营收海外</span><span>利润国内</span><span>利润海外</span></div>';
-  rows.forEach(function (r) {
-    tbl += '<div class="rs-tr">' +
-      '<span class="rs-td-yr">' + r.year + '</span>' +
-      '<span class="rs-dom-t">' + r.revDPct.toFixed(1) + '%</span>' +
-      '<span class="rs-for-t">' + r.revOPct.toFixed(1) + '%</span>' +
-      '<span class="rs-dom-t">' + r.profDPct.toFixed(1) + '%</span>' +
-      '<span class="rs-for-t">' + r.profOPct.toFixed(1) + '%</span>' +
-    '</div>';
+  // 按真实披露时间序排列：年报 < 同年中报；取最近最多 5 个半年频点（约 5 年维度）
+  var allYears = Object.keys(real.years);
+  allYears.sort(function (a, b) {
+    function parse(k) {
+      var m = /^(\d{4})(H1)?$/.exec(k);
+      return m ? [parseInt(m[1], 10), m[2] ? 1 : 0] : [0, 0];
+    }
+    var pa = parse(a), pb = parse(b);
+    if (pa[0] !== pb[0]) return pa[0] - pb[0];
+    return pa[1] - pb[1];
   });
-  tbl += '</div>';
+  var years = allYears.slice(-5); // 最近 5 个披露期（约 5 年）
 
-  var legend = '<div class="rs-legend"><span class="rs-lg rs-lg-dom">国内</span>' +
-    '<span class="rs-lg rs-lg-for">海外</span>' +
-    '<span class="rs-sub">单位：占比 %（基于真实年度营收 / 利润总额按比例示意拆分）</span></div>';
+  var rows = years.map(function (y) {
+    var v = real.years[y];
+    var plabel = v.period_label || y;
+    if (v.status === 'ok' && v.overseas_pct != null) {
+      var oPct = v.overseas_pct;
+      var dPct = 100 - oPct;
+      // 总营收：优先用 total_rev，缺失时由海外+国内真实拆分加总回填（不编造）
+      var totalRevRaw = v.total_rev;
+      if ((totalRevRaw == null) && (v.overseas_rev != null) && (v.domestic_rev != null)) {
+        totalRevRaw = v.overseas_rev + v.domestic_rev;
+      }
+      var oRev = v.overseas_rev != null ? (v.overseas_rev / 1e8).toFixed(2) : '—';
+      var dRev = v.domestic_rev != null ? (v.domestic_rev / 1e8).toFixed(2) : '—';
+      var total = totalRevRaw != null ? (totalRevRaw / 1e8).toFixed(2) : '—';
+      var provLine = '';
+      if (v.source_url) {
+        provLine = '<a class="rt-org-link" href="' + tipAttr(v.source_url) + '" target="_blank" rel="noopener noreferrer">年报原文 ↗</a>';
+      }
+      if (v.page) provLine += ' <span class="rs-prov-page">P' + v.page + '</span>';
+      return '<div class="rs-real-row">' +
+        '<span class="rs-real-yr">' + plabel + '</span>' +
+        '<span class="rs-bar-mini">' +
+          '<span class="rs-bar-dom" style="width:' + dPct.toFixed(1) + '%" title="国内 ' + dPct.toFixed(1) + '%"></span>' +
+          '<span class="rs-bar-for" style="width:' + oPct.toFixed(1) + '%" title="海外 ' + oPct.toFixed(1) + '%"></span>' +
+        '</span>' +
+        '<span class="rs-real-pct"><b>海外 ' + oPct.toFixed(2) + '%</b> · 国内 ' + dPct.toFixed(2) + '%</span>' +
+        '<span class="rs-real-abs">海外 ' + curSym + oRev + '亿 / 国内 ' + curSym + dRev + '亿（总 ' + curSym + total + '亿）</span>' +
+        '<span class="rs-real-prov">' + provLine + '</span>' +
+      '</div>';
+    }
+    // status="not_found" 或其他：诚实标 GAP
+    return '<div class="rs-real-row rs-real-gap">' +
+      '<span class="rs-real-yr">' + plabel + '</span>' +
+      '<span class="rs-real-gap-txt">' + (v.status === 'no_overseas' ? '分地区数据无境外维度（业务全在国内）' : '未披露分地区数据（或抽取失败）') + '</span>' +
+      '<span class="rs-real-prov">' + (v.ann_date ? '披露日 ' + v.ann_date : '') + '</span>' +
+    '</div>';
+  }).join('');
 
-  var note = '<div class="note">近 5 年（' + rows[0].year + '–' + rows[rows.length - 1].year +
-    '）营收与利润的「国内 / 海外」结构。当前为<b>示意性拆分</b>：以各公司公开年报大致海外敞口为基准比例，' +
-    '对 real_data.js 真实年度营收 / 利润按年拆分；真实分部口径（地区收入明细）以公司年报披露为准。' +
-    (data.isDefault ? '本股未单独配置海外敞口参数，按默认 15% 估算。' : '') + '</div>';
+  var okCount = years.filter(function (y) { return real.years[y].status === 'ok'; }).length;
+  // 最后更新时间（按数据库 updated_at 最新值）
+  var updatedAt = real.updated_at || null;
+  var updatedTxt = updatedAt ? ('最后更新：' + String(updatedAt).replace('T', ' ').slice(0, 16)) : '最后更新：—';
+  var note = '<div class="note">数据来源：年报/中报「营业收入构成 · 分地区」官方披露（经 NeoData 金融搜索服务聚合，含原文链接），' + okCount + '/' + years.length + ' 期有真实海外占比，其余诚实标 GAP。总营收为空时由海外+国内拆分加总回填。</div>';
 
   return '<div class="panel-card" id="fundRegion">' +
-    '<div class="panel-card-title">近5年营收/利润 · 国内 vs 海外占比</div>' +
-    '<span class="src-tag src-tag-demo">演示·示意拆分</span>' +
-    '<div class="rs-block"><div class="rs-block-h">营收结构（国内 / 海外）</div>' + stackBars('rev') + '</div>' +
-    '<div class="rs-block"><div class="rs-block-h">利润结构（国内 / 海外）</div>' + stackBars('prof') + '</div>' +
-    legend + tbl + note +
+    '<div class="panel-card-title">营收 · 国内 vs 海外占比 <span class="src-tag">真实·年报分地区 · 半年频</span>' +
+      '<button class="rs-update-btn" onclick="refreshRegionSplit(\'' + s.symbol + '\',\'' + (s.name || '').replace(/'/g, '') + '\')">更新</button>' +
+    '</div>' +
+    '<div class="rs-meta">' +
+      '<span class="rs-meta-src">数据源：NeoData 金融搜索（copilot.tencent.com/agenttool/v1/neodata）聚合官方年报/中报原文</span>' +
+      '<span class="rs-meta-upd">' + updatedTxt + '</span>' +
+    '</div>' +
+    '<div class="rs-real-list">' + rows + '</div>' +
+    note +
     '</div>';
+}
+
+// 分地区占比卡片「更新」按钮：调 /api/fetch_region_split 重新抓取该股分地区数据，
+// merge 写 MySQL + 重生成 js/region_split_real.js，再刷新卡片。
+function refreshRegionSplit(symbol, name) {
+  var btn = null;
+  try {
+    var cards = document.querySelectorAll('#fundRegion .rs-update-btn');
+    for (var i = 0; i < cards.length; i++) { if (cards[i].onclick && cards[i].onclick.toString().indexOf(symbol) >= 0) { btn = cards[i]; break; } }
+  } catch (e) {}
+  if (btn) { btn.disabled = true; btn.textContent = '更新中…'; }
+  if (typeof fetchRegionSplitForStock !== 'function') {
+    if (btn) { btn.disabled = false; btn.textContent = '更新'; }
+    return;
+  }
+  fetchRegionSplitForStock(symbol, name || '').then(function (j) {
+    if (btn) { btn.disabled = false; btn.textContent = '更新'; }
+    // 刷新卡片 + 侧栏（若该股票为当前详情页）
+    if (typeof currentStockId !== 'undefined' && currentStockId) {
+      if (typeof renderDetail === 'function') renderDetail();
+      if (typeof renderSidebar === 'function') renderSidebar();
+    }
+  }, function () {
+    if (btn) { btn.disabled = false; btn.textContent = '更新'; }
+  });
 }
 
 // 盈利与质量（真实 sixgate）：毛利率/净利率/ROE/负债率/增速/现金流质量 + 衍生提示
@@ -1361,7 +1934,10 @@ function renderBizSegments(s) {
     '<div class="bs-verdict ' + vcls + '">' + verdict + '（主业占比 ' + (Math.round(topRatio * 1000) / 10) + '% · HHI ' + (Math.round(hhi * 1000) / 10) + '）</div>' +
     '<div class="bs-judge">' + headJudge + '。' + tailJudge + '</div>' +
     '<div class="bs-rows">' + rows + '</div>' +
-    (minorCount > 0 ? '<div class="placeholder-empty sm">另有 ' + minorCount + ' 个占比 &lt;1% 的细分板块未列入</div>' : '');
+    (minorCount > 0 ? '<div class="placeholder-empty sm">另有 ' + minorCount + ' 个占比 &lt;1% 的细分板块未列入</div>' : '') +
+    '<div class="src-note">数据来源：<b>真实财报营收/产品拆分</b>（年报主营业务构成 · 经 NeoData/WeStock 聚合，原始披露归集于「财报原文」）· 占比与毛利率均来自披露值，不推算。</div>' +
+    '<div class="mod-refresh-row"><button class="mod-refresh-btn" onclick="refreshModule(\'segments\', \'' + s.symbol + '\', \'' + opEsc((s && s.name) || '') + '\', this)">🔄 刷新数据</button>' +
+    '<span class="mod-refresh-hint">后端 /api/fetch_segments（财报分部重抓）</span></div>';
 }
 
 // 行业景气度 + 同业对比（真实数据）：行业归属/阶段/锚点 + 样本内指标分位
@@ -1467,12 +2043,133 @@ function renderPolicyPlaceholder(s) {
 }
 
 // ============================================================================
-// ============================================================================
 // 情绪面模块（合并原「情绪面」+「舆论面」：反馈市场各方面对此个股的情绪与热度）
 // 数据：s.news / s.heat（个股对象） + window.OPINION_DATA[symbol]（舆论样本） + s.opinion（用户覆盖/标注）
 // 颜色语义：看多·利好·乐观 = 红(--up)，看空·利空·悲观 = 绿(--down)（与「涨红跌绿」一致）
 // ============================================================================
 
 // 归一化情绪标签 → 利好/利空/中性（兼容 s.news 的 正面/负面 与 OPINION_DATA 的 利好/利空）
+
+// ============= 财报原文（年报 / 中报 / 一季报 / 三季报）源链接 =============
+// 数据：data/archive.db 的 filings 表 JOIN documents（来源巨潮 cninfo / 港交所 hkexnews 法定披露），
+// 后端 /api/archive/filings?symbol= 按 symbol 返回逐篇 source_url（原文深链）+ pdf_path（本地已下 PDF）。
+// 仅展示源链接，绝不编造；data_server 未启动时诚实降级提示。
+//
+// 2026-08-15 用户反馈：卡片表头/年度行反复注入链接造成堆叠拥挤，且财报原文已统一归集到底部列表，
+// 故移除卡片内注入，全部原文入口只保留底部 fundFilingsBox 分组列表。
+function ffEsc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+  });
+}
+// R2：财报原文类型标注映射——中报(interim)必须显式标「中报」，不得笼统归「季报」。
+function rtFilingTypeLabel(t) {
+  return ({ annual: '年报', interim: '中报', q1: '一季报', q3: '三季报', other: '其他' })[t] || (t || '其他');
+}
+function ffFilingRowHTML(f) {
+  var url = f.source_url || "";
+  var date = f.ann_date || "";
+  var rawType = f.filing_type || f.period || "财报";
+  var type = rtFilingTypeLabel(rawType);
+  var title = f.title || (f.symbol + " " + (f.period || "") + " 财报");
+  var links = "";
+  if (url) {
+    links += '<a class="ff-link" href="' + ffEsc(url) + '" target="_blank" rel="noopener">查看原文 ↗</a>';
+  }
+  if (f.pdf_path && f.pdf_status === 'ok') {
+    links += '<a class="ff-link ff-link-local" href="/api/archive/pdf?id=' + encodeURIComponent(f.doc_id) + '" target="_blank" rel="noopener">本地PDF</a>';
+  }
+  if (!links) links = '<span class="ff-muted">源链接暂不可用</span>';
+  var rpy = ffReportYear(f);
+  var rpyTag = rpy ? '<span class="ff-rpyear ff-muted">报告期 ' + ffEsc(rpy) + '</span>' : '';
+  return '<div class="ff-item">'
+    + '<span class="ff-type" data-filing-type="' + ffEsc(rawType) + '">' + ffEsc(type) + '</span>'
+    + '<span class="ff-title">' + ffEsc(title) + '</span>'
+    + '<span class="ff-date">' + ffEsc(date) + '</span>'
+    + rpyTag
+    + '<span class="ff-links">' + links + '</span>'
+    + '</div>';
+}
+function ffReportYear(f) {
+  // 报告期年（行内标签用）：优先 period 前4位；港股/缺失时从标题年份推断。
+  var p = String(f.period || '');
+  if (/^\d{8}$/.test(p)) return p.slice(0, 4);
+  var m = /(19|20)\d{2}/.exec(String(f.title || ''));
+  return m ? m[0] : '';
+}
+function loadFundFilings(s) {
+  var box = document.getElementById('fundFilingsBox');
+  if (!box) return;
+  // 已拉取过：直接复用，避免切换 stock 时重复请求
+  if (box.dataset.loaded === '1') return;
+  box.innerHTML = '<span class="ff-msg ff-msg-loading">加载财报原文链接…</span>';
+  fetch('/api/archive/filings?symbol=' + encodeURIComponent(s.symbol) + '&limit=200')
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (!res || !res.ok || !Array.isArray(res.items) || !res.items.length) {
+        box.innerHTML = '<div class="ff-msg ff-msg-empty">暂无财报原文归档（启动 data_server.py 抓取后可查看年报 / 季报原文）</div>';
+        return;
+      }
+      box.dataset.loaded = '1';
+      box.innerHTML = renderFundFilingsList(res.items);
+    })
+    .catch(function () {
+      box.innerHTML = '<div class="ff-msg ff-msg-err">查看财报原文需启动本地数据服务：<code>python data_server.py 8090</code></div>';
+    });
+}
+function renderFundFilingsList(items) {
+  // 按「披露年」(ann_date 年) 分组；年份降序（最新披露年在前）。同一年内按报告期(YYYYMMDD)升序：
+  //   0331 一季报 → 0630 中报 → 0930 三季报 → 1231 年报（与用户要求的「一季报、中报、三季报、年报」一致）。
+  // 年份提取：优先 ann_date 前 4 位（披露年，恒有值）；缺失时回退 period 前 4 位（A股 8 位 YYYYMMDD）。
+  // 报告期年仅作行内标签(见 ffReportYear)，不参与分组，避免 period=NULL 导致全文/摘要分落不同年。
+  function ffYearOf(f) {
+    // 按「披露/发布年」(ann_date 年) 归组 —— 对齐用户"按发布时间排列"的预期：
+    // FY2025 年报 2026-04 披露 → 归入「2026年」。报告期年仅作行内标签(ffReportYear)，
+    // 不再用于分组，根治 period=NULL 时「全文归报告期年、摘要归公告年」的错裂。
+    var d = String(f.ann_date || '');
+    if (/^\d{4}/.test(d)) return d.slice(0, 4);
+    var p = String(f.period || '');
+    if (/^\d{8}$/.test(p)) return p.slice(0, 4);          // ann_date 缺失时回退报告期年
+    return '未知';
+  }
+  function ffSortKey(f) { // 年内排序键：period 优先，缺失回退 ann_date
+    var p = String(f.period || '');
+    return /^\d{8}$/.test(p) ? p : String(f.ann_date || '');
+  }
+  // 年内排序：定期报告按报告期升序（一季报→中报→三季报→年报），非定期(other)排到末尾。
+  function ffMonthRank(f) {
+    var m = ({ q1: 1, interim: 2, q3: 3, annual: 4 })[f.filing_type || ''] || 9;
+    return m;
+  }
+  var byYear = {};
+  items.forEach(function (f) {
+    var y = ffYearOf(f);
+    (byYear[y] = byYear[y] || []).push(f);
+  });
+  var years = Object.keys(byYear).sort(function (a, b) {
+    if (a === '未知') return 1;
+    if (b === '未知') return -1;
+    return a < b ? 1 : (a > b ? -1 : 0); // 年份降序
+  });
+  var body = years.map(function (y) {
+    var arr = byYear[y];
+    arr.sort(function (a, b) { // 同年内：先按定期顺序(一季→中报→三季→年报)，再按报告期/公告日升序；other 置末
+      var ra = ffMonthRank(a), rb = ffMonthRank(b);
+      if (ra !== rb) return ra - rb;
+      var ka = ffSortKey(a), kb = ffSortKey(b);
+      return ka < kb ? -1 : (ka > kb ? 1 : 0);
+    });
+    var yLabel = (y === '未知') ? '未知年份' : (y + '年');
+    var rows = arr.map(ffFilingRowHTML).join('');
+    return '<div class="ff-group" data-ff-year="' + ffEsc(y) + '">'
+      + '<div class="ff-group-h">' + ffEsc(yLabel) + '</div>'
+      + '<div class="ff-list">' + rows + '</div>'
+      + '</div>';
+  }).join('');
+  var note = '<div class="ff-note">分组口径：按「披露/发布年」(ann_date) 归组——FY2025 年报若于 2026 年披露，归入「2026年」；每行「报告期」标签标注该报告对应的会计期间。A 股定期报告口径：一季报（Q1）、中报（Q2）、三季报（Q3）、年报（Q4）。港股口径：年报 + 中期报告（财年常非自然年，按披露年归组）。原文来源：巨潮 CNInfo（A股）/ 港交所 HKEX（港股）法定披露。</div>';
+  return '<div class="ff-head">财报原文（年报 / 中报 / 一季报 / 三季报）· 来源巨潮 / 港交所法定披露</div>'
+    + body
+    + note;
+}
 
 registerDetailTab('fund', '基本面', renderFundamentalPanel);

@@ -96,12 +96,12 @@ check('custom_stocks 解析出 49 只', customSyms.length === 49, 'got ' + custo
 const missing = customSyms.filter(s => !bySym[s]);
 check('49 只自定义股全部进入 allStocks', missing.length === 0, 'missing ' + JSON.stringify(missing));
 const missingDefault = watchSyms.filter(s => !bySym[s]);
-check('默认 16 只未丢失', missingDefault.length === 0, 'missing ' + JSON.stringify(missingDefault));
+check('全部 16 只未丢失', missingDefault.length === 0, 'missing ' + JSON.stringify(missingDefault));
 const dup = Object.keys(bySym).filter(k => bySym[k] > 1);
 check('无 symbol 重复', dup.length === 0, JSON.stringify(dup));
-check('allStocks 总数 = 默认 16 + 自定义 49 = 65', stocks.length === 65, 'got ' + stocks.length);
+check('allStocks 总数 = 全部 16 + 自定义 49 = 65', stocks.length === 65, 'got ' + stocks.length);
 
-// 字段映射：与内置股同构
+// 字段映射：与种子股同构
 const sample = stocks.find(s => s.symbol === '000333.SZ');
 check('自定义股映射出行情字段（000333.SZ 现价 > 0）', !!sample && sample.current_price > 0,
   sample ? String(sample.current_price) : 'not found');
@@ -182,7 +182,7 @@ check('双重 JSON.stringify 的 custom_stocks 仍能恢复 49 只', stocks4.len
 const store5 = Object.assign({}, baseStore);
 store5['stockinsight_custom_stocks'] = '{not-json';
 const stocks5 = run(store5).stocks;
-check('custom_stocks 损坏时降级为仅默认股（不抛错）', stocks5.length === 16, 'got ' + stocks5.length);
+check('custom_stocks 损坏时降级为仅基础股（不抛错）', stocks5.length === 16, 'got ' + stocks5.length);
 
 // ---- 场景 6：持久化基线（仅受 git 跟踪的 user_watchlist.js，无 localStorage/user_data.json）----
 // 验证：换机器 / 清浏览器缓存后，49 只自选股仍恒在（不依赖 user_data.json / localStorage）。

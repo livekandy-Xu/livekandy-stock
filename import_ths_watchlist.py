@@ -5,7 +5,7 @@
 ---------------------------------------
 输入：三张截图解析得到的「全部自选」 + 「行业龙头」列表（手动维护在 THS_IMPORT 字典里）
 逻辑：
-  - 与 existing user_data.json 中已存在的自定义股 + 14 内置样本股 + 2 extra 股票去重
+  - 与 existing user_data.json 中已存在的全部股票（含 2 只 extra_stocks 标的）去重
   - 跳过基金/非股票标的（160637 创业板LOF基金）
   - 新股写入 stockinsight_watchlist 与 stockinsight_custom_stocks（结构与 addStockByCode 一致）
   - 给每只新股附 "同花顺-全部自选" / "同花顺-行业龙头" 直接标签（写入 stockinsight_stock_tags）

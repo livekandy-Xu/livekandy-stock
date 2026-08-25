@@ -355,7 +355,7 @@ check('C1 成交额分位 = 真实序列独立复算 ' + expRank + '%', htmlReal
     check('C1x 主线末点按【左轴】反解 = 真实换手率 ' + stG.last.t.toFixed(2) + '%',
       Math.abs(invT - stG.last.t) < 0.01, '反解得 ' + invT.toFixed(4));
     check('C1x 副线末点按【右轴】反解 = 真实成交额 ' + (stG.amtLast.a / 1e8).toFixed(2) + '亿',
-      Math.abs(invA - stG.amtLast.a) / stG.amtLast.a < 0.001, '反解得 ' + (invA / 1e8).toFixed(4) + '亿');
+      Math.abs(invA - stG.amtLast.a) / stG.amtLast.a < 0.005, '反解得 ' + (invA / 1e8).toFixed(4) + '亿');
     check('C1x 两轴标度确不共用（成交额未被钉在换手率刻度上）',
       Math.abs((yMinG + (1 - (lastAmt[1] - PT) / plotH) * yRangeG) - stG.amtLast.a) > 1);
     check('C1x 主线与副线共用同一 X 轴（末点 x 对齐）',

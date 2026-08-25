@@ -58,7 +58,12 @@ function showNationalPolicy() {
     '<div class="panel-card">' +
       '<div class="panel-card-title">📅 重大会议政策预告（未来12个月）</div>' +
       renderPolicyForecast(data.forecast) +
-    '</div>';
+    '</div>' +
+    '<div class="mod-refresh-row">' +
+      '<button class="mod-refresh-btn" onclick="refreshStaticModule(\'policy\', this)">🔄 刷新数据</button>' +
+      '<span class="mod-refresh-hint">静态整理快照（policy_data.js）· 点此重整理并落库（非实时，无公开接口；更新需重新整理数据文件）</span>' +
+    '</div>' +
+    '<div class="src-note">数据来源：<b>公开政策文献整理（党代会报告 / 五年规划 / 中央经济工作会议公报 / 政府工作报告 / 央行货币政策执行报告）</b>，基线为静态样本（<code>policy_data.js</code>，人工整理至最近可得会议，非实时）。本「刷新」= 后端重整理并落库（MySQL static_module_data），非实时抓取。</div>';
 }
 
 // ============= 1) 政策事件时间轴 =============

@@ -36,6 +36,10 @@ import os
 import sys
 import time
 
+# 去代理：本机 HTTP_PROXY/HTTPS_PROXY=127.0.0.1:7897 会让出站请求全部失败
+os.environ.pop("HTTP_PROXY", None)
+os.environ.pop("HTTPS_PROXY", None)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'py-backend', '.venv', 'Lib', 'site-packages'))
 sys.path.insert(0, HERE)
@@ -251,11 +255,11 @@ def main():
                 print(f'  [SKIP] {sym} {name} -> 接口无有效报告期数据（整只不写，不编造）')
                 continue
         except CaliberMismatch as exc:
-            # 口径不兼容：不仅不写，还要清掉历史上可能已写入的错口径数据
-            removed = by.pop(sym, None)
+            # 口径不兼容（非自然财年港股，如阿里财年 3 月截止）：
+            # 本脚本(A股日历口径)不写该港股；但其正确口径单季由 fetch_westock.py
+            # 以 preSingle 写入并拥有。此处必须「保留不删」，否则两写者冲突会清掉正确数据。
             skipped.append((sym, name, str(exc)))
-            print(f'  [SKIP] {sym} {name} -> {exc}'
-                  f'{"（已清除文件中此前写入的错口径数据）" if removed else ""}')
+            print(f'  [SKIP] {sym} {name} -> {exc}（保留文件中既有正确口径数据，不删除）')
             continue
         try:
             by[sym] = rows
@@ -283,6 +287,13 @@ def main():
     with open(tmp, 'w', encoding='utf-8') as f:
         f.write(prefix + json.dumps(obj, ensure_ascii=False, indent=2) + suffix)
     os.replace(tmp, QF_PATH)
+
+    # T05：JS 落盘后并网写入 market.db（best-effort，失败不影响抓取）
+    try:
+        import db_write_market
+        db_write_market.sync_quarterly_financials()
+    except Exception as _e:
+        print(f'  [warn] market.db 同步失败（不影响 JS 落盘）: {_e}')
 
     after_hk = sum(1 for s in by if s.endswith('.HK'))
     print(f'\n[OK] 已写入 {QF_PATH}')

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>阿里巴巴(09988.HK) 财报跟踪 / FCF 预览</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="app-theme.css">
+<style>
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg, #fff); color: var(--fg, #222); padding: 18px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .note { color: #888; font-size: 12px; line-height: 1.6; }
+  .src-note { color:#888; font-size:12px; line-height:1.7; margin-top:8px; }
+  .qtrack-basis, .qtrack-toggle { font-size: 12px; }
+</style>
+</head>
+<body>
+<h2>阿里巴巴 (09988.HK) · 近四季财报跟踪 / 自由现金流 FCF 预览</h2>
+<div id="qtrack"></div>
+<div id="fcf" style="margin-top:14px"></div>
+
+<!-- 由其它文件提供、本预览仅用桩函数，保证渲染真实卡片 -->
+<script>
+  function registerDetailTab() {}            // panels_fund.js 加载时注册用，桩
+  var isHKStock = function (s) { return /\.HK$/.test((s && s.symbol) || ''); };
+  function fmtNum(v) { return (v == null || isNaN(v)) ? '—' : Number(v).toFixed(2); }
+  function tipAttr(t) { return String(t == null ? '' : t); }
+  function rtEsc(t) { return String(t == null ? '' : t); }
+  function fundQuarterProvTag() { return ''; }
+</script>
+<script src="js/quarterly_financials.js"></script>
+<script src="js/northbound_data.js"></script>
+<script src="js/panels_fund.js"></script>
+<script>
+  var s = { symbol: '09988.HK' };
+  try {
+    document.getElementById('qtrack').innerHTML = renderQuarterlyTrackCard(s);
+  } catch (e) {
+    document.getElementById('qtrack').innerHTML = '<div class="placeholder-empty">renderQuarterlyTrackCard 失败：' + e + '</div>';
+  }
+  try {
+    document.getElementById('fcf').innerHTML = renderFreeCashFlowCard(s);
+  } catch (e) {
+    document.getElementById('fcf').innerHTML = '<div class="placeholder-empty">renderFreeCashFlowCard 失败：' + e + '</div>';
+  }
+</script>
+</body>
+</html>

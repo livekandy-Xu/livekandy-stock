@@ -1,0 +1,37 @@
+# 重资产 / 数据（不进镜像，运行时按需生成或由 volume 提供）
+data/
+_pylibs/
+__pycache__/
+*.pyc
+*.pyo
+.venv
+**/.venv
+py-backend/.venv
+node_modules/
+_bak_*
+_tmp_*
+_log_*
+_*/ 
+
+# 敏感 / 本地配置
+.env
+*.env
+user_data.json
+stockinsight.db
+*.db
+*.sqlite
+*.sqlite3
+
+# 版本控制与 IDE
+.git
+.gitignore
+.githooks
+.workbuddy/
+
+# 归档产物（archive_db 运行时落盘，不进镜像）
+archive/
+*_archive.db
+
+# 操作系统噪声
+.DS_Store
+Thumbs.db

@@ -178,9 +178,12 @@ function calcForwardPE(s) {
 //   月线：按 YYYY-MM 分组，取每月最后交易日收盘，月 high/low 同理。
 
 function renderSectionNav(navId, items) {
+  // 统一为每个导航项自动追加序号前缀，保持基本面/技术面/情绪面/买卖测算/内在估值一致。
+  const nums = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩','⑪','⑫'];
   return '<nav class="detail-nav detail-nav--pane" id="' + navId + '">' +
-    items.map(function (it) {
-      return '<a href="javascript:void(0)" data-target="' + it[0] + '" onclick="scrollToSection(\'' + it[0] + '\')">' + it[1] + '</a>';
+    items.map(function (it, idx) {
+      const label = (nums[idx] || '') + it[1];
+      return '<a href="javascript:void(0)" data-target="' + it[0] + '" onclick="scrollToSection(\'' + it[0] + '\')">' + label + '</a>';
     }).join('') + '</nav><div class="detail-nav-spacer"></div>';
 }
 
@@ -194,16 +197,29 @@ const TECH_NAV_ITEMS = [
 ];
 
 // 基本面段序：原④「行情」已随「行情与 52 周区间」卡迁往技术面，后续各段顺序上移一位。
+// 序号由 renderSectionNav 统一注入，避免各面板手动维护不一致。
+// 【顺序铁律】本数组必须严格等于 renderFundamentalPanel 里的**页面 DOM 出现顺序**
+// （含嵌在段内的子卡：fundRegion 在 fundTrend 内、industryTrendBox 在 fundIndustry 内、
+//  earningsCheckBox/peerCompareBox 在 fundDeep 内）。顺序一旦与页面不符，菜单序号会与
+//  页面段落序号错位（点⑧却亮④，用户实测已复现）。改这里请同步改 panels_fund.js 的 .fund-seg-n。
 const FUND_NAV_ITEMS = [
-  ['fundOverview', '①概览'], ['fundTrend', '②趋势'], ['fundRegion', '②国内外'], ['fundMetrics', '③指标'],
-  ['fundDeep', '④深度研究'], ['peerCompareBox', '④同业对比'], ['earningsCheckBox', '④财报体检'],
-  ['fundIndustry', '⑤行业赛道'], ['industryTrendBox', '⑤行业景气'],
-  ['fundHighRisk', '⑥亮点风险'], ['fundVerdict', '⑦综合评价'], ['fundReportNotes', '⑧点评']
+  ['fundVerdict', '综合评价'],
+  ['fundOverview', '概览'],
+  ['fundTrend', '趋势'],
+  ['fundRegion', '国内外'],
+  ['earningsCheckBox', '财报体检'],
+  ['fundMetrics', '关键指标'],
+  ['fundIndustry', '行业赛道'],
+  ['industryTrendBox', '行业景气'],
+  ['peerCompareBox', '同业对比'],
+  ['fundHighRisk', '亮点风险'],
+  ['fundDeep', '深度研究'],
+  ['fundReportNotes', '点评']
 ];
 
 const SENT_NAV_ITEMS = [
   ['sentRadar', '雷达'], ['sentHeat', '热度'], ['sentNews', '新闻'],
-  ['sentCeleb', '名人'], ['sentMgmt', '管理层']
+  ['sentCeleb', '名人'], ['sentMgmt', '管理层'], ['sentExternal', '外部观点']
 ];
 
 

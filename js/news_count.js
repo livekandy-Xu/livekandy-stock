@@ -2,22 +2,106 @@
 // 数据来源：EastMoney 新闻搜索（akshare / urllib 直连）。仅聚合量，不区分正负面。
 const NEWS_COUNT = {
   "meta": {
-    "generatedAt": "2026-08-05T00:24:32",
+    "generatedAt": "2026-08-25T20:32:16",
     "source": "EastMoney 新闻搜索",
-    "total": 65,
-    "withData": 65,
+    "total": 67,
+    "withData": 67,
     "empty": 0
   },
   "bySymbol": {
     "002594.SZ": {
       "counts": {
-        "d7": 17,
-        "d30": 51,
+        "d7": 3,
+        "d30": 44,
         "d90": 99,
         "d365": 99
       },
       "trend": "up",
       "items": [
+        {
+          "title": "宁德时代专门给碳中和开了场发布会，图什么？",
+          "url": "http://finance.eastmoney.com/a/202608193846596276.html",
+          "time": "2026-08-19",
+          "source": "界面新闻"
+        },
+        {
+          "title": "5万亿投资开闸 新型电网产业链机会何在？ | 拆解“六张网”",
+          "url": "http://finance.eastmoney.com/a/202608183843874536.html",
+          "time": "2026-08-18",
+          "source": "界面新闻"
+        },
+        {
+          "title": "大客户引入“二供”：加特兰三年半巨亏逾9亿",
+          "url": "http://finance.eastmoney.com/a/202608143841780674.html",
+          "time": "2026-08-14",
+          "source": "财中社"
+        },
+        {
+          "title": "海外首次成为储能电芯主战场",
+          "url": "http://finance.eastmoney.com/a/202608133840751891.html",
+          "time": "2026-08-13",
+          "source": "界面新闻"
+        },
+        {
+          "title": "超1.94万个！宇树科技中签号出炉；7月乘用车销量前10仅1款燃油车；海康威视拟分红超50亿元丨每经早参",
+          "url": "http://finance.eastmoney.com/a/202608123838305218.html",
+          "time": "2026-08-12",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "大肉签超纯应材上市首日股价大涨662%，单签可赚超20万元，中微公司提前布局",
+          "url": "http://finance.eastmoney.com/a/202608113838133441.html",
+          "time": "2026-08-11",
+          "source": "时代财经"
+        },
+        {
+          "title": "上半年亏损28.90亿，数亿“奖金”没送出去，储能新业务能为天合光能扛起大梁吗？",
+          "url": "http://finance.eastmoney.com/a/202608103836724128.html",
+          "time": "2026-08-10",
+          "source": "理财周刊-财事汇"
+        },
+        {
+          "title": "多省公布上半年经济“成绩单”：制造业贷款持续高增",
+          "url": "http://finance.eastmoney.com/a/202608083835586250.html",
+          "time": "2026-08-08",
+          "source": "中国经营网"
+        },
+        {
+          "title": "故障率检出高逾20倍：中创新航“老三”不保",
+          "url": "http://finance.eastmoney.com/a/202608073835384046.html",
+          "time": "2026-08-07",
+          "source": "财中社"
+        },
+        {
+          "title": "锂电产业链周记 | 上半年全球动力电池前十榜中企份额创新高 刚果(金)禁止铜精矿、钴精矿出口",
+          "url": "http://finance.eastmoney.com/a/202608073835367432.html",
+          "time": "2026-08-07",
+          "source": "界面新闻"
+        },
+        {
+          "title": "多机构调研汽车业上市公司 全球化与新业务获关注",
+          "url": "http://finance.eastmoney.com/a/202608063832954737.html",
+          "time": "2026-08-06",
+          "source": "经济参考报"
+        },
+        {
+          "title": "诺德股份半年报透视：营收翻倍靠储能，AI铜箔贡献有限",
+          "url": "http://finance.eastmoney.com/a/202608063834018465.html",
+          "time": "2026-08-06",
+          "source": "时代周报"
+        },
+        {
+          "title": "券商8月金股转向价值风格 食品饮料、传媒行业权重明显增加",
+          "url": "http://finance.eastmoney.com/a/202608053832379682.html",
+          "time": "2026-08-05",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "市占率超七成，中国动力电池军团再创新高 | 动力电池排名⑥",
+          "url": "http://finance.eastmoney.com/a/202608053832814645.html",
+          "time": "2026-08-05",
+          "source": "界面新闻"
+        },
         {
           "title": "7月销量登顶：比亚迪加码腾势Z9S",
           "url": "http://finance.eastmoney.com/a/202608043831315769.html",
@@ -113,105 +197,51 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607303826992346.html",
           "time": "2026-07-30",
           "source": "证券时报网"
-        },
-        {
-          "title": "美联储今年连续五次按兵不动；道指跌超1100点 国际油价大涨7%；月之暗面完成超35亿美元F轮融资丨每经早参",
-          "url": "http://finance.eastmoney.com/a/202607303825553524.html",
-          "time": "2026-07-30",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "比亚迪李云飞：王传福个人没有直接投资长鑫科技",
-          "url": "http://finance.eastmoney.com/a/202607293824919674.html",
-          "time": "2026-07-29",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "吉利官宣智驾强制国标“首证”",
-          "url": "http://finance.eastmoney.com/a/202607293825193510.html",
-          "time": "2026-07-29",
-          "source": "财中社"
-        },
-        {
-          "title": "智驾“小蓝灯”不合国标将被禁用，网友：它就是马路闪光弹和软柿子！",
-          "url": "http://finance.eastmoney.com/a/202607293825261030.html",
-          "time": "2026-07-29",
-          "source": "红星资本局"
-        },
-        {
-          "title": "四大板块同步战略换防：上汽集团常态化轮岗深意",
-          "url": "http://finance.eastmoney.com/a/202607293825145647.html",
-          "time": "2026-07-29",
-          "source": "财中社"
-        },
-        {
-          "title": "内塔尼亚胡称与特朗普进行了“极佳的会晤”；苹果创新高 光通信、存储板块大跌；《财富》世界500强名单出炉；MSCI：长鑫科技纳入丨每经早参",
-          "url": "http://finance.eastmoney.com/a/202607293823956317.html",
-          "time": "2026-07-29",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "宁德时代回应中东订单变化：不会参与储能价格内卷 看好下半年及明年需求 | 直击业绩会",
-          "url": "http://finance.eastmoney.com/a/202607243820833811.html",
-          "time": "2026-07-24",
-          "source": "财联社"
-        },
-        {
-          "title": "专利战又起，LG新能源在美起诉亿纬锂能",
-          "url": "http://finance.eastmoney.com/a/202607243820792486.html",
-          "time": "2026-07-24",
-          "source": "界面新闻"
-        },
-        {
-          "title": "千股抢筹、千股清仓！基金资金“大挪移”抢先看，下半年的投资机会在哪里？",
-          "url": "http://finance.eastmoney.com/a/202607243820572047.html",
-          "time": "2026-07-24",
-          "source": "理财周刊-财事汇"
-        },
-        {
-          "title": "财富中国500强放榜：车企洗牌",
-          "url": "http://finance.eastmoney.com/a/202607233819062572.html",
-          "time": "2026-07-23",
-          "source": "财中社"
-        },
-        {
-          "title": "34.94亿主力资金净流入，钠离子电池概念涨3.71%",
-          "url": "http://finance.eastmoney.com/a/202607233819058365.html",
-          "time": "2026-07-23",
-          "source": "证券时报网"
-        },
-        {
-          "title": "九成收入依赖宁王：金川瑞翔37.8亿募资押向57%利用率的红海",
-          "url": "http://finance.eastmoney.com/a/202607233818475179.html",
-          "time": "2026-07-23",
-          "source": "财中社"
-        },
-        {
-          "title": "国内装车“刹车” 海外出货狂飙：上半年动力电池出口逆势大涨50%",
-          "url": "http://finance.eastmoney.com/a/202607223817412210.html",
-          "time": "2026-07-22",
-          "source": "界面新闻"
-        },
-        {
-          "title": "分红1.37亿后募资补流3.56亿，净利大增46%现金流仅增6.5%：维安股份IPO成色几何？",
-          "url": "http://finance.eastmoney.com/a/202607223817267554.html",
-          "time": "2026-07-22",
-          "source": "财中社"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-20",
       "initialized": true,
       "empty": false
     },
     "601318.SH": {
       "counts": {
-        "d7": 8,
-        "d30": 41,
+        "d7": 5,
+        "d30": 44,
         "d90": 99,
         "d365": 99
       },
       "trend": "up",
       "items": [
+        {
+          "title": "杠杆资金大手笔加仓股名单",
+          "url": "http://finance.eastmoney.com/a/202608073834873345.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "非银金融行业资金流出榜：华泰证券等净流出资金居前",
+          "url": "http://finance.eastmoney.com/a/202608073835258258.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "两融余额三连升 373.33亿增量杠杆资金进场",
+          "url": "http://finance.eastmoney.com/a/202608073834902748.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "非银金融行业资金流出榜：中信证券等净流出资金居前",
+          "url": "http://finance.eastmoney.com/a/202608063833914536.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "31股受融资客青睐，净买入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832055192.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "83股特大单净流入资金超2亿元",
           "url": "http://finance.eastmoney.com/a/202608043831312962.html",
@@ -361,51 +391,45 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607203813723966.html",
           "time": "2026-07-20",
           "source": "澎湃新闻"
-        },
-        {
-          "title": "5家保险公司齐发声，坚定支持资本市场发展",
-          "url": "http://finance.eastmoney.com/a/202607203813474081.html",
-          "time": "2026-07-20",
-          "source": "澎湃新闻"
-        },
-        {
-          "title": "险资、券商、公募接连出手，多家上市公司公布中期分红计划",
-          "url": "http://finance.eastmoney.com/a/202607203813496185.html",
-          "time": "2026-07-20",
-          "source": "第一财经"
-        },
-        {
-          "title": "业绩与股价齐飞：上市险企集体发声“坚定支持资本市场”",
-          "url": "http://finance.eastmoney.com/a/202607203813451460.html",
-          "time": "2026-07-20",
-          "source": "第一财经"
-        },
-        {
-          "title": "平安、太保、新华三大险企同日发声：坚定看好中国资本市场，加大权益投资",
-          "url": "http://finance.eastmoney.com/a/202607203813474484.html",
-          "time": "2026-07-20",
-          "source": "界面新闻"
-        },
-        {
-          "title": "【财闻联播】最新公告！总投资超333亿元，涉及“宁王”！股价连续大跌，兆易创新回应",
-          "url": "http://finance.eastmoney.com/a/202607203813578343.html",
-          "time": "2026-07-20",
-          "source": "券商中国"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600887.SH": {
       "counts": {
-        "d7": 7,
-        "d30": 32,
+        "d7": 4,
+        "d30": 31,
         "d90": 55,
         "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "3.29亿主力资金净流入，乳业概念涨3.82%",
+          "url": "http://finance.eastmoney.com/a/202608103836631044.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "15.03亿元资金今日流入食品饮料股",
+          "url": "http://finance.eastmoney.com/a/202608103836630786.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "生态农业概念涨2.76%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608103836630254.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "食品饮料行业今日跌1.07%，主力资金净流出11.52亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832636658.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "食品饮料行业今日跌1.71%，主力资金净流出15.57亿元",
           "url": "http://finance.eastmoney.com/a/202608043831237316.html",
@@ -561,45 +585,135 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607163808859356.html",
           "time": "2026-07-16",
           "source": "财联社"
-        },
-        {
-          "title": "布局科创赛道显成效，中国人寿投资收益带动上半年业绩预增长超200%",
-          "url": "http://finance.eastmoney.com/a/202607153806210139.html",
-          "time": "2026-07-15",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "乳业概念下跌1.70%，5股主力资金净流出超千万元",
-          "url": "http://finance.eastmoney.com/a/202607093800056025.html",
-          "time": "2026-07-09",
-          "source": "证券时报网"
-        },
-        {
-          "title": "食品饮料行业资金流出榜：贵州茅台等6股净流出资金超5000万元",
-          "url": "http://finance.eastmoney.com/a/202607093800125617.html",
-          "time": "2026-07-09",
-          "source": "证券时报网"
-        },
-        {
-          "title": "伊利旗下浙江乳业公司增资至3.23亿",
-          "url": "http://finance.eastmoney.com/a/202607083798313532.html",
-          "time": "2026-07-08",
-          "source": "南方财经网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "002027.SZ": {
       "counts": {
-        "d7": 3,
-        "d30": 12,
-        "d90": 43,
-        "d365": 78
+        "d7": 17,
+        "d30": 25,
+        "d90": 46,
+        "d365": 96
       },
-      "trend": "down",
+      "trend": "up",
       "items": [
+        {
+          "title": "分众传媒002027.SZ)：2026年中报净利润为31.28亿元",
+          "url": "http://finance.eastmoney.com/a/202608193845434625.html",
+          "time": "2026-08-19",
+          "source": "界面新闻"
+        },
+        {
+          "title": "机构风向标 | 分众传媒0020272026年二季度已披露持股减少机构超10家",
+          "url": "http://finance.eastmoney.com/a/202608193845390557.html",
+          "time": "2026-08-19",
+          "source": "界面新闻"
+        },
+        {
+          "title": "分众传媒002027.SZ)2026年中报净利润为31.28亿元、较去年同期上涨17.39%",
+          "url": "http://finance.eastmoney.com/a/202608193845852897.html",
+          "time": "2026-08-19",
+          "source": "界面新闻"
+        },
+        {
+          "title": "分众传媒上半年扣非净利润同比下降7.06%",
+          "url": "http://finance.eastmoney.com/a/202608193846223948.html",
+          "time": "2026-08-19",
+          "source": "深圳商报·读创"
+        },
+        {
+          "title": "社保基金二季度重仓股揭秘：新进29股 增持23股",
+          "url": "http://finance.eastmoney.com/a/202608193845357419.html",
+          "time": "2026-08-19",
+          "source": "证券时报网"
+        },
+        {
+          "title": "65股今日获机构买入评级",
+          "url": "http://finance.eastmoney.com/a/202608193846371590.html",
+          "time": "2026-08-19",
+          "source": "证券时报网"
+        },
+        {
+          "title": "分众传媒(002027.SZ)：2026年中报净利润为31.28亿元",
+          "url": "http://finance.eastmoney.com/a/202608193845434625.html",
+          "time": "2026-08-19",
+          "source": "界面新闻"
+        },
+        {
+          "title": "机构风向标 | 分众传媒(002027)2026年二季度已披露持股减少机构超10家",
+          "url": "http://finance.eastmoney.com/a/202608193845390557.html",
+          "time": "2026-08-19",
+          "source": "界面新闻"
+        },
+        {
+          "title": "分众传媒(002027.SZ)2026年中报净利润为31.28亿元、较去年同期上涨17.39%",
+          "url": "http://finance.eastmoney.com/a/202608193845852897.html",
+          "time": "2026-08-19",
+          "source": "界面新闻"
+        },
+        {
+          "title": "社保基金长线坚守21只股（附股）",
+          "url": "http://finance.eastmoney.com/a/202608193845938875.html",
+          "time": "2026-08-19",
+          "source": "证券时报网"
+        },
+        {
+          "title": "分众传媒：上半年净利润同比增长17.39% 拟10派0.5元",
+          "url": "http://finance.eastmoney.com/a/202608183844689336.html",
+          "time": "2026-08-18",
+          "source": "证券时报网"
+        },
+        {
+          "title": "梯媒巨头分众传媒披露半年报 净利润同比增长17.39%",
+          "url": "http://finance.eastmoney.com/a/202608183844879814.html",
+          "time": "2026-08-18",
+          "source": "上海证券报·中国证券网"
+        },
+        {
+          "title": "分众传媒：2026年上半年净利润31.28亿元 同比增长17.39% 拟10派0.5元",
+          "url": "http://finance.eastmoney.com/a/202608183844965455.html",
+          "time": "2026-08-18",
+          "source": "中国证券报·中证网"
+        },
+        {
+          "title": "分众传媒上半年净利增17%至31亿元，核心产品楼宇媒体收入微降",
+          "url": "http://finance.eastmoney.com/a/202608183844805829.html",
+          "time": "2026-08-18",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "分众传媒2026年半年报：经营稳健提质，数智化与全球化构筑长期新价值",
+          "url": "http://finance.eastmoney.com/a/202608183844797983.html",
+          "time": "2026-08-18",
+          "source": "证券时报网"
+        },
+        {
+          "title": "8月18日晚间沪深上市公司重大事项公告最新快递",
+          "url": "http://finance.eastmoney.com/a/202608183844715189.html",
+          "time": "2026-08-18",
+          "source": "东方财富Choice数据"
+        },
+        {
+          "title": "12.13亿元主力资金今日撤离传媒板块",
+          "url": "http://finance.eastmoney.com/a/202608173843306012.html",
+          "time": "2026-08-17",
+          "source": "证券时报网"
+        },
+        {
+          "title": "52.36亿元主力资金今日撤离传媒板块",
+          "url": "http://finance.eastmoney.com/a/202608063833915578.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "传媒行业资金流出榜：捷成股份、恺英网络等净流出资金居前",
+          "url": "http://finance.eastmoney.com/a/202608053832635064.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "传媒行业资金流入榜：蓝色光标等15股净流入资金超亿元",
           "url": "http://finance.eastmoney.com/a/202607313828410327.html",
@@ -626,7 +740,7 @@ const NEWS_COUNT = {
         },
         {
           "title": "中加心享混合A：2026年第二季度利润82.18万元 净值增长率1.54%",
-          "url": "http://finance.eastmoney.com/a/202607223817397319.html",
+          "url": "http://stock.eastmoney.com/a/202607223817397319.html",
           "time": "2026-07-22",
           "source": "中国证券报·中证网"
         },
@@ -665,135 +779,183 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607103800923374.html",
           "time": "2026-07-10",
           "source": "中国证券报·中证网"
-        },
-        {
-          "title": "58只股即将分红 抢权行情能否开启？",
-          "url": "http://finance.eastmoney.com/a/202607083797684827.html",
-          "time": "2026-07-08",
-          "source": "证券时报网"
-        },
-        {
-          "title": "顶流基金经理所管产品再度增聘 交出旗下两只基金“独管权”",
-          "url": "http://finance.eastmoney.com/a/202606273785414556.html",
-          "time": "2026-06-27",
-          "source": "澎湃新闻"
-        },
-        {
-          "title": "解密主力资金出逃股 连续5日净流出672股",
-          "url": "http://finance.eastmoney.com/a/202606263784825934.html",
-          "time": "2026-06-26",
-          "source": "证券时报网"
-        },
-        {
-          "title": "解密主力资金出逃股 连续5日净流出626股",
-          "url": "http://finance.eastmoney.com/a/202606253783104915.html",
-          "time": "2026-06-25",
-          "source": "证券时报网"
-        },
-        {
-          "title": "江南春卸任分众传媒法定代表人：公司称系工商身份变更，仍为实控人和董事长",
-          "url": "http://finance.eastmoney.com/a/202606243781650719.html",
-          "time": "2026-06-24",
-          "source": "澎湃新闻"
-        },
-        {
-          "title": "江南春卸任分众传媒法定代表人",
-          "url": "http://finance.eastmoney.com/a/202606233779668914.html",
-          "time": "2026-06-23",
-          "source": "界面新闻"
-        },
-        {
-          "title": "9.89亿元资金今日流出传媒股",
-          "url": "http://finance.eastmoney.com/a/202606153771590792.html",
-          "time": "2026-06-15",
-          "source": "证券时报网"
-        },
-        {
-          "title": "传媒行业今日净流出资金31.70亿元，昆仑万维等9股净流出资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202606113768332746.html",
-          "time": "2026-06-11",
-          "source": "证券时报网"
-        },
-        {
-          "title": "【中证快报】6月8日中证投资资讯 | 六部门联合发文大力促进新时代广告产业高质量发展",
-          "url": "http://finance.eastmoney.com/a/202606083763952674.html",
-          "time": "2026-06-08",
-          "source": "中国证券报·中证金牛座"
-        },
-        {
-          "title": "溜溜梅今起招股 预计6月15日挂牌上市",
-          "url": "http://finance.eastmoney.com/a/202606053761682310.html",
-          "time": "2026-06-05",
-          "source": "南方财经网"
-        },
-        {
-          "title": "44.75亿元资金今日流出传媒股",
-          "url": "http://finance.eastmoney.com/a/202606023757593638.html",
-          "time": "2026-06-02",
-          "source": "证券时报网"
-        },
-        {
-          "title": "41.60亿元资金今日流入传媒股",
-          "url": "http://finance.eastmoney.com/a/202606013756128658.html",
-          "time": "2026-06-01",
-          "source": "证券时报网"
-        },
-        {
-          "title": "高股息精选概念涨1.11%，主力资金净流入这些股",
-          "url": "http://finance.eastmoney.com/a/202605293754558696.html",
-          "time": "2026-05-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "解密主力资金出逃股 连续5日净流出768股",
-          "url": "http://finance.eastmoney.com/a/202605263749739722.html",
-          "time": "2026-05-26",
-          "source": "证券时报网"
-        },
-        {
-          "title": "解密主力资金出逃股 连续5日净流出607股",
-          "url": "http://finance.eastmoney.com/a/202605253748279064.html",
-          "time": "2026-05-25",
-          "source": "证券时报网"
-        },
-        {
-          "title": "又有百亿基金经理加入“减负潮” 易方达蓝筹精选增聘两将",
-          "url": "http://finance.eastmoney.com/a/202605233747314227.html",
-          "time": "2026-05-23",
-          "source": "澎湃新闻"
-        },
-        {
-          "title": "解密主力资金出逃股 连续5日净流出567股",
-          "url": "http://finance.eastmoney.com/a/202605223746789773.html",
-          "time": "2026-05-22",
-          "source": "证券时报网"
-        },
-        {
-          "title": "近日海外机构调研股名单",
-          "url": "http://finance.eastmoney.com/a/202605153739009740.html",
-          "time": "2026-05-15",
-          "source": "证券时报网"
-        },
-        {
-          "title": "266家公司获海外机构调研",
-          "url": "http://finance.eastmoney.com/a/202605143737531456.html",
-          "time": "2026-05-14",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-20",
       "initialized": true,
       "empty": false
     },
     "09988.HK": {
       "counts": {
-        "d7": 32,
+        "d7": 27,
         "d30": 99,
         "d90": 100,
         "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "港股通（深）净卖出7.76亿港元",
+          "url": "http://finance.eastmoney.com/a/202608103836790184.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "5只个股获南向资金连续净买入",
+          "url": "http://finance.eastmoney.com/a/202608103836857163.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "金斯瑞生物科技近一个月首次现身港股通成交活跃榜 净买入4.72亿港元",
+          "url": "http://finance.eastmoney.com/a/202608103836856974.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "南向资金今日成交活跃股名单（8月10日）",
+          "url": "http://finance.eastmoney.com/a/202608103836789720.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股强势上涨！联想集团股价创历史新高，最新业绩即将来袭",
+          "url": "http://finance.eastmoney.com/a/202608103836677022.html",
+          "time": "2026-08-10",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "港股评级汇总：中信建投维持百融云买入评级",
+          "url": "http://finance.eastmoney.com/a/202608103836612336.html",
+          "time": "2026-08-10",
+          "source": "财联社"
+        },
+        {
+          "title": "五年对赌倒计时：可灵AI核心骨干离职频传",
+          "url": "http://finance.eastmoney.com/a/202608103836723738.html",
+          "time": "2026-08-10",
+          "source": "财中社"
+        },
+        {
+          "title": "早报丨长线进攻信号？伯克希尔Q2大举动用现金重仓谷歌；AI硬件分歧？周末热议“空存多光”策略；马斯克意颠覆光刻机，采用FEL技术挑战阿斯麦",
+          "url": "http://hk.eastmoney.com/a/202608103836056885.html",
+          "time": "2026-08-10",
+          "source": "哈富证券"
+        },
+        {
+          "title": "特朗普称正在“低调处理”伊朗问题；台风“白海豚”已减弱为热带风暴；药明康德，重大利好；于东来回应关闭胖东来生活广场店丨每经早参",
+          "url": "http://finance.eastmoney.com/a/202608103836026452.html",
+          "time": "2026-08-10",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "消息人士：美“爱国者”导弹库存不足1700枚；伯克希尔二季度净利润翻倍，持仓曝光；台风“白海豚”逼近，上海危险区域转移3万人；飞天茅台自营门店再次涨价丨每经早参",
+          "url": "http://finance.eastmoney.com/a/202608093835880716.html",
+          "time": "2026-08-09",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "南向资金追踪｜本周净买入近百亿港元 加仓多只AI概念股流出美团",
+          "url": "http://finance.eastmoney.com/a/202608073835333858.html",
+          "time": "2026-08-07",
+          "source": "财联社"
+        },
+        {
+          "title": "早报丨特朗普宣布对多晶硅及其衍生产品加征关税；Terafab AI芯片超级工厂项目启动，SpaceX、特斯拉初期投资168亿美元；今夜20:30美国非农数据将发布；拿森科技今日港股上市",
+          "url": "http://hk.eastmoney.com/a/202608073834496785.html",
+          "time": "2026-08-07",
+          "source": "哈富证券"
+        },
+        {
+          "title": "8月6日南向资金净卖出14.61亿港元",
+          "url": "http://finance.eastmoney.com/a/202608063834220997.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股通成交活跃股追踪 MINIMAX-W近一个月首次上榜",
+          "url": "http://finance.eastmoney.com/a/202608063834220777.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "南向资金追踪｜净卖出超14亿港元 大举流入MiniMax抛售腾讯及阿里巴巴",
+          "url": "http://finance.eastmoney.com/a/202608063833989629.html",
+          "time": "2026-08-06",
+          "source": "财联社"
+        },
+        {
+          "title": "胜宏科技近一个月首次现身港股通成交活跃榜 净卖出0.07亿港元",
+          "url": "http://stock.eastmoney.com/a/202608063833590753.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股通8月6日成交活跃股名单",
+          "url": "http://finance.eastmoney.com/a/202608063834219897.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股评级汇总：中金公司维持海底捞跑赢行业评级",
+          "url": "http://finance.eastmoney.com/a/202608063833837813.html",
+          "time": "2026-08-06",
+          "source": "财联社"
+        },
+        {
+          "title": "韩股、恒科齐跌，“跷跷板”效应逐步弱化｜市场观察",
+          "url": "http://finance.eastmoney.com/a/202608063833835629.html",
+          "time": "2026-08-06",
+          "source": "第一财经"
+        },
+        {
+          "title": "港股通净卖出13.98亿港元",
+          "url": "http://finance.eastmoney.com/a/202608053832886948.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股通连续净买入股名单",
+          "url": "http://finance.eastmoney.com/a/202608053832885639.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股评级汇总：美银重申药明康德买入评级",
+          "url": "http://finance.eastmoney.com/a/202608053832536638.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
+        {
+          "title": "高盛大幅上调国产大模型收入预期 港股算力概念应声走强",
+          "url": "http://finance.eastmoney.com/a/202608053832526189.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
+        {
+          "title": "南向资金今日成交活跃股名单（8月5日）",
+          "url": "http://finance.eastmoney.com/a/202608053832906376.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "中国AI大模型惊艳华尔街？高盛盘点五大趋势 点名这些投资机会",
+          "url": "http://finance.eastmoney.com/a/202608053832307410.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
+        {
+          "title": "宇树科技今起询价 这些影子股公司坐等IPO红利",
+          "url": "http://finance.eastmoney.com/a/202608053832595091.html",
+          "time": "2026-08-05",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "早报丨贝森特称即将达成协议开放海峡，道指、标普500指数齐创新高；Palantir、卡特彼勒绩后大涨；Anthropic再签百亿美元算力采购协议；Circle、闪迪、西部数据今日将发布业绩",
+          "url": "http://hk.eastmoney.com/a/202608053831845121.html",
+          "time": "2026-08-05",
+          "source": "哈富证券"
+        },
         {
           "title": "8月4日南向资金净买入25.70亿港元",
           "url": "http://finance.eastmoney.com/a/202608043831521327.html",
@@ -811,377 +973,335 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202608043831312070.html",
           "time": "2026-08-04",
           "source": "财联社"
-        },
-        {
-          "title": "南向资金今日成交活跃股名单（8月4日）",
-          "url": "http://finance.eastmoney.com/a/202608043831524828.html",
-          "time": "2026-08-04",
-          "source": "证券时报网"
-        },
-        {
-          "title": "早报丨特朗普称霍尔木兹海峡可能最迟明天重开；亚马逊市值首破3万亿美元，马斯克称认同SpaceX“买入良机”；白宫拟举办人工智能企业会议，谷歌、Meta等将参会；SpaceX、AMD、卡特彼勒将放榜",
-          "url": "http://hk.eastmoney.com/a/202608043830406255.html",
-          "time": "2026-08-04",
-          "source": "哈富证券"
-        },
-        {
-          "title": "港股科网股走强 阿里巴巴涨超6%",
-          "url": "http://finance.eastmoney.com/a/202608033829332328.html",
-          "time": "2026-08-03",
-          "source": "东方财富Choice数据"
-        },
-        {
-          "title": "8月3日港股通净买入110.31亿港元",
-          "url": "http://finance.eastmoney.com/a/202608033829956424.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "阿里巴巴、百度、腾讯，集体大涨",
-          "url": "http://finance.eastmoney.com/a/202608033829660043.html",
-          "time": "2026-08-03",
-          "source": "央视财经"
-        },
-        {
-          "title": "港股通连续净买入股名单",
-          "url": "http://finance.eastmoney.com/a/202608033830126057.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金追踪｜单日净买入超110亿港元创近半个月新高 加仓阿里及腾讯流出中芯国际",
-          "url": "http://finance.eastmoney.com/a/202608033829896993.html",
-          "time": "2026-08-03",
-          "source": "财联社"
-        },
-        {
-          "title": "港股强势收高站稳26000点 阿里大模型引爆股价涨超7%",
-          "url": "http://finance.eastmoney.com/a/202608033829916993.html",
-          "time": "2026-08-03",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "港股速报 | 8月行情开门红！恒指突破26000点再创反弹新高，阿里巴巴涨超6%",
-          "url": "http://stock.eastmoney.com/a/202608033829517854.html",
-          "time": "2026-08-03",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "南向资金今日净买入110.31亿港元，盈富基金净买入47.50亿港元",
-          "url": "http://stock.eastmoney.com/a/202608033829956296.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "多重利好共振港股科网股 阿里巴巴和快手均涨超3%",
-          "url": "http://finance.eastmoney.com/a/202608033829539063.html",
-          "time": "2026-08-03",
-          "source": "财联社"
-        },
-        {
-          "title": "千问3.8-Max正式亮相！阿里美股涨超5%",
-          "url": "http://finance.eastmoney.com/a/202608033830057687.html",
-          "time": "2026-08-03",
-          "source": "界面新闻"
-        },
-        {
-          "title": "DeepSeek放大招阿里MiniMax集体大涨",
-          "url": "http://finance.eastmoney.com/a/202608033829896342.html",
-          "time": "2026-08-03",
-          "source": "21世纪经济报道"
-        },
-        {
-          "title": "港股收盘 | 三大指数集体收涨 阿里巴巴单日升超7%",
-          "url": "http://finance.eastmoney.com/a/202608033829811975.html",
-          "time": "2026-08-03",
-          "source": "财联社"
-        },
-        {
-          "title": "AI大模型价格战“拉崩”亚洲科技股？",
-          "url": "http://finance.eastmoney.com/a/202608033829837478.html",
-          "time": "2026-08-03",
-          "source": "第一财经"
-        },
-        {
-          "title": "早报丨美伊或将明日举行谈判，三大美股期指齐涨，WTI原油跌近5%；贝森特称上周五与日本协调干预日元；亚马逊完成对OpenAI总计500亿美元全额投资；Palantir财报今日美股盘后将发布",
-          "url": "http://hk.eastmoney.com/a/202608033829237960.html",
-          "time": "2026-08-03",
-          "source": "哈富证券"
-        },
-        {
-          "title": "港股7月逆袭，凭什么？",
-          "url": "http://stock.eastmoney.com/a/202608023829098534.html",
-          "time": "2026-08-02",
-          "source": "财联社"
-        },
-        {
-          "title": "商界“顶配夫妻”蔡崇信与吴明华离婚：斯坦福见证爱情，热爱体育，未来以伙伴身份同行",
-          "url": "http://finance.eastmoney.com/a/202608013829021166.html",
-          "time": "2026-08-01",
-          "source": "红星资本局"
-        },
-        {
-          "title": "港股通（深）净卖出10.40亿港元",
-          "url": "http://stock.eastmoney.com/a/202607313828651642.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "3只个股获南向资金连续净买入",
-          "url": "http://finance.eastmoney.com/a/202607313828560262.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金追踪｜7月净流入约629亿港元 大举回流资讯科技业抛售硬件板块",
-          "url": "http://finance.eastmoney.com/a/202607313828510963.html",
-          "time": "2026-07-31",
-          "source": "财联社"
-        },
-        {
-          "title": "南向资金今日成交活跃股名单（7月31日）",
-          "url": "http://finance.eastmoney.com/a/202607313828561951.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "超节点扎堆亮相 规模化落地门槛或被低估",
-          "url": "http://finance.eastmoney.com/a/202607313828203110.html",
-          "time": "2026-07-31",
-          "source": "中国经营报"
-        },
-        {
-          "title": "协同办公“禅位”AI",
-          "url": "http://finance.eastmoney.com/a/202607313828500311.html",
-          "time": "2026-07-31",
-          "source": "财中社"
-        },
-        {
-          "title": "早报丨特朗普称哈马斯同意解除武装，以色列将撤军；Meta报告称未来支出承诺接近7000亿美元，亚马逊绩后大涨9%，上调全年资本支出至2200亿美元；日股铠侠盘后将公布财报",
-          "url": "http://hk.eastmoney.com/a/202607313827473214.html",
-          "time": "2026-07-31",
-          "source": "哈富证券"
-        },
-        {
-          "title": "港股通（深）净卖出50.77亿港元",
-          "url": "http://finance.eastmoney.com/a/202607303827012691.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金追踪｜净卖出近86亿港元 抛售中芯国际及阿里巴巴加仓腾讯",
-          "url": "http://finance.eastmoney.com/a/202607303826835223.html",
-          "time": "2026-07-30",
-          "source": "财联社"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "603259.SH": {
       "counts": {
-        "d7": 61,
-        "d30": 98,
+        "d7": 36,
+        "d30": 100,
         "d90": 102,
         "d365": 102
       },
       "trend": "up",
       "items": [
         {
-          "title": "603259，直线涨停！创新药、算力租赁、核电板块联袂走强",
-          "url": "http://finance.eastmoney.com/a/202608043830917982.html",
-          "time": "2026-08-04",
-          "source": "证券时报网"
-        },
-        {
-          "title": "药明康德603259.SH)：2026年中报净利润为110.80亿元",
-          "url": "http://finance.eastmoney.com/a/202608043830459541.html",
-          "time": "2026-08-04",
-          "source": "界面新闻"
-        },
-        {
-          "title": "机构风向标 | 药明康德6032592026年二季度已披露持股减少机构超240家",
-          "url": "http://finance.eastmoney.com/a/202608043830451897.html",
-          "time": "2026-08-04",
-          "source": "界面新闻"
-        },
-        {
-          "title": "药明康德603259.SH)2026年中报净利润为110.80亿元、较去年同期上涨29.43%",
-          "url": "http://finance.eastmoney.com/a/202608043830678314.html",
-          "time": "2026-08-04",
-          "source": "界面新闻"
-        },
-        {
-          "title": "上证早知道｜601006，拟回购4亿-5亿元；301583，机构净买入超亿元；603259，全年收入指引最高上调至605亿元",
-          "url": "http://finance.eastmoney.com/a/202608043830189268.html",
-          "time": "2026-08-04",
+          "title": "603259起诉美国国防部，最新进展来了",
+          "url": "http://finance.eastmoney.com/a/202608103836056119.html",
+          "time": "2026-08-10",
           "source": "上海证券报"
         },
         {
-          "title": "6股今日获机构买入评级",
-          "url": "http://finance.eastmoney.com/a/202608043831268618.html",
-          "time": "2026-08-04",
-          "source": "证券时报网"
-        },
-        {
-          "title": "CXO龙头上调全年业绩指引，医疗服务概念盘中走强|异动情报",
-          "url": "http://finance.eastmoney.com/a/202608043830915022.html",
-          "time": "2026-08-04",
-          "source": "21世纪经济报道"
-        },
-        {
-          "title": "药明康德(603259.SH)：2026年中报净利润为110.80亿元",
-          "url": "http://finance.eastmoney.com/a/202608043830459541.html",
-          "time": "2026-08-04",
-          "source": "界面新闻"
-        },
-        {
-          "title": "机构风向标 | 药明康德(603259)2026年二季度已披露持股减少机构超240家",
-          "url": "http://finance.eastmoney.com/a/202608043830451897.html",
-          "time": "2026-08-04",
-          "source": "界面新闻"
-        },
-        {
-          "title": "药明康德(603259.SH)2026年中报净利润为110.80亿元、较去年同期上涨29.43%",
-          "url": "http://finance.eastmoney.com/a/202608043830678314.html",
-          "time": "2026-08-04",
-          "source": "界面新闻"
-        },
-        {
-          "title": "今日13家公司公布半年报 生物股份增幅最大",
-          "url": "http://finance.eastmoney.com/a/202608043830893616.html",
-          "time": "2026-08-04",
-          "source": "证券时报网"
-        },
-        {
-          "title": "CRO龙头全面上调业绩指引！创新药ETF银华（159992）等多只创新药ETF盘中大涨超3%",
-          "url": "http://stock.eastmoney.com/a/202608043830861579.html",
-          "time": "2026-08-04",
-          "source": "21世纪经济报道"
-        },
-        {
-          "title": "4200亿元巨头，直线拉涨停！",
-          "url": "http://finance.eastmoney.com/a/202608043830942777.html",
-          "time": "2026-08-04",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "强势股追踪 主力资金连续5日净流入107股",
-          "url": "http://finance.eastmoney.com/a/202608043831237289.html",
-          "time": "2026-08-04",
-          "source": "证券时报网"
-        },
-        {
-          "title": "4200亿市值巨头，涨停",
-          "url": "http://finance.eastmoney.com/a/202608043830840595.html",
-          "time": "2026-08-04",
+          "title": "600721，五连板",
+          "url": "http://finance.eastmoney.com/a/202608103836296613.html",
+          "time": "2026-08-10",
           "source": "上海证券报"
         },
         {
-          "title": "杠杆资金大手笔加仓股名单",
-          "url": "http://finance.eastmoney.com/a/202608043830658182.html",
-          "time": "2026-08-04",
-          "source": "证券时报网"
+          "title": "药明康德：美国法院批准初步禁令 挑战1260H认定期间免受不利影响",
+          "url": "http://finance.eastmoney.com/a/202608103836074717.html",
+          "time": "2026-08-10",
+          "source": "中国证券报·中证网"
         },
         {
-          "title": "联想控股、如祺出行、呷哺呷哺发布中期业绩预告；药明康德公布上半年业绩丨港交所早参",
-          "url": "http://finance.eastmoney.com/a/202608043830188625.html",
-          "time": "2026-08-04",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "医疗服务板块升温 4000亿龙头涨停！",
-          "url": "http://finance.eastmoney.com/a/202608043830963877.html",
-          "time": "2026-08-04",
-          "source": "证券日报"
-        },
-        {
-          "title": "创新药走强！A股4200亿市值龙头，直线涨停！",
-          "url": "http://finance.eastmoney.com/a/202608043830887666.html",
-          "time": "2026-08-04",
-          "source": "证券时报"
-        },
-        {
-          "title": "药明康德上半年净利润111亿元；国药现代董事长及总裁离任",
-          "url": "http://finance.eastmoney.com/a/202608043830368753.html",
-          "time": "2026-08-04",
+          "title": "药明康德“含量”超20%！创新药ETF天弘（517380）标的指数盘中跳涨超4%，上周五“吸金”超1亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836421293.html",
+          "time": "2026-08-10",
           "source": "21世纪经济报道"
         },
         {
-          "title": "药明康德半年盈利破百亿，市值站上4000亿，首推员工持股",
-          "url": "http://finance.eastmoney.com/a/202608043831211776.html",
-          "time": "2026-08-04",
-          "source": "财中社"
+          "title": "药明康德盘中创历史新高 1260H名单诉讼迎阶段性司法胜利",
+          "url": "http://finance.eastmoney.com/a/202608103836427770.html",
+          "time": "2026-08-10",
+          "source": "红星资本局"
         },
         {
-          "title": "市值超四千亿元的药企股价涨停 猴价上涨对利润影响如何",
-          "url": "http://finance.eastmoney.com/a/202608043830848053.html",
-          "time": "2026-08-04",
+          "title": "港股“药王”盘中市值突破6000亿港元 股价创新高背后",
+          "url": "http://finance.eastmoney.com/a/202608103836429037.html",
+          "time": "2026-08-10",
           "source": "第一财经"
         },
         {
-          "title": "“药王”涨停",
-          "url": "http://finance.eastmoney.com/a/202608043831339016.html",
-          "time": "2026-08-04",
-          "source": "IPO日报"
-        },
-        {
-          "title": "83股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202608043831312962.html",
-          "time": "2026-08-04",
+          "title": "收盘价创历史新高股一览",
+          "url": "http://finance.eastmoney.com/a/202608103836787313.html",
+          "time": "2026-08-10",
           "source": "证券时报网"
         },
         {
-          "title": "多股涨停！药明康德业绩带动医药板块走强，行情能否持续",
-          "url": "http://finance.eastmoney.com/a/202608043831238596.html",
-          "time": "2026-08-04",
-          "source": "澎湃新闻"
-        },
-        {
-          "title": "CXO龙头药明康德上半年净利首破百亿，港股创新药ETF广发(513120)盘中涨超4%，创新药ETF广发(515120)最高涨超3%，药明康德含量均超8%",
-          "url": "http://finance.eastmoney.com/a/202608043831120865.html",
-          "time": "2026-08-04",
-          "source": "东方财富证券"
-        },
-        {
-          "title": "半年净利首破百亿元，大幅上调全年业绩！4000亿龙头直线涨停",
-          "url": "http://finance.eastmoney.com/a/202608043830868695.html",
-          "time": "2026-08-04",
+          "title": "地缘风险阶段性缓释，药明康德开盘走高",
+          "url": "http://finance.eastmoney.com/a/202608103836425759.html",
+          "time": "2026-08-10",
           "source": "21世纪经济报道"
         },
         {
-          "title": "85只股上午收盘涨停(附股)",
-          "url": "http://finance.eastmoney.com/a/202608043831004457.html",
-          "time": "2026-08-04",
+          "title": "替尔泊肽首仿上市申请获受理；首个预防急性高原病药物获批上市",
+          "url": "http://finance.eastmoney.com/a/202608103836054334.html",
+          "time": "2026-08-10",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "获美法院初步禁令！药明康德司法反制1260H名单迎阶段胜利 年内博弈或趋缓",
+          "url": "http://finance.eastmoney.com/a/202608093835965635.html",
+          "time": "2026-08-10",
+          "source": "财联社"
+        },
+        {
+          "title": "小K播早报|宇树科技今日申购 英伟达拟投最高30亿美元押注AIDC电力基建",
+          "url": "http://finance.eastmoney.com/a/202608103836070822.html",
+          "time": "2026-08-10",
+          "source": "财联社"
+        },
+        {
+          "title": "特朗普称正在“低调处理”伊朗问题；台风“白海豚”已减弱为热带风暴；药明康德，重大利好；于东来回应关闭胖东来生活广场店丨每经早参",
+          "url": "http://finance.eastmoney.com/a/202608103836026452.html",
+          "time": "2026-08-10",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "药明康德：美国法院批准初步禁令动议 挑战1260H认定期间免受不利影响",
+          "url": "http://finance.eastmoney.com/a/202608093835920667.html",
+          "time": "2026-08-09",
+          "source": "财联社"
+        },
+        {
+          "title": "药明康德：美国法院就公司的初步禁令动议作出裁决 挑战1260H认定期间免受不利影响",
+          "url": "http://finance.eastmoney.com/a/202608093835943164.html",
+          "time": "2026-08-09",
+          "source": "财中社"
+        },
+        {
+          "title": "不利影响暂时消除！A股4600亿医药龙头，最新公告",
+          "url": "http://finance.eastmoney.com/a/202608093835942315.html",
+          "time": "2026-08-09",
+          "source": "证券时报"
+        },
+        {
+          "title": "药明康德挑战1260H认定获得“阶段性胜利”，美国当地法院批准初步禁令申请",
+          "url": "http://finance.eastmoney.com/a/202608093835969276.html",
+          "time": "2026-08-09",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "同比下降12.16% 340亿鸿蒙概念股上半年业绩出炉|盘后公告集锦",
+          "url": "http://finance.eastmoney.com/a/202608093835978251.html",
+          "time": "2026-08-09",
+          "source": "财联社"
+        },
+        {
+          "title": "美国法院紧急叫停药明康德被列入军方清单",
+          "url": "http://finance.eastmoney.com/a/202608083835871592.html",
+          "time": "2026-08-08",
+          "source": "财闻"
+        },
+        {
+          "title": "贺宛男：8月A股市场走向“再平衡”",
+          "url": "http://finance.eastmoney.com/a/202608083835681916.html",
+          "time": "2026-08-08",
+          "source": "金融投资报"
+        },
+        {
+          "title": "A股CRO板块大涨逾7%，15只个股涨幅超过10%",
+          "url": "http://finance.eastmoney.com/a/202608073835016858.html",
+          "time": "2026-08-07",
+          "source": "第一财经"
+        },
+        {
+          "title": "医药生物行业今日涨4.77%，主力资金净流入88.46亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835258533.html",
+          "time": "2026-08-07",
           "source": "证券时报网"
         },
         {
-          "title": "多家纸企宣布提价 多只造纸股股价大幅上涨",
-          "url": "http://finance.eastmoney.com/a/202608043830355733.html",
-          "time": "2026-08-04",
-          "source": "数据宝"
+          "title": "杠杆资金大手笔加仓股名单",
+          "url": "http://finance.eastmoney.com/a/202608073834873345.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
         },
         {
-          "title": "创新药板块大涨，药明康德A股市值一天涨超380亿！布局GLP-1面临竞争加剧",
-          "url": "http://finance.eastmoney.com/a/202608043831286375.html",
-          "time": "2026-08-04",
-          "source": "时代周报"
+          "title": "CRO概念上涨8.05%，9股主力资金净流入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835260330.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月7日特大单净流入381.27亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835258612.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "创新药概念涨4.86%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608073835258998.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "32股特大单净流入资金超2亿元",
+          "url": "http://finance.eastmoney.com/a/202608063833920338.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "单一客户依赖持续！营业收入4年“原地踏步”，九洲药业保业绩还是保客户？",
+          "url": "http://finance.eastmoney.com/a/202608063833932164.html",
+          "time": "2026-08-06",
+          "source": "理财周刊-财事汇"
+        },
+        {
+          "title": "14股今日获机构买入评级",
+          "url": "http://finance.eastmoney.com/a/202608053832890846.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "药明康德上半年业绩增长背后 百亿应收账款高悬",
+          "url": "http://finance.eastmoney.com/a/202608053832710738.html",
+          "time": "2026-08-05",
+          "source": "中国经营报"
+        },
+        {
+          "title": "百济神州上半年净利增627.1% 上调全年经营业绩预期",
+          "url": "http://finance.eastmoney.com/a/202608053832813735.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600276.SH": {
       "counts": {
-        "d7": 14,
-        "d30": 100,
+        "d7": 20,
+        "d30": 99,
         "d90": 104,
         "d365": 104
       },
       "trend": "up",
       "items": [
+        {
+          "title": "医药生物行业今日涨4.77%，主力资金净流入88.46亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835258533.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "杠杆资金大手笔加仓股名单",
+          "url": "http://finance.eastmoney.com/a/202608073834873345.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "减肥药概念涨6.62%，主力资金净流入44股",
+          "url": "http://finance.eastmoney.com/a/202608073835260611.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "细胞免疫治疗概念涨5.98%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608073835261010.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月7日特大单净流入381.27亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835258612.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "两融余额三连升 373.33亿增量杠杆资金进场",
+          "url": "http://finance.eastmoney.com/a/202608073834902748.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "创新药概念涨4.86%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608073835258998.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "恒瑞医药：子公司注射用瑞康曲妥珠单抗第三项适应症获批上市",
+          "url": "http://finance.eastmoney.com/a/202608063834004565.html",
+          "time": "2026-08-06",
+          "source": "财联社"
+        },
+        {
+          "title": "恒瑞医药：硫酸艾玛昔替尼片获批第五项适应症",
+          "url": "http://finance.eastmoney.com/a/202608063834004734.html",
+          "time": "2026-08-06",
+          "source": "财联社"
+        },
+        {
+          "title": "恒瑞医药：硫酸艾玛昔替尼片新增第五项适应症获批",
+          "url": "http://finance.eastmoney.com/a/202608063834021561.html",
+          "time": "2026-08-06",
+          "source": "财中社"
+        },
+        {
+          "title": "华润双鹤：子公司普瑞巴林缓释片完成Ⅲ期临床试验登记公示",
+          "url": "http://finance.eastmoney.com/a/202608063833936514.html",
+          "time": "2026-08-06",
+          "source": "财中社"
+        },
+        {
+          "title": "恒瑞医药：子公司“注射用瑞康曲妥珠单抗”新适应症获批上市",
+          "url": "http://finance.eastmoney.com/a/202608063834021998.html",
+          "time": "2026-08-06",
+          "source": "财中社"
+        },
+        {
+          "title": "57股获融资客大手笔净买入",
+          "url": "http://finance.eastmoney.com/a/202608063833596969.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "32股特大单净流入资金超2亿元",
+          "url": "http://finance.eastmoney.com/a/202608063833920338.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "拟参股标的与英伟达不存在研发合作关系！4天3板光通信概念股发布澄清公告|盘后公告集锦",
+          "url": "http://finance.eastmoney.com/a/202608063834084328.html",
+          "time": "2026-08-06",
+          "source": "财联社"
+        },
+        {
+          "title": "恒瑞医药：已斥资8.53亿元回购1375万股股份",
+          "url": "http://finance.eastmoney.com/a/202608053831977676.html",
+          "time": "2026-08-05",
+          "source": "中国证券报·中证网"
+        },
+        {
+          "title": "恒瑞医药：子公司注射用SHR-A2009与阿得贝利单抗注射液获临床试验批准",
+          "url": "http://finance.eastmoney.com/a/202608053831984135.html",
+          "time": "2026-08-05",
+          "source": "中国证券报·中证网"
+        },
+        {
+          "title": "东阳光药甘精胰岛素启运美国；剂泰科技与恒瑞医药达成合作",
+          "url": "http://finance.eastmoney.com/a/202608053831842696.html",
+          "time": "2026-08-05",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "医药生物行业资金流出榜：药明康德等6股净流出资金超5000万元",
+          "url": "http://finance.eastmoney.com/a/202608053832635541.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "医药电商概念下跌0.26% 24股主力资金净流出超千万元",
+          "url": "http://finance.eastmoney.com/a/202608053832894574.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "恒瑞医药600276.SH)：注射用SHR-A2009联合阿得贝利单抗获临床试验批准",
           "url": "http://finance.eastmoney.com/a/202608043831250463.html",
@@ -1193,6 +1313,12 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202608043831307698.html",
           "time": "2026-08-04",
           "source": "财联社"
+        },
+        {
+          "title": "恒瑞医药(600276.SH)：注射用SHR-A2009联合阿得贝利单抗获临床试验批准",
+          "url": "http://finance.eastmoney.com/a/202608043831250463.html",
+          "time": "2026-08-04",
+          "source": "界面新闻"
         },
         {
           "title": "恒瑞医药：子公司获注射用SHR-A2009等药物临床试验批准通知书",
@@ -1219,12 +1345,6 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         },
         {
-          "title": "恒瑞医药(600276.SH)：注射用SHR-A2009联合阿得贝利单抗获临床试验批准",
-          "url": "http://finance.eastmoney.com/a/202608043831250463.html",
-          "time": "2026-08-04",
-          "source": "界面新闻"
-        },
-        {
           "title": "【财闻联播】央行预告！5000亿元，明日操作！“化工茅”公告：将停产检修这一装置",
           "url": "http://finance.eastmoney.com/a/202608043831396944.html",
           "time": "2026-08-04",
@@ -1241,141 +1361,57 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202608033829622368.html",
           "time": "2026-08-03",
           "source": "财中社"
-        },
-        {
-          "title": "“ADC之王”负重前行：科伦博泰核心产品陷“举报门” 去年销售不及预期",
-          "url": "http://finance.eastmoney.com/a/202608013829007273.html",
-          "time": "2026-08-01",
-          "source": "财联社"
-        },
-        {
-          "title": "主力动向：7月31日特大单净流入848.43亿元",
-          "url": "http://finance.eastmoney.com/a/202607313828410447.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "直击第12批国采开标，企业精算锚点博弈“复活”新规",
-          "url": "http://finance.eastmoney.com/a/202607313828752493.html",
-          "time": "2026-07-31",
-          "source": "财联社"
-        },
-        {
-          "title": "恒瑞医药舒地胰岛素注射液获批；我国发布化妆品注册备案新举措",
-          "url": "http://finance.eastmoney.com/a/202607303825749429.html",
-          "time": "2026-07-30",
-          "source": "21世纪经济报道"
-        },
-        {
-          "title": "恒瑞医药：子公司注射用HRS5580获临床试验批准",
-          "url": "http://finance.eastmoney.com/a/202607293825166580.html",
-          "time": "2026-07-29",
-          "source": "财联社"
-        },
-        {
-          "title": "恒瑞医药：舒地胰岛素注射液获批上市 该产品是中国首个自主研发的长效胰岛素类似物",
-          "url": "http://finance.eastmoney.com/a/202607293825203816.html",
-          "time": "2026-07-29",
-          "source": "财联社"
-        },
-        {
-          "title": "恒瑞医药：注射用HRS5580获得药物临床试验批准通知书",
-          "url": "http://finance.eastmoney.com/a/202607293825402370.html",
-          "time": "2026-07-29",
-          "source": "南方财经网"
-        },
-        {
-          "title": "恒瑞医药：注射用瑞康芦泽妥塔单抗上市许可申请获受理",
-          "url": "http://finance.eastmoney.com/a/202607293825170562.html",
-          "time": "2026-07-29",
-          "source": "财联社"
-        },
-        {
-          "title": "恒瑞医药：舒地胰岛素注射液获批上市，系中国首个自研长效胰岛素类似物",
-          "url": "http://finance.eastmoney.com/a/202607293825208613.html",
-          "time": "2026-07-29",
-          "source": "财中社"
-        },
-        {
-          "title": "恒瑞医药：子公司注射用瑞康芦泽妥塔单抗上市许可申请获受理",
-          "url": "http://finance.eastmoney.com/a/202607293825197049.html",
-          "time": "2026-07-29",
-          "source": "财中社"
-        },
-        {
-          "title": "恒瑞医药：子公司注射用HRS5580获批临床",
-          "url": "http://finance.eastmoney.com/a/202607293825197461.html",
-          "time": "2026-07-29",
-          "source": "财中社"
-        },
-        {
-          "title": "【中证快报】7月29日中证投资资讯 | 需求旺盛叠加产能吃紧 两大MLCC全球龙头大幅提价",
-          "url": "http://finance.eastmoney.com/a/202607293825429432.html",
-          "time": "2026-07-29",
-          "source": "中国证券报·中证金牛座"
-        },
-        {
-          "title": "斥资最高20亿元！2500亿存储芯片龙头董事长提议回购A股股份用于注销|盘后公告集锦",
-          "url": "http://finance.eastmoney.com/a/202607293825315290.html",
-          "time": "2026-07-29",
-          "source": "财联社"
-        },
-        {
-          "title": "市场规模超6亿元，儿童近视赛道又迎厂商布局！齐鲁制药产品上市申请获受理",
-          "url": "http://finance.eastmoney.com/a/202607283823719557.html",
-          "time": "2026-07-28",
-          "source": "红星资本局"
-        },
-        {
-          "title": "解密主力资金出逃股 连续5日净流出375股",
-          "url": "http://finance.eastmoney.com/a/202607283823623547.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "毒性中药材销售乱象被曝光；疾病预防控制“十五五”规划发布",
-          "url": "http://finance.eastmoney.com/a/202607283822755792.html",
-          "time": "2026-07-28",
-          "source": "21世纪经济报道"
-        },
-        {
-          "title": "恒瑞医药600276.SH)：SHR-4375注射液获美国FDA孤儿药资格认定",
-          "url": "http://finance.eastmoney.com/a/202607273822171520.html",
-          "time": "2026-07-27",
-          "source": "界面新闻"
-        },
-        {
-          "title": "恒瑞医药(600276.SH)：SHR-4375注射液获美国FDA孤儿药资格认定",
-          "url": "http://finance.eastmoney.com/a/202607273822171520.html",
-          "time": "2026-07-27",
-          "source": "界面新闻"
-        },
-        {
-          "title": "恒瑞医药：子公司HRS-1780片获临床试验批准通知书",
-          "url": "http://finance.eastmoney.com/a/202607273822145265.html",
-          "time": "2026-07-27",
-          "source": "财联社"
-        },
-        {
-          "title": "恒瑞医药：SHR-4375注射液获美国FDA孤儿药资格认定",
-          "url": "http://finance.eastmoney.com/a/202607273822145084.html",
-          "time": "2026-07-27",
-          "source": "财联社"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "300033.SZ": {
       "counts": {
-        "d7": 8,
-        "d30": 48,
+        "d7": 6,
+        "d30": 45,
         "d90": 99,
         "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "计算机行业资金流出榜：中科曙光、网宿科技等净流出资金居前",
+          "url": "http://finance.eastmoney.com/a/202608103836630834.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "58.56亿元主力资金今日撤离计算机板块",
+          "url": "http://finance.eastmoney.com/a/202608073835264296.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月7日特大单净流入381.27亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835258612.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "创业板公司融资余额三连增 其间累计增加100.83亿元",
+          "url": "http://finance.eastmoney.com/a/202608073834893355.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "计算机行业资金流出榜：行云科技、金山办公等净流出资金居前",
+          "url": "http://finance.eastmoney.com/a/202608063833915389.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "57股获融资客大手笔净买入",
+          "url": "http://finance.eastmoney.com/a/202608063833596969.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
         {
           "title": "深沪北百元股数量达170只，电子行业占比最高",
           "url": "http://finance.eastmoney.com/a/202608033829906556.html",
@@ -1519,51 +1555,15 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607213814389847.html",
           "time": "2026-07-21",
           "source": "证券时报网"
-        },
-        {
-          "title": "同花顺中期分红提议：每10股派2元",
-          "url": "http://finance.eastmoney.com/a/202607203812736692.html",
-          "time": "2026-07-20",
-          "source": "财中社"
-        },
-        {
-          "title": "同花顺：董事长提议实施2026年中期利润分配方案 拟10派2元",
-          "url": "http://finance.eastmoney.com/a/202607203812716180.html",
-          "time": "2026-07-20",
-          "source": "证券时报网"
-        },
-        {
-          "title": "险资、券商、公募接连出手，多家上市公司公布中期分红计划",
-          "url": "http://finance.eastmoney.com/a/202607203813496185.html",
-          "time": "2026-07-20",
-          "source": "第一财经"
-        },
-        {
-          "title": "计算机行业今日净流入资金22.09亿元，紫光股份等9股净流入资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202607203813311793.html",
-          "time": "2026-07-20",
-          "source": "证券时报网"
-        },
-        {
-          "title": "107家创业板公司预告上半年业绩（附股）",
-          "url": "http://finance.eastmoney.com/a/202607203812132416.html",
-          "time": "2026-07-20",
-          "source": "证券时报网"
-        },
-        {
-          "title": "“国家队”加速集结，稳市资金下场呵护A股基本盘",
-          "url": "http://finance.eastmoney.com/a/202607203813628967.html",
-          "time": "2026-07-20",
-          "source": "第一财经"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "002416.SZ": {
       "counts": {
-        "d7": 1,
+        "d7": 0,
         "d30": 13,
         "d90": 41,
         "d365": 61
@@ -1751,15 +1751,15 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600133.SH": {
       "counts": {
         "d7": 0,
-        "d30": 14,
-        "d90": 47,
+        "d30": 11,
+        "d90": 41,
         "d365": 100
       },
       "trend": "down",
@@ -1945,19 +1945,25 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "002327.SZ": {
       "counts": {
         "d7": 1,
-        "d30": 2,
-        "d90": 44,
-        "d365": 73
+        "d30": 3,
+        "d90": 37,
+        "d365": 74
       },
       "trend": "down",
       "items": [
+        {
+          "title": "纺织服饰行业资金流入榜：潮宏基、富春染织等净流入资金居前",
+          "url": "http://finance.eastmoney.com/a/202608103836632096.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
         {
           "title": "高股息精选概念涨0.93%，主力资金净流入124股",
           "url": "http://finance.eastmoney.com/a/202607303826824757.html",
@@ -2131,27 +2137,135 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202605273750550979.html",
           "time": "2026-05-27",
           "source": "证券时报网"
-        },
-        {
-          "title": "分红哪家强? 50只股股息率超5%",
-          "url": "http://finance.eastmoney.com/a/202605253747623180.html",
-          "time": "2026-05-25",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "01810.HK": {
       "counts": {
-        "d7": 31,
-        "d30": 95,
-        "d90": 108,
-        "d365": 108
+        "d7": 19,
+        "d30": 98,
+        "d90": 109,
+        "d365": 109
       },
       "trend": "up",
       "items": [
+        {
+          "title": "港股通（深）净卖出7.76亿港元",
+          "url": "http://finance.eastmoney.com/a/202608103836790184.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "5只个股获南向资金连续净买入",
+          "url": "http://finance.eastmoney.com/a/202608103836857163.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "南向资金追踪｜净买入超20亿港元 持续加仓Minimax流出中芯国际",
+          "url": "http://finance.eastmoney.com/a/202608103836728261.html",
+          "time": "2026-08-10",
+          "source": "财联社"
+        },
+        {
+          "title": "金斯瑞生物科技近一个月首次现身港股通成交活跃榜 净买入4.72亿港元",
+          "url": "http://finance.eastmoney.com/a/202608103836856974.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "孔涛挂帅，内部统合：小米加码具身智能",
+          "url": "http://finance.eastmoney.com/a/202608103836727732.html",
+          "time": "2026-08-10",
+          "source": "财中社"
+        },
+        {
+          "title": "南向资金今日成交活跃股名单（8月10日）",
+          "url": "http://finance.eastmoney.com/a/202608103836789720.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "获美法院初步禁令！药明康德司法反制1260H名单迎阶段胜利 年内博弈或趋缓",
+          "url": "http://finance.eastmoney.com/a/202608093835965635.html",
+          "time": "2026-08-10",
+          "source": "财联社"
+        },
+        {
+          "title": "12家港股公司回购 小米集团-W回购4995.04万港元",
+          "url": "http://finance.eastmoney.com/a/202608073834875095.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "早报丨特朗普宣布对多晶硅及其衍生产品加征关税；Terafab AI芯片超级工厂项目启动，SpaceX、特斯拉初期投资168亿美元；今夜20:30美国非农数据将发布；拿森科技今日港股上市",
+          "url": "http://hk.eastmoney.com/a/202608073834496785.html",
+          "time": "2026-08-07",
+          "source": "哈富证券"
+        },
+        {
+          "title": "小米集团-W01810.HK)8月6日回购4995.04万港元，年内累计回购115.16亿港元",
+          "url": "http://finance.eastmoney.com/a/202608063834219357.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "小米集团-W01810.HK)8月5日回购4997.71万港元，年内累计回购114.66亿港元",
+          "url": "http://finance.eastmoney.com/a/202608063833588416.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "小米集团-W(01810.HK)8月6日回购4995.04万港元，年内累计回购115.16亿港元",
+          "url": "http://finance.eastmoney.com/a/202608063834219357.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "小米集团-W(01810.HK)8月5日回购4997.71万港元，年内累计回购114.66亿港元",
+          "url": "http://finance.eastmoney.com/a/202608063833588416.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "8月6日南向资金净卖出14.61亿港元",
+          "url": "http://finance.eastmoney.com/a/202608063834220997.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股通成交活跃股追踪 MINIMAX-W近一个月首次上榜",
+          "url": "http://finance.eastmoney.com/a/202608063834220777.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "南向资金追踪｜净卖出超14亿港元 大举流入MiniMax抛售腾讯及阿里巴巴",
+          "url": "http://finance.eastmoney.com/a/202608063833989629.html",
+          "time": "2026-08-06",
+          "source": "财联社"
+        },
+        {
+          "title": "12家港股公司出手回购（8月5日）",
+          "url": "http://finance.eastmoney.com/a/202608063833589469.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股通8月6日成交活跃股名单",
+          "url": "http://finance.eastmoney.com/a/202608063834219897.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股公告精选｜汇丰控股拟回购最多10亿美元股份；荣昌生物中期营收同比增超430%",
+          "url": "http://finance.eastmoney.com/a/202608053832825636.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
         {
           "title": "8月4日南向资金净买入25.70亿港元",
           "url": "http://finance.eastmoney.com/a/202608043831521327.html",
@@ -2217,131 +2331,17 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202608033829976695.html",
           "time": "2026-08-03",
           "source": "财联社"
-        },
-        {
-          "title": "南向资金追踪｜单日净买入超110亿港元创近半个月新高 加仓阿里及腾讯流出中芯国际",
-          "url": "http://finance.eastmoney.com/a/202608033829896993.html",
-          "time": "2026-08-03",
-          "source": "财联社"
-        },
-        {
-          "title": "20家港股公司回购 小米集团-W回购4999.91万港元",
-          "url": "http://finance.eastmoney.com/a/202608033829354534.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金今日净买入110.31亿港元，盈富基金净买入47.50亿港元",
-          "url": "http://stock.eastmoney.com/a/202608033829956296.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "港股早报｜国常会核电及新型电网最新部署 热门中概股多数走强",
-          "url": "http://finance.eastmoney.com/a/202608033829226694.html",
-          "time": "2026-08-03",
-          "source": "财联社"
-        },
-        {
-          "title": "港股评级汇总：国盛证券维持 MINIMAX买入评级",
-          "url": "http://finance.eastmoney.com/a/202608033829763944.html",
-          "time": "2026-08-03",
-          "source": "财联社"
-        },
-        {
-          "title": "早报丨美伊或将明日举行谈判，三大美股期指齐涨，WTI原油跌近5%；贝森特称上周五与日本协调干预日元；亚马逊完成对OpenAI总计500亿美元全额投资；Palantir财报今日美股盘后将发布",
-          "url": "http://hk.eastmoney.com/a/202608033829237960.html",
-          "time": "2026-08-03",
-          "source": "哈富证券"
-        },
-        {
-          "title": "央行：继续实施好适度宽松的货币政策；查实作弊！河南通报“三支一扶”核查结果；包钢板材厂爆炸事故调查报告公布；小米手机涨价300元到500元丨每经早参",
-          "url": "http://finance.eastmoney.com/a/202608033829201674.html",
-          "time": "2026-08-03",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "港股7月逆袭，凭什么？",
-          "url": "http://stock.eastmoney.com/a/202608023829098534.html",
-          "time": "2026-08-02",
-          "source": "财联社"
-        },
-        {
-          "title": "小米集团-W01810.HK)7月31日回购174.08万股，耗资4999.91万港元",
-          "url": "http://finance.eastmoney.com/a/202607313828559681.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "小米集团-W(01810.HK)7月31日回购174.08万股，耗资4999.91万港元",
-          "url": "http://finance.eastmoney.com/a/202607313828559681.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "港股通（深）净卖出10.40亿港元",
-          "url": "http://stock.eastmoney.com/a/202607313828651642.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "3只个股获南向资金连续净买入",
-          "url": "http://finance.eastmoney.com/a/202607313828560262.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金追踪｜7月净流入约629亿港元 大举回流资讯科技业抛售硬件板块",
-          "url": "http://finance.eastmoney.com/a/202607313828510963.html",
-          "time": "2026-07-31",
-          "source": "财联社"
-        },
-        {
-          "title": "港股公告精选｜中国中铁上半年新签合同逾万亿 迅策中期营收同比暴增近400%",
-          "url": "http://finance.eastmoney.com/a/202607313828648389.html",
-          "time": "2026-07-31",
-          "source": "财联社"
-        },
-        {
-          "title": "南向资金今日成交活跃股名单（7月31日）",
-          "url": "http://finance.eastmoney.com/a/202607313828561951.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "港股通（深）净卖出50.77亿港元",
-          "url": "http://finance.eastmoney.com/a/202607303827012691.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金今日净卖出85.71亿港元 盈富基金净卖出19.72亿港元",
-          "url": "http://finance.eastmoney.com/a/202607303827011849.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "小米澎程新车发布，雷军谈增程市场并回应“可加92号、95号、98号汽油”",
-          "url": "http://finance.eastmoney.com/a/202607303827088728.html",
-          "time": "2026-07-30",
-          "source": "红星资本局"
-        },
-        {
-          "title": "大股东减持与400亿注销式回购交错：宁德时代资本运作引质疑",
-          "url": "http://finance.eastmoney.com/a/202607303825985143.html",
-          "time": "2026-07-30",
-          "source": "财中社"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "002555.SZ": {
       "counts": {
-        "d7": 4,
-        "d30": 16,
-        "d90": 58,
+        "d7": 0,
+        "d30": 13,
+        "d90": 55,
         "d365": 99
       },
       "trend": "down",
@@ -2527,19 +2527,73 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "300274.SZ": {
       "counts": {
-        "d7": 21,
-        "d30": 91,
+        "d7": 9,
+        "d30": 83,
         "d90": 99,
         "d365": 99
       },
       "trend": "up",
       "items": [
+        {
+          "title": "电力设备行业今日净流入资金17.27亿元，宁德时代等14股净流入资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836630330.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "阳光电源，下一次出手在何时",
+          "url": "http://finance.eastmoney.com/a/202608103836060869.html",
+          "time": "2026-08-10",
+          "source": "IPO日报"
+        },
+        {
+          "title": "上半年亏损28.90亿，数亿“奖金”没送出去，储能新业务能为天合光能扛起大梁吗？",
+          "url": "http://finance.eastmoney.com/a/202608103836724128.html",
+          "time": "2026-08-10",
+          "source": "理财周刊-财事汇"
+        },
+        {
+          "title": "16万亿砸向AIDC：AI大时代 电力成最大刚需？",
+          "url": "http://finance.eastmoney.com/a/202608083835856927.html",
+          "time": "2026-08-09",
+          "source": "第一财经"
+        },
+        {
+          "title": "阳光电源回应FCC政策影响：主要限制新产品认证 已获认证产品销售不受波及",
+          "url": "http://finance.eastmoney.com/a/202608083835856495.html",
+          "time": "2026-08-08",
+          "source": "央广财经"
+        },
+        {
+          "title": "阳光电源：FCC政策主要限制新产品认证 公司目前在美销售的光伏逆变器、储能系统不受影响",
+          "url": "http://finance.eastmoney.com/a/202608083835833395.html",
+          "time": "2026-08-08",
+          "source": "证券时报网"
+        },
+        {
+          "title": "大幅溢价45%！A股存储巨头定增37亿元 多家上市公司认购",
+          "url": "http://finance.eastmoney.com/a/202608083835849335.html",
+          "time": "2026-08-08",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "560元/股！A股存储巨头定增大幅溢价！原高管及多家上市公司认购",
+          "url": "http://finance.eastmoney.com/a/202608083835838278.html",
+          "time": "2026-08-08",
+          "source": "证券时报"
+        },
+        {
+          "title": "71.22亿元资金今日流出电力设备股",
+          "url": "http://finance.eastmoney.com/a/202608063833914144.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
         {
           "title": "从宁德时代到阳光电源，新能源龙头为何密集回购",
           "url": "http://finance.eastmoney.com/a/202608043831322074.html",
@@ -2665,75 +2719,39 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607303826818689.html",
           "time": "2026-07-30",
           "source": "证券时报网"
-        },
-        {
-          "title": "美国FCC禁令“突袭”逆变器板块，阳光电源收跌近5%",
-          "url": "http://finance.eastmoney.com/a/202607293825107229.html",
-          "time": "2026-07-29",
-          "source": "第一财经"
-        },
-        {
-          "title": "32股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202607293825298750.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "杠杆资金连续四日减仓创业板股",
-          "url": "http://finance.eastmoney.com/a/202607293824538336.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "投前估值250亿元 欣旺达动力为何“吸金”？",
-          "url": "http://finance.eastmoney.com/a/202607293823973026.html",
-          "time": "2026-07-29",
-          "source": "21世纪经济报道"
-        },
-        {
-          "title": "投前估值250亿元、股东多达87位 欣旺达动力为何“吸金”？",
-          "url": "http://finance.eastmoney.com/a/202607293823973149.html",
-          "time": "2026-07-29",
-          "source": "21世纪经济报道"
-        },
-        {
-          "title": "美国FCC禁令突袭逆变器板块：光储龙头大跌，已有产品仍可销售",
-          "url": "http://finance.eastmoney.com/a/202607293825319394.html",
-          "time": "2026-07-29",
-          "source": "澎湃新闻"
-        },
-        {
-          "title": "百元股数量达182只 ，较上一日减少9只",
-          "url": "http://finance.eastmoney.com/a/202607293825301687.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "美国禁令突袭中国逆变器，板块内个股走势分化",
-          "url": "http://finance.eastmoney.com/a/202607293825311595.html",
-          "time": "2026-07-29",
-          "source": "界面新闻"
-        },
-        {
-          "title": "53.82亿元主力资金今日撤离电力设备板块",
-          "url": "http://finance.eastmoney.com/a/202607283823622943.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600585.SH": {
       "counts": {
-        "d7": 2,
-        "d30": 20,
-        "d90": 60,
+        "d7": 3,
+        "d30": 19,
+        "d90": 59,
         "d365": 98
       },
       "trend": "flat",
       "items": [
+        {
+          "title": "建筑材料行业今日净流入资金29.25亿元，中国巨石等6股净流入资金超5000万元",
+          "url": "http://finance.eastmoney.com/a/202608073835258055.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "建筑材料行业资金流入榜：宏和科技等5股净流入资金超3000万元",
+          "url": "http://finance.eastmoney.com/a/202608063833914829.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "14.87亿元主力资金今日抢筹建筑材料板块",
+          "url": "http://finance.eastmoney.com/a/202608053832636562.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "海螺水泥已回购2152万股 耗资3.83亿元",
           "url": "http://finance.eastmoney.com/a/202608033829970671.html",
@@ -2895,39 +2913,51 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607023792004220.html",
           "time": "2026-07-02",
           "source": "证券时报网"
-        },
-        {
-          "title": "25只股即将实施分红（名单）",
-          "url": "http://finance.eastmoney.com/a/202607013789394159.html",
-          "time": "2026-07-01",
-          "source": "证券时报网"
-        },
-        {
-          "title": "10.06亿元主力资金今日撤离建筑材料板块",
-          "url": "http://finance.eastmoney.com/a/202606293786685789.html",
-          "time": "2026-06-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "建筑材料行业今日涨1.97%，主力资金净流出3.08亿元",
-          "url": "http://finance.eastmoney.com/a/202606263784826184.html",
-          "time": "2026-06-26",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600036.SH": {
       "counts": {
-        "d7": 12,
-        "d30": 52,
+        "d7": 5,
+        "d30": 49,
         "d90": 100,
         "d365": 101
       },
       "trend": "up",
       "items": [
+        {
+          "title": "金融“工具箱”持续扩容 护航“硬科技”出海",
+          "url": "http://finance.eastmoney.com/a/202608083835584622.html",
+          "time": "2026-08-08",
+          "source": "中国经营网"
+        },
+        {
+          "title": "个贷利率上限“明白纸”：你的贷款利率为什么是别人的四倍？",
+          "url": "http://finance.eastmoney.com/a/202608083835588053.html",
+          "time": "2026-08-08",
+          "source": "中国经营网"
+        },
+        {
+          "title": "银行行业今日净流出资金10.61亿元，工商银行等9股净流出资金超5000万元",
+          "url": "http://finance.eastmoney.com/a/202608073835260580.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "跨境支付(CIPS)概念下跌1.82%，主力资金净流出54股",
+          "url": "http://finance.eastmoney.com/a/202608073835258492.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "银行行业资金流出榜：平安银行、农业银行等净流出资金居前",
+          "url": "http://finance.eastmoney.com/a/202608053832637240.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "上红低波指数上涨0.27%，平安上证红利低波动指数A近3个月超越基准年化收益为10.70%",
           "url": "http://finance.eastmoney.com/a/202608043831200477.html",
@@ -3037,16 +3067,16 @@ const NEWS_COUNT = {
           "source": "财中社"
         },
         {
-          "title": "招商银行：王小青行长的任职资格已获核准",
-          "url": "http://finance.eastmoney.com/a/202607283823554317.html",
-          "time": "2026-07-28",
-          "source": "财联社"
-        },
-        {
           "title": "招商银行(600036.SH)：王小青行长任职资格获核准",
           "url": "http://finance.eastmoney.com/a/202607283823566132.html",
           "time": "2026-07-28",
           "source": "界面新闻"
+        },
+        {
+          "title": "招商银行：王小青行长的任职资格已获核准",
+          "url": "http://finance.eastmoney.com/a/202607283823554317.html",
+          "time": "2026-07-28",
+          "source": "财联社"
         },
         {
           "title": "16.34亿元资金今日流入银行股",
@@ -3077,239 +3107,209 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607273822272359.html",
           "time": "2026-07-27",
           "source": "证券时报网"
-        },
-        {
-          "title": "破解“低PB”窘境：银行市值管理迈入常态化阶段",
-          "url": "http://finance.eastmoney.com/a/202607253820876270.html",
-          "time": "2026-07-25",
-          "source": "中国经营网"
-        },
-        {
-          "title": "今日12只个股跨越牛熊分界线",
-          "url": "http://finance.eastmoney.com/a/202607243820500291.html",
-          "time": "2026-07-24",
-          "source": "证券时报网"
-        },
-        {
-          "title": "【盘中播报】14只个股突破年线",
-          "url": "http://finance.eastmoney.com/a/202607243820394531.html",
-          "time": "2026-07-24",
-          "source": "证券时报网"
-        },
-        {
-          "title": "【盘中播报】17只个股突破年线",
-          "url": "http://finance.eastmoney.com/a/202607243820184367.html",
-          "time": "2026-07-24",
-          "source": "证券时报网"
-        },
-        {
-          "title": "17.58亿元资金今日流出银行股",
-          "url": "http://finance.eastmoney.com/a/202607243820498321.html",
-          "time": "2026-07-24",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600519.SH": {
       "counts": {
-        "d7": 19,
-        "d30": 94,
-        "d90": 100,
-        "d365": 100
+        "d7": 50,
+        "d30": 95,
+        "d90": 101,
+        "d365": 101
       },
       "trend": "up",
       "items": [
         {
-          "title": "食品饮料行业今日跌1.71%，主力资金净流出15.57亿元",
-          "url": "http://finance.eastmoney.com/a/202608043831237316.html",
-          "time": "2026-08-04",
+          "title": "48股今日获机构买入评级 15股上涨空间超20%",
+          "url": "http://finance.eastmoney.com/a/202608183844652178.html",
+          "time": "2026-08-18",
           "source": "证券时报网"
         },
         {
-          "title": "83股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202608043831312962.html",
-          "time": "2026-08-04",
+          "title": "54股受融资客青睐，净买入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608183844104732.html",
+          "time": "2026-08-18",
           "source": "证券时报网"
         },
         {
-          "title": "8只个股大宗交易超5000万元",
-          "url": "http://finance.eastmoney.com/a/202608033829918487.html",
-          "time": "2026-08-03",
+          "title": "海量财经丨茅台股价失守1300元：利润十年首降，一场“拆墙”正在付出代价",
+          "url": "http://finance.eastmoney.com/a/202608183843876866.html",
+          "time": "2026-08-18",
+          "source": "海报新闻"
+        },
+        {
+          "title": "33股今日获机构买入评级",
+          "url": "http://finance.eastmoney.com/a/202608173843305991.html",
+          "time": "2026-08-17",
           "source": "证券时报网"
         },
         {
-          "title": "43股获杠杆资金净买入超亿元",
-          "url": "http://finance.eastmoney.com/a/202608033829354426.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "深沪北百元股数量达170只，电子行业占比最高",
-          "url": "http://finance.eastmoney.com/a/202608033829906556.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "食品饮料行业今日净流出资金6.07亿元，贵州茅台等6股净流出资金超3000万元",
-          "url": "http://finance.eastmoney.com/a/202607313828408641.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "主力动向：7月31日特大单净流入848.43亿元",
-          "url": "http://finance.eastmoney.com/a/202607313828410447.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "两融余额三连降 杠杆资金大幅减仓41股",
-          "url": "http://finance.eastmoney.com/a/202607313827891189.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "深沪北百元股数量达181只，科创板股票占48.07%",
-          "url": "http://finance.eastmoney.com/a/202607313828416972.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "10只个股大宗交易超5000万元",
-          "url": "http://finance.eastmoney.com/a/202607303827011428.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "今日70只个股突破半年线",
-          "url": "http://finance.eastmoney.com/a/202607303826816962.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "今日盘中突破半年线个股",
-          "url": "http://finance.eastmoney.com/a/202607303826819692.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "76只股中线走稳 站上半年线",
-          "url": "http://finance.eastmoney.com/a/202607303826344213.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "49只股中线走稳 站上半年线",
-          "url": "http://finance.eastmoney.com/a/202607303826439920.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "超级品牌概念上涨0.78%，6股主力资金净流入超5000万元",
-          "url": "http://finance.eastmoney.com/a/202607303826992346.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "白酒概念涨1.83%，主力资金净流入这些股",
-          "url": "http://finance.eastmoney.com/a/202607303826816114.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "食品饮料行业7月30日资金流向日报",
-          "url": "http://finance.eastmoney.com/a/202607303826825175.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "25股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202607303826815377.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "百元股数量达169只，一日减少13只",
-          "url": "http://finance.eastmoney.com/a/202607303826818689.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "业绩与回馈“双轮驱动” 贵州上市公司半年报预喜频传",
-          "url": "http://finance.eastmoney.com/a/202607293825076436.html",
-          "time": "2026-07-29",
-          "source": "央广财经"
-        },
-        {
-          "title": "18.14亿元主力资金今日抢筹食品饮料板块",
-          "url": "http://finance.eastmoney.com/a/202607293825303434.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "32股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202607293825298750.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "长鑫科技上市后的36小时：有人首日抛售赚15万元，有人坚称“三年不卖”",
-          "url": "http://finance.eastmoney.com/a/202607293825361395.html",
-          "time": "2026-07-29",
-          "source": "红星资本局"
-        },
-        {
-          "title": "百元股数量达182只 ，较上一日减少9只",
-          "url": "http://finance.eastmoney.com/a/202607293825301687.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "沪市2025年年报分红派发已超万亿，还有1200亿“红包”在路上",
-          "url": "http://finance.eastmoney.com/a/202607283823764263.html",
-          "time": "2026-07-28",
-          "source": "界面新闻"
-        },
-        {
-          "title": "“双创”大跌、银行白酒领涨蓝筹，“跷跷板”效应延续",
-          "url": "http://finance.eastmoney.com/a/202607283823533818.html",
-          "time": "2026-07-28",
-          "source": "第一财经"
-        },
-        {
-          "title": "沪市2025年年报分红已派发超万亿 还有1200亿即将落地",
-          "url": "http://finance.eastmoney.com/a/202607283823777879.html",
-          "time": "2026-07-28",
-          "source": "财联社"
-        },
-        {
-          "title": "7.78亿元资金今日流入食品饮料股",
-          "url": "http://finance.eastmoney.com/a/202607283823623162.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "A股再现“喝酒”行情！白酒股逆市全线飘红，金种子酒强势涨停",
-          "url": "http://finance.eastmoney.com/a/202607283823307176.html",
-          "time": "2026-07-28",
+          "title": "白酒概念盘中走弱，机构：行业整体进入筑底期 | 异动情报",
+          "url": "http://finance.eastmoney.com/a/202608173842921753.html",
+          "time": "2026-08-17",
           "source": "21世纪经济报道"
         },
         {
-          "title": "公募持仓“六成”押注科技 后市配置方向在哪儿？",
-          "url": "http://finance.eastmoney.com/a/202607273822329291.html",
-          "time": "2026-07-28",
+          "title": "减持白酒股，不等于看空白酒",
+          "url": "http://finance.eastmoney.com/a/202608173842891441.html",
+          "time": "2026-08-17",
+          "source": "中国经营报"
+        },
+        {
+          "title": "“股王”罕见失速！贵州茅台股价失守1300元",
+          "url": "http://finance.eastmoney.com/a/202608173843197856.html",
+          "time": "2026-08-17",
+          "source": "金融投资网"
+        },
+        {
+          "title": "万亿茅台，失守1300元整数关",
+          "url": "http://finance.eastmoney.com/a/202608173842923691.html",
+          "time": "2026-08-17",
+          "source": "华夏时报"
+        },
+        {
+          "title": "白酒股走跌，贵州茅台股价失守1300元关口",
+          "url": "http://finance.eastmoney.com/a/202608173843229559.html",
+          "time": "2026-08-17",
+          "source": "红星资本局"
+        },
+        {
+          "title": "长鑫科技，市值涨至约2.5个茅台",
+          "url": "http://finance.eastmoney.com/a/202608173843176860.html",
+          "time": "2026-08-17",
+          "source": "广州日报"
+        },
+        {
+          "title": "长鑫科技股价创新高，市值约等于2.5个茅台",
+          "url": "http://finance.eastmoney.com/a/202608173843115669.html",
+          "time": "2026-08-17",
           "source": "第一财经"
+        },
+        {
+          "title": "食品饮料行业资金流出榜：贵州茅台等5股净流出资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608173843300129.html",
+          "time": "2026-08-17",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月17日特大单净流入512.03亿元",
+          "url": "http://finance.eastmoney.com/a/202608173843301569.html",
+          "time": "2026-08-17",
+          "source": "证券时报网"
+        },
+        {
+          "title": "A股高开高走，三大股指集体收涨：半导体、算力硬件产业链爆发",
+          "url": "http://finance.eastmoney.com/a/202608173843124392.html",
+          "time": "2026-08-17",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "上半年净利下滑1.95% 贵州茅台护城河打开了一缺口",
+          "url": "http://finance.eastmoney.com/a/202608173842622798.html",
+          "time": "2026-08-17",
+          "source": "国际金融报"
+        },
+        {
+          "title": "贵州茅台交出上市最差半年报，20余家机构仍联手力挺",
+          "url": "http://finance.eastmoney.com/a/202608173843157676.html",
+          "time": "2026-08-17",
+          "source": "财中社"
+        },
+        {
+          "title": "偏爱科技、有色！40万亿险资二季度权益加仓4897亿，中国人寿增持鹏鼎控股、神火股份",
+          "url": "http://finance.eastmoney.com/a/202608173843477481.html",
+          "time": "2026-08-17",
+          "source": "时代财经"
+        },
+        {
+          "title": "涨价也顶不住了！茅台半年报“爆冷” 利润罕见下跌",
+          "url": "http://finance.eastmoney.com/a/202608163842473519.html",
+          "time": "2026-08-16",
+          "source": "国际金融报"
+        },
+        {
+          "title": "周末要闻汇总：英伟达缩减对OpenAI数据中心项目担保计划；全国首个算力“Token贷”落地",
+          "url": "http://finance.eastmoney.com/a/202608163842515597.html",
+          "time": "2026-08-16",
+          "source": "财联社"
+        },
+        {
+          "title": "贵州茅台600519.SH)：2026年中报净利润为445.17亿元、同比较去年同期下降1.95%",
+          "url": "http://finance.eastmoney.com/a/202608153842377958.html",
+          "time": "2026-08-15",
+          "source": "界面新闻"
+        },
+        {
+          "title": "贵州茅台(600519.SH)：2026年中报净利润为445.17亿元、同比较去年同期下降1.95%",
+          "url": "http://finance.eastmoney.com/a/202608153842377958.html",
+          "time": "2026-08-15",
+          "source": "界面新闻"
+        },
+        {
+          "title": "贵州茅台前十大股东有变：中央汇金、证金公司退出，中国人寿加仓",
+          "url": "http://finance.eastmoney.com/a/202608153842398611.html",
+          "time": "2026-08-15",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "茅台半年报：营收微增净利首降，“i茅台”挑起近半壁江山",
+          "url": "http://finance.eastmoney.com/a/202608153842394529.html",
+          "time": "2026-08-15",
+          "source": "海报新闻"
+        },
+        {
+          "title": "922.78亿元！贵州茅台半年报出炉",
+          "url": "http://finance.eastmoney.com/a/202608153842383322.html",
+          "time": "2026-08-15",
+          "source": "经济参考网"
+        },
+        {
+          "title": "上半年净赚445亿，茅台市场化动刀半年：i茅台收入涨270%，国内经销商减少266家",
+          "url": "http://finance.eastmoney.com/a/202608153842115237.html",
+          "time": "2026-08-15",
+          "source": "时代财经"
+        },
+        {
+          "title": "特朗普称“很快将宣布霍尔木兹海峡为美国领土”；国内汽、柴油价格下调｜21早新闻",
+          "url": "http://finance.eastmoney.com/a/202608153842164545.html",
+          "time": "2026-08-15",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "茅台上半年营收907亿:i茅台贡献超4成，巨额现金或推动下一步回购",
+          "url": "http://finance.eastmoney.com/a/202608153842426010.html",
+          "time": "2026-08-15",
+          "source": "蓝鲸财经"
+        },
+        {
+          "title": "贵州茅台上半年净利下滑1.95% 中央汇金、证金公司退出其前十大股东",
+          "url": "http://finance.eastmoney.com/a/202608153842242593.html",
+          "time": "2026-08-15",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "贵州茅台上半年净利下滑1.95%，i茅台收入超400亿元贡献四成营收",
+          "url": "http://finance.eastmoney.com/a/202608153842162531.html",
+          "time": "2026-08-15",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "茅台的“减速带”",
+          "url": "http://finance.eastmoney.com/a/202608153842442169.html",
+          "time": "2026-08-15",
+          "source": "红星资本局"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-19",
       "initialized": true,
       "empty": false
     },
     "688981.SH": {
       "counts": {
-        "d7": 26,
+        "d7": 32,
         "d30": 100,
         "d90": 100,
         "d365": 100
@@ -3317,187 +3317,187 @@ const NEWS_COUNT = {
       "trend": "up",
       "items": [
         {
-          "title": "国家大基金持股概念上涨5.73%，17股主力资金净流入超亿元",
-          "url": "http://finance.eastmoney.com/a/202608043831236575.html",
-          "time": "2026-08-04",
+          "title": "国家大基金持股概念下跌0.90%，21股主力资金净流出超亿元",
+          "url": "http://finance.eastmoney.com/a/202608203847771559.html",
+          "time": "2026-08-20",
           "source": "证券时报网"
         },
         {
-          "title": "电子行业资金流入榜：东山精密等73股净流入资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202608043831236057.html",
-          "time": "2026-08-04",
+          "title": "112.93亿元资金今日流出电子股",
+          "url": "http://finance.eastmoney.com/a/202608203847849871.html",
+          "time": "2026-08-20",
           "source": "证券时报网"
         },
         {
-          "title": "中芯国际概念涨5.79%，主力资金净流入这些股",
-          "url": "http://finance.eastmoney.com/a/202608043831236480.html",
-          "time": "2026-08-04",
+          "title": "中芯国际概念下跌0.45%，20股主力资金净流出超亿元",
+          "url": "http://finance.eastmoney.com/a/202608203847771670.html",
+          "time": "2026-08-20",
           "source": "证券时报网"
         },
         {
-          "title": "92只科创板股票跻身百元股阵营",
-          "url": "http://finance.eastmoney.com/a/202608043831237935.html",
-          "time": "2026-08-04",
+          "title": "科创板平均股价53.75元，26股股价超300元",
+          "url": "http://finance.eastmoney.com/a/202608203847766654.html",
+          "time": "2026-08-20",
           "source": "证券时报网"
         },
         {
-          "title": "国家大基金持股概念下跌4.49%，主力资金净流出35股",
-          "url": "http://finance.eastmoney.com/a/202608033829905625.html",
-          "time": "2026-08-03",
+          "title": "沪市半年报披露超300家，近七成公司业绩同比增长",
+          "url": "http://finance.eastmoney.com/a/202608193846520980.html",
+          "time": "2026-08-19",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "16股特大单净流入资金超2亿元",
+          "url": "http://finance.eastmoney.com/a/202608193846304696.html",
+          "time": "2026-08-19",
           "source": "证券时报网"
         },
         {
-          "title": "电子行业今日净流出资金265.85亿元，兆易创新等58股净流出资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202608033829900751.html",
-          "time": "2026-08-03",
+          "title": "88家科创板公司披露半年报 “硬科技”企业研发投入进入集中兑现期",
+          "url": "http://finance.eastmoney.com/a/202608193846389654.html",
+          "time": "2026-08-19",
+          "source": "央广财经"
+        },
+        {
+          "title": "今年以来123家公司完成定增，募资总额4090亿元",
+          "url": "http://finance.eastmoney.com/a/202608183844359794.html",
+          "time": "2026-08-18",
           "source": "证券时报网"
         },
         {
-          "title": "43股获杠杆资金净买入超亿元",
-          "url": "http://finance.eastmoney.com/a/202608033829354426.html",
-          "time": "2026-08-03",
+          "title": "电子行业资金流出榜：兆易创新、生益科技等净流出资金居前",
+          "url": "http://finance.eastmoney.com/a/202608183844579176.html",
+          "time": "2026-08-18",
           "source": "证券时报网"
         },
         {
-          "title": "解密主力资金出逃股 连续5日净流出281股",
-          "url": "http://finance.eastmoney.com/a/202608033829906439.html",
-          "time": "2026-08-03",
+          "title": "31只科创板股获融资净买入超5000万元",
+          "url": "http://finance.eastmoney.com/a/202608183844114191.html",
+          "time": "2026-08-18",
           "source": "证券时报网"
         },
         {
-          "title": "主力动向：8月3日特大单净流出248.39亿元",
-          "url": "http://finance.eastmoney.com/a/202608033829903122.html",
-          "time": "2026-08-03",
+          "title": "54股受融资客青睐，净买入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608183844104732.html",
+          "time": "2026-08-18",
           "source": "证券时报网"
         },
         {
-          "title": "中芯国际概念下跌3.81%，主力资金净流出62股",
-          "url": "http://finance.eastmoney.com/a/202608033829907623.html",
-          "time": "2026-08-03",
+          "title": "主力动向：8月18日42股获特大单净流入超2亿元",
+          "url": "http://finance.eastmoney.com/a/202608183844610128.html",
+          "time": "2026-08-18",
           "source": "证券时报网"
         },
         {
-          "title": "科创板平均股价48.05元，82股股价超百元",
-          "url": "http://finance.eastmoney.com/a/202608033829905225.html",
-          "time": "2026-08-03",
+          "title": "115只科创板股票跻身百元股阵营",
+          "url": "http://finance.eastmoney.com/a/202608183844585660.html",
+          "time": "2026-08-18",
           "source": "证券时报网"
         },
         {
-          "title": "存储芯片概念下跌3.15%，主力资金净流出134股",
-          "url": "http://finance.eastmoney.com/a/202608033829905440.html",
-          "time": "2026-08-03",
+          "title": "33股今日获机构买入评级",
+          "url": "http://finance.eastmoney.com/a/202608173843305991.html",
+          "time": "2026-08-17",
           "source": "证券时报网"
         },
         {
-          "title": "深沪北百元股数量达170只，电子行业占比最高",
-          "url": "http://finance.eastmoney.com/a/202608033829906556.html",
-          "time": "2026-08-03",
+          "title": "38只科创板个股主力资金净流入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608173843306793.html",
+          "time": "2026-08-17",
           "source": "证券时报网"
         },
         {
-          "title": "政治局会议释放政策加力信号；长鑫科技上市刷新A股纪录｜一周热点回顾",
-          "url": "http://finance.eastmoney.com/a/202608013828999250.html",
-          "time": "2026-08-01",
-          "source": "第一财经"
-        },
-        {
-          "title": "电子行业今日净流入资金307.65亿元，东山精密等69股净流入资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202607313828409015.html",
-          "time": "2026-07-31",
+          "title": "国家大基金持股概念涨5.60%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608173843303288.html",
+          "time": "2026-08-17",
           "source": "证券时报网"
         },
         {
-          "title": "解密主力资金出逃股 连续5日净流出264股",
-          "url": "http://finance.eastmoney.com/a/202607313828415575.html",
-          "time": "2026-07-31",
+          "title": "28股获融资客大手笔净买入",
+          "url": "http://finance.eastmoney.com/a/202608173842638864.html",
+          "time": "2026-08-17",
           "source": "证券时报网"
         },
         {
-          "title": "科创板平均股价49.08元，87股股价超百元",
-          "url": "http://finance.eastmoney.com/a/202607313828406741.html",
-          "time": "2026-07-31",
+          "title": "减持白酒股，不等于看空白酒",
+          "url": "http://finance.eastmoney.com/a/202608173842891441.html",
+          "time": "2026-08-17",
+          "source": "中国经营报"
+        },
+        {
+          "title": "中芯国际概念涨4.56%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608173843299824.html",
+          "time": "2026-08-17",
           "source": "证券时报网"
         },
         {
-          "title": "264股本月股价创历史新高",
-          "url": "http://finance.eastmoney.com/a/202607313828559759.html",
-          "time": "2026-07-31",
+          "title": "科创板平均股价56.67元，25股股价超300元",
+          "url": "http://finance.eastmoney.com/a/202608173843302564.html",
+          "time": "2026-08-17",
           "source": "证券时报网"
         },
         {
-          "title": "深沪北百元股数量达181只，科创板股票占48.07%",
-          "url": "http://finance.eastmoney.com/a/202607313828416972.html",
-          "time": "2026-07-31",
+          "title": "存储芯片概念涨4.67%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608173843299246.html",
+          "time": "2026-08-17",
           "source": "证券时报网"
         },
         {
-          "title": "电子行业7月30日资金流向日报",
-          "url": "http://finance.eastmoney.com/a/202607303826825345.html",
-          "time": "2026-07-30",
+          "title": "AI推动需求激增 国内两大晶圆代工厂Q2量价齐升",
+          "url": "http://finance.eastmoney.com/a/202608173842604285.html",
+          "time": "2026-08-17",
+          "source": "中国经营报"
+        },
+        {
+          "title": "今年以来119家公司完成定增，募资总额4039.16亿元",
+          "url": "http://finance.eastmoney.com/a/202608143841539243.html",
+          "time": "2026-08-14",
           "source": "证券时报网"
         },
         {
-          "title": "25股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202607303826815377.html",
-          "time": "2026-07-30",
+          "title": "17只科创板个股主力资金净流入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608143841827620.html",
+          "time": "2026-08-14",
           "source": "证券时报网"
         },
         {
-          "title": "解密主力资金出逃股 连续5日净流出408股",
-          "url": "http://finance.eastmoney.com/a/202607303826824456.html",
-          "time": "2026-07-30",
+          "title": "电子行业8月14日资金流向日报",
+          "url": "http://finance.eastmoney.com/a/202608143841769744.html",
+          "time": "2026-08-14",
           "source": "证券时报网"
         },
         {
-          "title": "中芯国际概念下跌6.72%，主力资金净流出67股",
-          "url": "http://finance.eastmoney.com/a/202607303826814060.html",
-          "time": "2026-07-30",
+          "title": "主力动向：8月14日特大单净流入60.76亿元",
+          "url": "http://finance.eastmoney.com/a/202608143841827731.html",
+          "time": "2026-08-14",
           "source": "证券时报网"
         },
         {
-          "title": "科创板平均股价47.50元，82股股价超百元",
-          "url": "http://finance.eastmoney.com/a/202607303826992272.html",
-          "time": "2026-07-30",
+          "title": "单季营收首破30亿美元！中芯国际联合CEO赵海军：年内产品价格不可能下行",
+          "url": "http://finance.eastmoney.com/a/202608143841891070.html",
+          "time": "2026-08-14",
+          "source": "时代周报"
+        },
+        {
+          "title": "科创板高价股排行榜",
+          "url": "http://finance.eastmoney.com/a/202608143841768355.html",
+          "time": "2026-08-14",
           "source": "证券时报网"
         },
         {
-          "title": "百元股数量达169只，一日减少13只",
-          "url": "http://finance.eastmoney.com/a/202607303826818689.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
+          "title": "中芯国际二季度：营收创单季新高，利润“含金量”值得细看",
+          "url": "http://finance.eastmoney.com/a/202608143841872146.html",
+          "time": "2026-08-14",
+          "source": "红星资本局"
         },
         {
-          "title": "存储芯片概念下跌6.62%，47股主力资金净流出超亿元",
-          "url": "http://finance.eastmoney.com/a/202607303826814295.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "国家大基金持股概念下跌1.53%，主力资金净流出35股",
-          "url": "http://finance.eastmoney.com/a/202607293825303166.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "电子行业资金流出榜：通富微电等41股净流出资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202607293825299877.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "32股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202607293825298750.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "解密主力资金出逃股 连续5日净流出347股",
-          "url": "http://finance.eastmoney.com/a/202607293825302921.html",
-          "time": "2026-07-29",
+          "title": "存储芯片概念涨2.27%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608143841770529.html",
+          "time": "2026-08-14",
           "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-20",
       "initialized": true,
       "empty": false
     },
@@ -3547,19 +3547,127 @@ const NEWS_COUNT = {
           "source": "21世纪经济报道"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "000333.SZ": {
       "counts": {
-        "d7": 17,
-        "d30": 50,
-        "d90": 99,
+        "d7": 3,
+        "d30": 43,
+        "d90": 100,
         "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "董明珠承诺不裁员：格力员工人数较高峰期缩减近两成，海外营收落后美的海尔",
+          "url": "http://finance.eastmoney.com/a/202608183844494551.html",
+          "time": "2026-08-18",
+          "source": "财中社"
+        },
+        {
+          "title": "海信家电上半年净利下滑20%，空调业务“换帅”",
+          "url": "http://finance.eastmoney.com/a/202608173843396583.html",
+          "time": "2026-08-17",
+          "source": "第一财经"
+        },
+        {
+          "title": "两融余额重获连增、半月增超730亿，市场回暖信号渐强？",
+          "url": "http://finance.eastmoney.com/a/202608163842526722.html",
+          "time": "2026-08-16",
+          "source": "第一财经"
+        },
+        {
+          "title": "家用电器行业资金流出榜：三花智控、海尔智家等净流出资金居前",
+          "url": "http://finance.eastmoney.com/a/202608123839216197.html",
+          "time": "2026-08-12",
+          "source": "证券时报网"
+        },
+        {
+          "title": "54家公司获海外机构调研",
+          "url": "http://finance.eastmoney.com/a/202608113837929076.html",
+          "time": "2026-08-11",
+          "source": "证券时报网"
+        },
+        {
+          "title": "近日海外机构调研股名单",
+          "url": "http://finance.eastmoney.com/a/202608103836630480.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "近日海外机构调研股名单",
+          "url": "http://finance.eastmoney.com/a/202608073835257957.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "家用电器行业8月7日资金流向日报",
+          "url": "http://finance.eastmoney.com/a/202608073835261821.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "海外机构调研股名单 东鹏饮料最受关注",
+          "url": "http://finance.eastmoney.com/a/202608063833918841.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "美的集团：累计斥资69.73亿元回购1.15%总股本",
+          "url": "http://finance.eastmoney.com/a/202608053832926540.html",
+          "time": "2026-08-05",
+          "source": "央广财经"
+        },
+        {
+          "title": "美的集团已回购8739万股 金额69.73亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832745597.html",
+          "time": "2026-08-05",
+          "source": "财中社"
+        },
+        {
+          "title": "美的集团：累计回购A股股份金额达69.73亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832721141.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
+        {
+          "title": "62家公司获海外机构调研",
+          "url": "http://finance.eastmoney.com/a/202608053832894114.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "券商8月金股转向价值风格 食品饮料、传媒行业权重明显增加",
+          "url": "http://finance.eastmoney.com/a/202608053832379682.html",
+          "time": "2026-08-05",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "【中证快报】8月5日中证投资资讯 | 携手英伟达 SpaceX将推轨道AI计算网络星际大脑",
+          "url": "http://finance.eastmoney.com/a/202608053832901382.html",
+          "time": "2026-08-05",
+          "source": "中国证券报·中证金牛座"
+        },
+        {
+          "title": "126家公司获机构调研（附名单）",
+          "url": "http://finance.eastmoney.com/a/202608053832281684.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "8月5日晚间公告集锦 | 兆日科技筹划购买资产股票停牌；爱丽家居停牌核查完成股票复牌",
+          "url": "http://finance.eastmoney.com/a/202608053832884480.html",
+          "time": "2026-08-05",
+          "source": "界面新闻"
+        },
+        {
+          "title": "净利同比增长6.27倍！4300亿创新药龙头发布半年度主要财务数据|盘后公告集锦",
+          "url": "http://finance.eastmoney.com/a/202608053832794228.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
         {
           "title": "61家公司获海外机构调研",
           "url": "http://finance.eastmoney.com/a/202608043831236892.html",
@@ -3631,129 +3739,33 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607303826107911.html",
           "time": "2026-07-30",
           "source": "证券时报网"
-        },
-        {
-          "title": "超级品牌概念上涨0.78%，6股主力资金净流入超5000万元",
-          "url": "http://finance.eastmoney.com/a/202607303826992346.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "海外机构调研股名单 澜起科技最受关注",
-          "url": "http://finance.eastmoney.com/a/202607303826991284.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "中央再提“资本市场韧性”，A股提信心行动发力",
-          "url": "http://finance.eastmoney.com/a/202607303826792135.html",
-          "time": "2026-07-30",
-          "source": "央广财经"
-        },
-        {
-          "title": "132家公司获机构调研（附名单）",
-          "url": "http://finance.eastmoney.com/a/202607303825997392.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "高股息精选概念涨0.93%，主力资金净流入124股",
-          "url": "http://finance.eastmoney.com/a/202607303826824757.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "美的集团：美的空调芜湖、广州双基地一月内新增欧洲订单共20万台",
-          "url": "http://finance.eastmoney.com/a/202607293825194390.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "7月29日晚间上市公司利好消息一览(附名单)",
-          "url": "http://finance.eastmoney.com/a/202607293825316535.html",
-          "time": "2026-07-29",
-          "source": "东方财富研究中心"
-        },
-        {
-          "title": "【中证快报】7月29日中证投资资讯 | 需求旺盛叠加产能吃紧 两大MLCC全球龙头大幅提价",
-          "url": "http://finance.eastmoney.com/a/202607293825429432.html",
-          "time": "2026-07-29",
-          "source": "中国证券报·中证金牛座"
-        },
-        {
-          "title": "7月29日晚间沪深上市公司重大事项公告最新快递",
-          "url": "http://finance.eastmoney.com/a/202607293825251253.html",
-          "time": "2026-07-29",
-          "source": "东方财富Choice数据"
-        },
-        {
-          "title": "7只股收盘价创历史新高",
-          "url": "http://finance.eastmoney.com/a/202607283823627338.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "一文看懂长鑫科技造富全景：一场国资、财团、产业资本抱团的资本盛宴",
-          "url": "http://finance.eastmoney.com/a/202607273822399880.html",
-          "time": "2026-07-27",
-          "source": "时代周报"
-        },
-        {
-          "title": "最高400亿元！A股史上最大规模回购来了",
-          "url": "http://finance.eastmoney.com/a/202607253821105857.html",
-          "time": "2026-07-25",
-          "source": "界面新闻"
-        },
-        {
-          "title": "最高400亿元回购注销 “宁王”立A股提高股东回报新标杆",
-          "url": "http://finance.eastmoney.com/a/202607253821103274.html",
-          "time": "2026-07-25",
-          "source": "界面新闻"
-        },
-        {
-          "title": "10只个股大宗交易超5000万元",
-          "url": "http://finance.eastmoney.com/a/202607233819215291.html",
-          "time": "2026-07-23",
-          "source": "证券时报网"
-        },
-        {
-          "title": "MCU芯片概念下跌1.59%，9股主力资金净流出超亿元",
-          "url": "http://finance.eastmoney.com/a/202607233819054148.html",
-          "time": "2026-07-23",
-          "source": "证券时报网"
-        },
-        {
-          "title": "判若两基！张坤、刘彦春、朱少醒二季度集体“破圈”调仓 | 基金放大镜",
-          "url": "http://finance.eastmoney.com/a/202607213815977091.html",
-          "time": "2026-07-21",
-          "source": "界面新闻"
-        },
-        {
-          "title": "A股回购增持潮来袭 两日逾百份公告密集披露",
-          "url": "http://finance.eastmoney.com/a/202607213815756673.html",
-          "time": "2026-07-21",
-          "source": "第一财经"
-        },
-        {
-          "title": "中际旭创取代宁德时代成第一重仓股，公募持仓大变天 | 基金放大镜",
-          "url": "http://finance.eastmoney.com/a/202607213816004183.html",
-          "time": "2026-07-21",
-          "source": "界面新闻"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-20",
       "initialized": true,
       "empty": false
     },
     "000538.SZ": {
       "counts": {
-        "d7": 5,
-        "d30": 24,
-        "d90": 63,
+        "d7": 2,
+        "d30": 26,
+        "d90": 59,
         "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "创新药概念涨4.86%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608073835258998.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "医药电商概念下跌0.26% 24股主力资金净流出超千万元",
+          "url": "http://finance.eastmoney.com/a/202608053832894574.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "今日70只个股突破半年线",
           "url": "http://finance.eastmoney.com/a/202607303826816962.html",
@@ -3840,7 +3852,7 @@ const NEWS_COUNT = {
         },
         {
           "title": "诺安优势行业混合A：2026年第二季度利润1326.46万元 净值增长率3.38%",
-          "url": "http://finance.eastmoney.com/a/202607223816525121.html",
+          "url": "http://stock.eastmoney.com/a/202607223816525121.html",
           "time": "2026-07-22",
           "source": "中国证券报·中证网"
         },
@@ -3921,33 +3933,111 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202606243781522013.html",
           "time": "2026-06-24",
           "source": "财联社"
-        },
-        {
-          "title": "医药生物行业资金流入榜：药明康德、恒瑞医药等净流入资金居前",
-          "url": "http://finance.eastmoney.com/a/202606243781460776.html",
-          "time": "2026-06-24",
-          "source": "证券时报网"
-        },
-        {
-          "title": "创新药概念涨3.04%，主力资金净流入这些股",
-          "url": "http://finance.eastmoney.com/a/202606233779766146.html",
-          "time": "2026-06-23",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "000725.SZ": {
       "counts": {
-        "d7": 30,
+        "d7": 15,
         "d30": 92,
         "d90": 99,
         "d365": 99
       },
       "trend": "up",
       "items": [
+        {
+          "title": "192.08亿元资金今日流出电子股",
+          "url": "http://finance.eastmoney.com/a/202608103836633327.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "玻璃基板概念下跌1.41%，主力资金净流出36股",
+          "url": "http://finance.eastmoney.com/a/202608103836631528.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "共封装光学(CPO)概念下跌1.26%，36股主力资金净流出超亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836632262.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "8月6日9家公司获基金调研",
+          "url": "http://finance.eastmoney.com/a/202608073834998447.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "102家公司获机构调研（附名单）",
+          "url": "http://finance.eastmoney.com/a/202608073834873771.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "“京东方之父”王东升加码半导体：西安奕材引入国资战投，65亿增资武汉基地，奕斯伟计算三冲港股",
+          "url": "http://finance.eastmoney.com/a/202608073835570551.html",
+          "time": "2026-08-07",
+          "source": "时代财经"
+        },
+        {
+          "title": "从显示面板转向芯片架构 “京东方之父”王东升旗下公司冲刺港股IPO",
+          "url": "http://finance.eastmoney.com/a/202608063833970970.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "119家公司获机构调研（附名单）",
+          "url": "http://finance.eastmoney.com/a/202608063833624220.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "73.59亿主力资金净流入，先进封装概念涨2.42%",
+          "url": "http://finance.eastmoney.com/a/202608063833920558.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "玻璃基板概念涨5.20%，主力资金净流入37股",
+          "url": "http://finance.eastmoney.com/a/202608053832892865.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "电子行业今日净流入资金313.18亿元，工业富联等80股净流入资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832635452.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "先进封装概念上涨5.54% 45股主力资金净流入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832893285.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "126家公司获机构调研（附名单）",
+          "url": "http://finance.eastmoney.com/a/202608053832281684.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "小K播早报|SpaceX、AMD财报出炉 三星公布业界首款zHBM架构概念模型",
+          "url": "http://finance.eastmoney.com/a/202608053831832712.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
+        {
+          "title": "“京东方之父”王东升再战港股IPO",
+          "url": "http://finance.eastmoney.com/a/202608053832557460.html",
+          "time": "2026-08-05",
+          "source": "21世纪经济报道"
+        },
         {
           "title": "京东方A已回购8589万股A股，耗资5亿元",
           "url": "http://finance.eastmoney.com/a/202608043831291183.html",
@@ -4037,107 +4127,17 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202608033829903122.html",
           "time": "2026-08-03",
           "source": "证券时报网"
-        },
-        {
-          "title": "117家公司获机构调研（附名单）",
-          "url": "http://finance.eastmoney.com/a/202608033829486127.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "先进封装概念下跌2.29%，27股主力资金净流出超亿元",
-          "url": "http://finance.eastmoney.com/a/202608033829904569.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "海外机构调研股名单 乐鑫科技最受关注",
-          "url": "http://finance.eastmoney.com/a/202607313828407375.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "电子行业今日净流入资金307.65亿元，东山精密等69股净流入资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202607313828409015.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "京东方披露玻璃基板、钙钛矿业务最新进展",
-          "url": "http://finance.eastmoney.com/a/202607313827506030.html",
-          "time": "2026-07-31",
-          "source": "财联社"
-        },
-        {
-          "title": "110家公司获机构调研（附名单）",
-          "url": "http://finance.eastmoney.com/a/202607313827628593.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "京东方A：玻璃基封装载板试验线已通线 钙钛矿中试线效率达20.11%",
-          "url": "http://finance.eastmoney.com/a/202607303826940694.html",
-          "time": "2026-07-30",
-          "source": "财联社"
-        },
-        {
-          "title": "海外机构调研股名单 澜起科技最受关注",
-          "url": "http://finance.eastmoney.com/a/202607303826991284.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "电子行业7月30日资金流向日报",
-          "url": "http://finance.eastmoney.com/a/202607303826825345.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "25股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202607303826815377.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "【中证快报】7月30日中证投资资讯 | 推动产业高质量发展 量子信息标准化技术委员会成立",
-          "url": "http://finance.eastmoney.com/a/202607303827081520.html",
-          "time": "2026-07-30",
-          "source": "中国证券报·中证金牛座"
-        },
-        {
-          "title": "7月私募调研近1500次：电子行业仍是焦点 百亿私募扎堆光芯片与光模块",
-          "url": "http://finance.eastmoney.com/a/202607303826831421.html",
-          "time": "2026-07-30",
-          "source": "澎湃新闻"
-        },
-        {
-          "title": "“网红”首席赵宇阳警示函落地，卖方流量换佣金不能突破执业底线",
-          "url": "http://finance.eastmoney.com/a/202607303826759141.html",
-          "time": "2026-07-30",
-          "source": "界面新闻"
-        },
-        {
-          "title": "中央再提“资本市场韧性”，A股提信心行动发力",
-          "url": "http://finance.eastmoney.com/a/202607303826792135.html",
-          "time": "2026-07-30",
-          "source": "央广财经"
-        },
-        {
-          "title": "共封装光学(CPO)概念下跌6.63%，主力资金净流出157股",
-          "url": "http://finance.eastmoney.com/a/202607303826815929.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "000726.SZ": {
       "counts": {
         "d7": 0,
-        "d30": 4,
-        "d90": 23,
+        "d30": 3,
+        "d90": 14,
         "d365": 44
       },
       "trend": "down",
@@ -4323,19 +4323,109 @@ const NEWS_COUNT = {
           "source": "中国证券报·中证网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "000895.SZ": {
       "counts": {
-        "d7": 10,
-        "d30": 27,
-        "d90": 93,
-        "d365": 100
+        "d7": 3,
+        "d30": 36,
+        "d90": 86,
+        "d365": 101
       },
-      "trend": "down",
+      "trend": "up",
       "items": [
+        {
+          "title": "人造肉概念涨2.50%，主力资金净流入12股",
+          "url": "http://finance.eastmoney.com/a/202608183844589484.html",
+          "time": "2026-08-18",
+          "source": "证券时报网"
+        },
+        {
+          "title": "猪肉概念涨2.84%，主力资金净流入21股",
+          "url": "http://finance.eastmoney.com/a/202608183844586947.html",
+          "time": "2026-08-18",
+          "source": "证券时报网"
+        },
+        {
+          "title": "两融余额重获连增、半月增超730亿，市场回暖信号渐强？",
+          "url": "http://finance.eastmoney.com/a/202608163842526722.html",
+          "time": "2026-08-16",
+          "source": "第一财经"
+        },
+        {
+          "title": "猪肉概念下跌1.40%，主力资金净流出18股",
+          "url": "http://finance.eastmoney.com/a/202608143841765325.html",
+          "time": "2026-08-14",
+          "source": "证券时报网"
+        },
+        {
+          "title": "养鸡概念涨4.30%，主力资金净流入14股",
+          "url": "http://finance.eastmoney.com/a/202608103836629265.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "猪肉概念上涨4.06%，10股主力资金净流入超千万元",
+          "url": "http://finance.eastmoney.com/a/202608103836629461.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "15.03亿元资金今日流入食品饮料股",
+          "url": "http://finance.eastmoney.com/a/202608103836630786.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "预制菜概念涨2.93%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608103836629825.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "股东户数降幅榜：14股最新股东户数降逾一成",
+          "url": "http://finance.eastmoney.com/a/202608103836700418.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "筹码新动向：184股筹码趋向集中",
+          "url": "http://finance.eastmoney.com/a/202608073835262972.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "双汇发展000895.SZ)：2026年半年度报告延期至8月29日披露",
+          "url": "http://finance.eastmoney.com/a/202608063833859849.html",
+          "time": "2026-08-06",
+          "source": "界面新闻"
+        },
+        {
+          "title": "双汇发展：2026年半年度报告延期至8月29日披露",
+          "url": "http://finance.eastmoney.com/a/202608063833979932.html",
+          "time": "2026-08-06",
+          "source": "中国证券报·中证网"
+        },
+        {
+          "title": "双汇发展(000895.SZ)：2026年半年度报告延期至8月29日披露",
+          "url": "http://finance.eastmoney.com/a/202608063833859849.html",
+          "time": "2026-08-06",
+          "source": "界面新闻"
+        },
+        {
+          "title": "速看，最新筹码集中股找到了（附股）",
+          "url": "http://finance.eastmoney.com/a/202608063833977191.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "食品饮料行业今日跌1.07%，主力资金净流出11.52亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832636658.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "猪肉概念下跌0.94%，主力资金净流出28股",
           "url": "http://finance.eastmoney.com/a/202608043831235653.html",
@@ -4425,111 +4515,39 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607283823543772.html",
           "time": "2026-07-28",
           "source": "证券时报网"
-        },
-        {
-          "title": "【盘中播报】31只股长线走稳 站上年线",
-          "url": "http://finance.eastmoney.com/a/202607283823258693.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "7.78亿元资金今日流入食品饮料股",
-          "url": "http://finance.eastmoney.com/a/202607283823623162.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "25股最新股东户数降逾一成",
-          "url": "http://finance.eastmoney.com/a/202607283823629445.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "24股最新股东户数降逾一成",
-          "url": "http://finance.eastmoney.com/a/202607273822271288.html",
-          "time": "2026-07-27",
-          "source": "证券时报网"
-        },
-        {
-          "title": "479家公司公布最新股东户数",
-          "url": "http://finance.eastmoney.com/a/202607243820535886.html",
-          "time": "2026-07-24",
-          "source": "证券时报网"
-        },
-        {
-          "title": "速看，最新筹码集中股找到了（附股）",
-          "url": "http://finance.eastmoney.com/a/202607233819049538.html",
-          "time": "2026-07-23",
-          "source": "证券时报网"
-        },
-        {
-          "title": "17.99亿元主力资金今日撤离食品饮料板块",
-          "url": "http://finance.eastmoney.com/a/202607213815604465.html",
-          "time": "2026-07-21",
-          "source": "证券时报网"
-        },
-        {
-          "title": "高股息精选概念涨1.40%，主力资金净流入这些股",
-          "url": "http://finance.eastmoney.com/a/202607203813314984.html",
-          "time": "2026-07-20",
-          "source": "证券时报网"
-        },
-        {
-          "title": "猪肉概念上涨2.16%，8股主力资金净流入超千万元",
-          "url": "http://finance.eastmoney.com/a/202607163809084447.html",
-          "time": "2026-07-16",
-          "source": "证券时报网"
-        },
-        {
-          "title": "食品饮料行业资金流入榜：贵州茅台等6股净流入资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202607153807496389.html",
-          "time": "2026-07-15",
-          "source": "证券时报网"
-        },
-        {
-          "title": "猪肉概念涨3.05%，主力资金净流入这些股",
-          "url": "http://finance.eastmoney.com/a/202607103801819478.html",
-          "time": "2026-07-10",
-          "source": "证券时报网"
-        },
-        {
-          "title": "食品饮料行业资金流出榜：贵州茅台等6股净流出资金超5000万元",
-          "url": "http://finance.eastmoney.com/a/202607093800125617.html",
-          "time": "2026-07-09",
-          "source": "证券时报网"
-        },
-        {
-          "title": "3.37亿主力资金净流入，养鸡概念涨2.66%",
-          "url": "http://finance.eastmoney.com/a/202607063795176895.html",
-          "time": "2026-07-06",
-          "source": "证券时报网"
-        },
-        {
-          "title": "猪肉概念上涨3.39%，5股主力资金净流入超5000万元",
-          "url": "http://finance.eastmoney.com/a/202607063795176251.html",
-          "time": "2026-07-06",
-          "source": "证券时报网"
-        },
-        {
-          "title": "养鸡概念上涨6.12%，9股主力资金净流入超千万元",
-          "url": "http://finance.eastmoney.com/a/202607013790242753.html",
-          "time": "2026-07-01",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-21",
       "initialized": true,
       "empty": false
     },
     "002043.SZ": {
       "counts": {
-        "d7": 9,
-        "d30": 28,
-        "d90": 63,
+        "d7": 3,
+        "d30": 26,
+        "d90": 60,
         "d365": 101
       },
       "trend": "up",
       "items": [
+        {
+          "title": "建筑材料行业今日净流入资金29.25亿元，中国巨石等6股净流入资金超5000万元",
+          "url": "http://finance.eastmoney.com/a/202608073835258055.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "建筑材料行业资金流入榜：宏和科技等5股净流入资金超3000万元",
+          "url": "http://finance.eastmoney.com/a/202608063833914829.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "14.87亿元主力资金今日抢筹建筑材料板块",
+          "url": "http://finance.eastmoney.com/a/202608053832636562.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "兔宝宝002043龙虎榜数据08-04",
           "url": "http://finance.eastmoney.com/a/202608043831205459.html",
@@ -4691,39 +4709,27 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607083798104722.html",
           "time": "2026-07-08",
           "source": "财中社"
-        },
-        {
-          "title": "建筑材料行业今日跌3.51%，主力资金净流出26.09亿元",
-          "url": "http://finance.eastmoney.com/a/202607073796742377.html",
-          "time": "2026-07-07",
-          "source": "证券时报网"
-        },
-        {
-          "title": "建筑材料行业资金流出榜：中国巨石等5股净流出资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202607063795174474.html",
-          "time": "2026-07-06",
-          "source": "证券时报网"
-        },
-        {
-          "title": "建筑材料行业今日净流出资金28.60亿元，中国巨石等7股净流出资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202607023792004220.html",
-          "time": "2026-07-02",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "002293.SZ": {
       "counts": {
         "d7": 1,
-        "d30": 4,
-        "d90": 13,
+        "d30": 5,
+        "d90": 12,
         "d365": 42
       },
-      "trend": "flat",
+      "trend": "up",
       "items": [
+        {
+          "title": "纺织服饰行业资金流入榜：潮宏基、富春染织等净流入资金居前",
+          "url": "http://finance.eastmoney.com/a/202608103836632096.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
         {
           "title": "高股息精选概念涨0.93%，主力资金净流入124股",
           "url": "http://finance.eastmoney.com/a/202607303826824757.html",
@@ -4897,27 +4903,27 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202604233715640268.html",
           "time": "2026-04-23",
           "source": "界面新闻"
-        },
-        {
-          "title": "2170家公司公布年度分红方案",
-          "url": "http://finance.eastmoney.com/a/202604233715595754.html",
-          "time": "2026-04-23",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "002352.SZ": {
       "counts": {
-        "d7": 3,
-        "d30": 14,
-        "d90": 71,
+        "d7": 1,
+        "d30": 13,
+        "d90": 56,
         "d365": 99
       },
       "trend": "down",
       "items": [
+        {
+          "title": "3.38亿元主力资金今日撤离交通运输板块",
+          "url": "http://finance.eastmoney.com/a/202608073835259577.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
         {
           "title": "6.52亿元资金今日流出交通运输股",
           "url": "http://finance.eastmoney.com/a/202608043831237438.html",
@@ -5091,27 +5097,75 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202606113768314026.html",
           "time": "2026-06-11",
           "source": "时代周报"
-        },
-        {
-          "title": "顺丰控股回购287万股 金额9999万元",
-          "url": "http://finance.eastmoney.com/a/202606103766830331.html",
-          "time": "2026-06-10",
-          "source": "财中社"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "002415.SZ": {
       "counts": {
-        "d7": 21,
-        "d30": 84,
+        "d7": 9,
+        "d30": 87,
         "d90": 101,
         "d365": 101
       },
       "trend": "up",
       "items": [
+        {
+          "title": "计算机行业资金流出榜：中科曙光、网宿科技等净流出资金居前",
+          "url": "http://finance.eastmoney.com/a/202608103836630834.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "贺宛男：8月A股市场走向“再平衡”",
+          "url": "http://finance.eastmoney.com/a/202608083835681916.html",
+          "time": "2026-08-08",
+          "source": "金融投资报"
+        },
+        {
+          "title": "58.56亿元主力资金今日撤离计算机板块",
+          "url": "http://finance.eastmoney.com/a/202608073835264296.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月7日特大单净流入381.27亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835258612.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "计算机行业资金流出榜：行云科技、金山办公等净流出资金居前",
+          "url": "http://finance.eastmoney.com/a/202608063833915389.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "海外机构调研股名单 东鹏饮料最受关注",
+          "url": "http://finance.eastmoney.com/a/202608063833918841.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "57股获融资客大手笔净买入",
+          "url": "http://finance.eastmoney.com/a/202608063833596969.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "62家公司获海外机构调研",
+          "url": "http://finance.eastmoney.com/a/202608053832894114.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "存储芯片概念上涨6.17%，51股主力资金净流入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832891924.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "49.40亿元主力资金今日抢筹计算机板块",
           "url": "http://finance.eastmoney.com/a/202608043831237578.html",
@@ -5237,75 +5291,87 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607303825997392.html",
           "time": "2026-07-30",
           "source": "证券时报网"
-        },
-        {
-          "title": "29家公司公布半年报 12家业绩增幅翻倍",
-          "url": "http://finance.eastmoney.com/a/202607293824885817.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "10股今日获机构买入评级",
-          "url": "http://finance.eastmoney.com/a/202607293825292057.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "36.61亿元资金今日流出计算机股",
-          "url": "http://finance.eastmoney.com/a/202607293825299214.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "53家公司获海外机构调研",
-          "url": "http://finance.eastmoney.com/a/202607293825300811.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "32股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202607293825298750.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "解密主力资金出逃股 连续5日净流出347股",
-          "url": "http://finance.eastmoney.com/a/202607293825302921.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "151家公司获机构调研（附名单）",
-          "url": "http://finance.eastmoney.com/a/202607293824521345.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "26家公司公布半年报 11家业绩增幅翻倍",
-          "url": "http://finance.eastmoney.com/a/202607283823259196.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "海外机构调研股名单 澜起科技最受关注",
-          "url": "http://finance.eastmoney.com/a/202607283823621473.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "002475.SZ": {
       "counts": {
-        "d7": 18,
-        "d30": 65,
+        "d7": 11,
+        "d30": 62,
         "d90": 98,
         "d365": 98
       },
       "trend": "up",
       "items": [
+        {
+          "title": "192.08亿元资金今日流出电子股",
+          "url": "http://finance.eastmoney.com/a/202608103836633327.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "45股获杠杆资金净买入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836075321.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "杠杆资金持续回流 两融余额四连升",
+          "url": "http://finance.eastmoney.com/a/202608103836360859.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "共封装光学(CPO)概念下跌1.26%，36股主力资金净流出超亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836632262.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "德聚技术IPO：77%超高毛利率背后的财务悖论与合规隐患",
+          "url": "http://finance.eastmoney.com/a/202608073835482661.html",
+          "time": "2026-08-07",
+          "source": "财中社"
+        },
+        {
+          "title": "立讯精密部分行使超额配售权，预计募资7.89亿港元",
+          "url": "http://finance.eastmoney.com/a/202608063834061976.html",
+          "time": "2026-08-06",
+          "source": "财中社"
+        },
+        {
+          "title": "19.68亿元主力资金今日抢筹电子板块",
+          "url": "http://finance.eastmoney.com/a/202608063833915682.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "“果链女王”王来春港股或再添一家上市公司：立景创新二次递表，前五大客户收入依赖度达90%",
+          "url": "http://finance.eastmoney.com/a/202608063833887850.html",
+          "time": "2026-08-06",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "电子行业今日净流入资金313.18亿元，工业富联等80股净流入资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832635452.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月5日特大单净流入520.08亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832637776.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股360单递表背后热与冷：数量持续高涨，股价持续分化",
+          "url": "http://finance.eastmoney.com/a/202608053832476979.html",
+          "time": "2026-08-05",
+          "source": "央广财经"
+        },
         {
           "title": "小K播早报|《集成电路布图设计保护条例》公布 美股七巨头指数创3月31日以来最佳单日表现",
           "url": "http://finance.eastmoney.com/a/202608043830368015.html",
@@ -5415,91 +5481,91 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         },
         {
-          "title": "今日突破半年线个股",
-          "url": "http://finance.eastmoney.com/a/202607293825097943.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
           "title": "97只股中线走稳 站上半年线",
           "url": "http://finance.eastmoney.com/a/202607293825099194.html",
           "time": "2026-07-29",
           "source": "证券时报网"
-        },
-        {
-          "title": "25股获杠杆资金净买入超5000万元",
-          "url": "http://finance.eastmoney.com/a/202607293824520473.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "电子行业资金流出榜：通富微电等41股净流出资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202607293825299877.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "铜缆高速连接概念下跌5.10%，主力资金净流出35股",
-          "url": "http://finance.eastmoney.com/a/202607283823543289.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "共封装光学(CPO)概念下跌5.78%，53股主力资金净流出超亿元",
-          "url": "http://finance.eastmoney.com/a/202607283823544248.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "电子行业今日涨2.55%，主力资金净流入829.65亿元",
-          "url": "http://finance.eastmoney.com/a/202607273822273456.html",
-          "time": "2026-07-27",
-          "source": "证券时报网"
-        },
-        {
-          "title": "掘金299份粤企中报业绩预告：高增长之下哪十家公司最赚钱？",
-          "url": "http://finance.eastmoney.com/a/202607243820048670.html",
-          "time": "2026-07-24",
-          "source": "21世纪经济报道"
-        },
-        {
-          "title": "67只股中线走稳 站上半年线",
-          "url": "http://finance.eastmoney.com/a/202607233819057797.html",
-          "time": "2026-07-23",
-          "source": "证券时报网"
-        },
-        {
-          "title": "225.32亿元资金今日流出电子股",
-          "url": "http://finance.eastmoney.com/a/202607233819056711.html",
-          "time": "2026-07-23",
-          "source": "证券时报网"
-        },
-        {
-          "title": "主力动向：7月23日特大单净流出137.48亿元",
-          "url": "http://finance.eastmoney.com/a/202607233819054653.html",
-          "time": "2026-07-23",
-          "source": "证券时报网"
-        },
-        {
-          "title": "立讯精密：已耗资约10亿元回购股份",
-          "url": "http://finance.eastmoney.com/a/202607223817420753.html",
-          "time": "2026-07-22",
-          "source": "财联社"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "002714.SZ": {
       "counts": {
-        "d7": 3,
-        "d30": 37,
+        "d7": 11,
+        "d30": 29,
         "d90": 100,
         "d365": 100
       },
-      "trend": "up",
+      "trend": "down",
       "items": [
+        {
+          "title": "猪肉概念上涨4.06%，10股主力资金净流入超千万元",
+          "url": "http://finance.eastmoney.com/a/202608103836629461.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "农林牧渔行业今日净流入资金2.49亿元，益生股份等5股净流入资金超3000万元",
+          "url": "http://finance.eastmoney.com/a/202608103836633270.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "再度走跌！7月生猪价格重回10元关口 业内：预计下半年行业普遍亏损或持续",
+          "url": "http://finance.eastmoney.com/a/202608073835279557.html",
+          "time": "2026-08-07",
+          "source": "时代周报"
+        },
+        {
+          "title": "7月四大猪企卖了1133万头猪 收入却少了40亿元！何时走出周期迷雾？",
+          "url": "http://finance.eastmoney.com/a/202608073835133347.html",
+          "time": "2026-08-07",
+          "source": "华夏时报网"
+        },
+        {
+          "title": "三大上市猪企7月猪产品销售收入环比均增长同比均减少",
+          "url": "http://finance.eastmoney.com/a/202608063833203587.html",
+          "time": "2026-08-06",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "牧原股份：7月商品猪销售收入88.97亿元 同比下降23.56%",
+          "url": "http://finance.eastmoney.com/a/202608053832731413.html",
+          "time": "2026-08-05",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "猪价跌25%、收入降23%，牧原股份7月陷“量增价跌”困局！上半年预亏最高67亿",
+          "url": "http://finance.eastmoney.com/a/202608053832764637.html",
+          "time": "2026-08-05",
+          "source": "深圳商报·读创"
+        },
+        {
+          "title": "牧原股份：7月公司销售商品猪666.1万头 均价同比下降25.59%",
+          "url": "http://finance.eastmoney.com/a/202608053832932521.html",
+          "time": "2026-08-05",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "港股360单递表背后热与冷：数量持续高涨，股价持续分化",
+          "url": "http://finance.eastmoney.com/a/202608053832476979.html",
+          "time": "2026-08-05",
+          "source": "央广财经"
+        },
+        {
+          "title": "净利同比增长6.27倍！4300亿创新药龙头发布半年度主要财务数据|盘后公告集锦",
+          "url": "http://finance.eastmoney.com/a/202608053832794228.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
+        {
+          "title": "8月5日晚间沪深上市公司重大事项公告最新快递",
+          "url": "http://finance.eastmoney.com/a/202608053832738973.html",
+          "time": "2026-08-05",
+          "source": "东方财富Choice数据"
+        },
         {
           "title": "猪肉概念下跌0.94%，主力资金净流出28股",
           "url": "http://finance.eastmoney.com/a/202608043831235653.html",
@@ -5544,7 +5610,7 @@ const NEWS_COUNT = {
         },
         {
           "title": "鹏华金城混合D：2026年第二季度利润84.41万元 净值增长率7.95%",
-          "url": "http://finance.eastmoney.com/a/202607203812032345.html",
+          "url": "http://stock.eastmoney.com/a/202607203812032345.html",
           "time": "2026-07-20",
           "source": "中国证券报·中证网"
         },
@@ -5613,87 +5679,147 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607123802654335.html",
           "time": "2026-07-12",
           "source": "南方都市报"
-        },
-        {
-          "title": "周末要闻汇总：国常会最新部署！加快新一代通信网、算力网建设；长江存储IPO有最新进展",
-          "url": "http://finance.eastmoney.com/a/202607123802659024.html",
-          "time": "2026-07-12",
-          "source": "财联社"
-        },
-        {
-          "title": "牧原股份遭遇业绩股价“双杀”！猪价下行上半年预亏最高67亿，年内股价跌23%",
-          "url": "http://finance.eastmoney.com/a/202607113802483915.html",
-          "time": "2026-07-11",
-          "source": "深圳商报·读创"
-        },
-        {
-          "title": "牧原股份今年上半年归母净利润预亏超57亿元 行业何时走出底部？",
-          "url": "http://finance.eastmoney.com/a/202607113802448219.html",
-          "time": "2026-07-11",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "牧原股份：预计2026年半年度净亏损57亿元至67亿元 生猪销售价格同比大幅下降",
-          "url": "http://finance.eastmoney.com/a/202607103801995689.html",
-          "time": "2026-07-10",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "牧原股份：预计上半年亏损57亿元~67亿元",
-          "url": "http://finance.eastmoney.com/a/202607103802001684.html",
-          "time": "2026-07-10",
-          "source": "财中社"
-        },
-        {
-          "title": "猪周期磨底牧原股份上半年业绩预亏 降本成效凸显屠宰成利润新增长点",
-          "url": "http://finance.eastmoney.com/a/202607103802001961.html",
-          "time": "2026-07-10",
-          "source": "人民财讯"
-        },
-        {
-          "title": "牧原股份：预计上半年净亏损57亿元-67亿元 生猪销售价格同比大幅下降",
-          "url": "http://finance.eastmoney.com/a/202607103801979726.html",
-          "time": "2026-07-10",
-          "source": "财联社"
-        },
-        {
-          "title": "牧原股份上半年预亏57亿元–67亿元，上年同期盈利105亿元",
-          "url": "http://finance.eastmoney.com/a/202607103802024438.html",
-          "time": "2026-07-10",
-          "source": "澎湃新闻"
-        },
-        {
-          "title": "牧原股份：预计2026年上半年亏损57亿元-67亿元",
-          "url": "http://finance.eastmoney.com/a/202607103802155773.html",
-          "time": "2026-07-10",
-          "source": "中国证券报·中证网"
-        },
-        {
-          "title": "猪周期“阵痛”持续 牧原股份上半年预亏超57亿元|财报解读",
-          "url": "http://finance.eastmoney.com/a/202607103802117893.html",
-          "time": "2026-07-10",
-          "source": "财联社"
-        },
-        {
-          "title": "猪肉概念涨3.05%，主力资金净流入这些股",
-          "url": "http://finance.eastmoney.com/a/202607103801819478.html",
-          "time": "2026-07-10",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "00700.HK": {
       "counts": {
-        "d7": 23,
-        "d30": 80,
-        "d90": 108,
-        "d365": 108
+        "d7": 21,
+        "d30": 79,
+        "d90": 106,
+        "d365": 106
       },
       "trend": "up",
       "items": [
+        {
+          "title": "港股通（深）净卖出7.76亿港元",
+          "url": "http://finance.eastmoney.com/a/202608103836790184.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "5只个股获南向资金连续净买入",
+          "url": "http://finance.eastmoney.com/a/202608103836857163.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "金斯瑞生物科技近一个月首次现身港股通成交活跃榜 净买入4.72亿港元",
+          "url": "http://finance.eastmoney.com/a/202608103836856974.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "南向资金今日成交活跃股名单（8月10日）",
+          "url": "http://finance.eastmoney.com/a/202608103836789720.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "一周前瞻丨腾讯、京东、中芯国际财报轮番登场；美股AI产业链巨头集中交卷；通胀大考来袭！美国CPI接棒非农",
+          "url": "http://hk.eastmoney.com/a/202608103836046037.html",
+          "time": "2026-08-10",
+          "source": "哈富证券"
+        },
+        {
+          "title": "五年对赌倒计时：可灵AI核心骨干离职频传",
+          "url": "http://finance.eastmoney.com/a/202608103836723738.html",
+          "time": "2026-08-10",
+          "source": "财中社"
+        },
+        {
+          "title": "杭州最大科创板IPO！美团、红杉、腾讯、Deepseek、阿里集体入股，王兴兴身家200亿，核心员工人均千万| 原创",
+          "url": "http://finance.eastmoney.com/a/202608073835313258.html",
+          "time": "2026-08-07",
+          "source": "新财富杂志"
+        },
+        {
+          "title": "早报丨特朗普宣布对多晶硅及其衍生产品加征关税；Terafab AI芯片超级工厂项目启动，SpaceX、特斯拉初期投资168亿美元；今夜20:30美国非农数据将发布；拿森科技今日港股上市",
+          "url": "http://hk.eastmoney.com/a/202608073834496785.html",
+          "time": "2026-08-07",
+          "source": "哈富证券"
+        },
+        {
+          "title": "8月6日南向资金净卖出14.61亿港元",
+          "url": "http://finance.eastmoney.com/a/202608063834220997.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股通成交活跃股追踪 MINIMAX-W近一个月首次上榜",
+          "url": "http://finance.eastmoney.com/a/202608063834220777.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "南向资金追踪｜净卖出超14亿港元 大举流入MiniMax抛售腾讯及阿里巴巴",
+          "url": "http://finance.eastmoney.com/a/202608063833989629.html",
+          "time": "2026-08-06",
+          "source": "财联社"
+        },
+        {
+          "title": "胜宏科技近一个月首次现身港股通成交活跃榜 净卖出0.07亿港元",
+          "url": "http://stock.eastmoney.com/a/202608063833590753.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股通8月6日成交活跃股名单",
+          "url": "http://finance.eastmoney.com/a/202608063834219897.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "韩股、恒科齐跌，“跷跷板”效应逐步弱化｜市场观察",
+          "url": "http://finance.eastmoney.com/a/202608063833835629.html",
+          "time": "2026-08-06",
+          "source": "第一财经"
+        },
+        {
+          "title": "早报丨道指续创历史新高，黄金逼近4300美元/盎司；谷歌AI部门进行领导层大调整，闪迪、西部数据指引不及预期夜盘重挫；MINIMAX、三环集团、立讯精密获纳入港股通；SpaceX将迎首次解禁，拿森科技今日港股暗盘",
+          "url": "http://hk.eastmoney.com/a/202608063833209480.html",
+          "time": "2026-08-06",
+          "source": "哈富证券"
+        },
+        {
+          "title": "港股通净卖出13.98亿港元",
+          "url": "http://finance.eastmoney.com/a/202608053832886948.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "南向资金追踪｜净卖出约14亿港元 回流多只AI硬件概念股减仓腾讯",
+          "url": "http://finance.eastmoney.com/a/202608053832766126.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
+        {
+          "title": "南向资金今日成交活跃股名单（8月5日）",
+          "url": "http://finance.eastmoney.com/a/202608053832906376.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "中国AI大模型惊艳华尔街？高盛盘点五大趋势 点名这些投资机会",
+          "url": "http://finance.eastmoney.com/a/202608053832307410.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
+        {
+          "title": "宇树科技今起询价 这些影子股公司坐等IPO红利",
+          "url": "http://finance.eastmoney.com/a/202608053832595091.html",
+          "time": "2026-08-05",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "早报丨贝森特称即将达成协议开放海峡，道指、标普500指数齐创新高；Palantir、卡特彼勒绩后大涨；Anthropic再签百亿美元算力采购协议；Circle、闪迪、西部数据今日将发布业绩",
+          "url": "http://hk.eastmoney.com/a/202608053831845121.html",
+          "time": "2026-08-05",
+          "source": "哈富证券"
+        },
         {
           "title": "8月4日南向资金净买入25.70亿港元",
           "url": "http://finance.eastmoney.com/a/202608043831521327.html",
@@ -5747,135 +5873,9 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202608033829896993.html",
           "time": "2026-08-03",
           "source": "财联社"
-        },
-        {
-          "title": "南向资金今日净买入110.31亿港元，盈富基金净买入47.50亿港元",
-          "url": "http://stock.eastmoney.com/a/202608033829956296.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "多重利好共振港股科网股 阿里巴巴和快手均涨超3%",
-          "url": "http://finance.eastmoney.com/a/202608033829539063.html",
-          "time": "2026-08-03",
-          "source": "财联社"
-        },
-        {
-          "title": "港股收盘 | 三大指数集体收涨 阿里巴巴单日升超7%",
-          "url": "http://finance.eastmoney.com/a/202608033829811975.html",
-          "time": "2026-08-03",
-          "source": "财联社"
-        },
-        {
-          "title": "AI大模型价格战“拉崩”亚洲科技股？",
-          "url": "http://finance.eastmoney.com/a/202608033829837478.html",
-          "time": "2026-08-03",
-          "source": "第一财经"
-        },
-        {
-          "title": "港股通（深）净卖出10.40亿港元",
-          "url": "http://stock.eastmoney.com/a/202607313828651642.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "3只个股获南向资金连续净买入",
-          "url": "http://finance.eastmoney.com/a/202607313828560262.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金今日成交活跃股名单（7月31日）",
-          "url": "http://finance.eastmoney.com/a/202607313828561951.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "协同办公“禅位”AI",
-          "url": "http://finance.eastmoney.com/a/202607313828500311.html",
-          "time": "2026-07-31",
-          "source": "财中社"
-        },
-        {
-          "title": "早报丨特朗普称哈马斯同意解除武装，以色列将撤军；Meta报告称未来支出承诺接近7000亿美元，亚马逊绩后大涨9%，上调全年资本支出至2200亿美元；日股铠侠盘后将公布财报",
-          "url": "http://hk.eastmoney.com/a/202607313827473214.html",
-          "time": "2026-07-31",
-          "source": "哈富证券"
-        },
-        {
-          "title": "港股通连续净买入股名单",
-          "url": "http://finance.eastmoney.com/a/202607303827010354.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "港股通（深）净卖出50.77亿港元",
-          "url": "http://finance.eastmoney.com/a/202607303827012691.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金追踪｜净卖出近86亿港元 抛售中芯国际及阿里巴巴加仓腾讯",
-          "url": "http://finance.eastmoney.com/a/202607303826835223.html",
-          "time": "2026-07-30",
-          "source": "财联社"
-        },
-        {
-          "title": "南向资金今日净卖出85.71亿港元 盈富基金净卖出19.72亿港元",
-          "url": "http://finance.eastmoney.com/a/202607303827011849.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "早报丨特朗普称将痛击伊朗，美军拟定两周的空袭方案；三星电子Q2营业利润同比增长超18倍；绩优股微软夜盘涨近8%，拉姆研究涨超8%；苹果、亚马逊今日盘后将发布业绩；中际旭创港股今日上市",
-          "url": "http://hk.eastmoney.com/a/202607303825792355.html",
-          "time": "2026-07-30",
-          "source": "哈富证券"
-        },
-        {
-          "title": "港股通（沪）净卖出40.93亿港元",
-          "url": "http://finance.eastmoney.com/a/202607293825296163.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金追踪｜净卖出近56亿港元 减仓中芯国际和小米流入阿里巴巴",
-          "url": "http://finance.eastmoney.com/a/202607293825209829.html",
-          "time": "2026-07-29",
-          "source": "财联社"
-        },
-        {
-          "title": "南向资金今日净卖出55.89亿港元 中芯国际净卖出20.08亿港元",
-          "url": "http://finance.eastmoney.com/a/202607293825292765.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "港股通净卖出24.95亿港元",
-          "url": "http://finance.eastmoney.com/a/202607283823770649.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金今日净卖出24.95亿港元 美团-W净卖出9.24亿港元",
-          "url": "http://finance.eastmoney.com/a/202607283823778064.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "港股通（深）净买入4.32亿港元",
-          "url": "http://finance.eastmoney.com/a/202607273822365260.html",
-          "time": "2026-07-27",
-          "source": "证券时报网"
-        },
-        {
-          "title": "港股通连续净买入股名单",
-          "url": "http://finance.eastmoney.com/a/202607273822364161.html",
-          "time": "2026-07-27",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
@@ -5884,7 +5884,7 @@ const NEWS_COUNT = {
         "d7": 0,
         "d30": 2,
         "d90": 5,
-        "d365": 16
+        "d365": 15
       },
       "trend": "up",
       "items": [
@@ -5977,15 +5977,9 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202602123649026430.html",
           "time": "2026-02-12",
           "source": "南方都市报"
-        },
-        {
-          "title": "产能翻倍在即 台铃电动车顶着逾90%负债率驶向港交所",
-          "url": "http://finance.eastmoney.com/a/202602053642675154.html",
-          "time": "2026-02-05",
-          "source": "财中社"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
@@ -5993,11 +5987,23 @@ const NEWS_COUNT = {
       "counts": {
         "d7": 0,
         "d30": 5,
-        "d90": 27,
-        "d365": 71
+        "d90": 25,
+        "d365": 68
       },
       "trend": "down",
       "items": [
+        {
+          "title": "星巴克中国否认蜜雪冰城代工传闻，本土对手接连迈入万店时代",
+          "url": "http://finance.eastmoney.com/a/202608123839121298.html",
+          "time": "2026-08-12",
+          "source": "财中社"
+        },
+        {
+          "title": "当蜜雪冰城们不再狂奔，四家新茶饮市值年内蒸发超百亿，沪上阿姨单日跌超20%",
+          "url": "http://finance.eastmoney.com/a/202608123838535518.html",
+          "time": "2026-08-12",
+          "source": "时代财经"
+        },
         {
           "title": "2028年茶饮市场规模或突破5700亿元 沪上阿姨受业绩预期提振涨近4%",
           "url": "http://finance.eastmoney.com/a/202607293824892665.html",
@@ -6165,33 +6171,123 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202605043727684568.html",
           "time": "2026-05-04",
           "source": "每日经济新闻"
-        },
-        {
-          "title": "港股收盘 | 科技指数独涨0.77% AI产业链强势回归",
-          "url": "http://hk.eastmoney.com/a/202604273720167031.html",
-          "time": "2026-04-27",
-          "source": "财联社"
-        },
-        {
-          "title": "新茶饮行业业绩盘点：从下沉市场到供应链的较量",
-          "url": "http://finance.eastmoney.com/a/202604253718633942.html",
-          "time": "2026-04-25",
-          "source": "中国经营网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-20",
       "initialized": true,
       "empty": false
     },
     "03690.HK": {
       "counts": {
-        "d7": 19,
-        "d30": 84,
+        "d7": 7,
+        "d30": 57,
         "d90": 102,
         "d365": 102
       },
       "trend": "up",
       "items": [
+        {
+          "title": "宇树科技首秀暴涨 美团和中信等股东账面回报迎爆发式增长",
+          "url": "http://finance.eastmoney.com/a/202608193845940522.html",
+          "time": "2026-08-19",
+          "source": "财联社"
+        },
+        {
+          "title": "全球大跌 港股表现顽强恒指飘红 宇树最大外部股东逆势涨超1.7%",
+          "url": "http://finance.eastmoney.com/a/202608193846398722.html",
+          "time": "2026-08-19",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "宇树科技敲钟倒计时 这些港股已抱上这条“机器人大腿”",
+          "url": "http://finance.eastmoney.com/a/202608183844570992.html",
+          "time": "2026-08-18",
+          "source": "财联社"
+        },
+        {
+          "title": "港股通（沪）净买入2.87亿港元",
+          "url": "http://finance.eastmoney.com/a/202608143842055565.html",
+          "time": "2026-08-14",
+          "source": "证券时报网"
+        },
+        {
+          "title": "南向资金追踪｜本周净买入仅约一亿港元 大举加仓Minimax抛售阿里巴巴",
+          "url": "http://finance.eastmoney.com/a/202608143841874748.html",
+          "time": "2026-08-14",
+          "source": "财联社"
+        },
+        {
+          "title": "南向资金今日成交活跃股名单（8月14日）",
+          "url": "http://finance.eastmoney.com/a/202608143842039893.html",
+          "time": "2026-08-14",
+          "source": "证券时报网"
+        },
+        {
+          "title": "央行将开展1万亿逆回购；美股存储股大涨 闪迪涨超13%；长鑫科技市值超越腾讯；DeepSeek将涨价丨每经早参",
+          "url": "http://finance.eastmoney.com/a/202608143840869579.html",
+          "time": "2026-08-14",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "3只个股获南向资金连续净买入",
+          "url": "http://finance.eastmoney.com/a/202608123839478617.html",
+          "time": "2026-08-12",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股通净卖出29.06亿港元",
+          "url": "http://finance.eastmoney.com/a/202608123839345350.html",
+          "time": "2026-08-12",
+          "source": "证券时报网"
+        },
+        {
+          "title": "恒生科技指数启动扩容，资金或将被动减持互联网巨头？｜市场观察",
+          "url": "http://finance.eastmoney.com/a/202608123839297535.html",
+          "time": "2026-08-12",
+          "source": "第一财经"
+        },
+        {
+          "title": "早报丨长线进攻信号？伯克希尔Q2大举动用现金重仓谷歌；AI硬件分歧？周末热议“空存多光”策略；马斯克意颠覆光刻机，采用FEL技术挑战阿斯麦",
+          "url": "http://hk.eastmoney.com/a/202608103836056885.html",
+          "time": "2026-08-10",
+          "source": "哈富证券"
+        },
+        {
+          "title": "南向资金追踪｜本周净买入近百亿港元 加仓多只AI概念股流出美团",
+          "url": "http://finance.eastmoney.com/a/202608073835333858.html",
+          "time": "2026-08-07",
+          "source": "财联社"
+        },
+        {
+          "title": "胜宏科技近一个月首次现身港股通成交活跃榜 净卖出0.07亿港元",
+          "url": "http://stock.eastmoney.com/a/202608063833590753.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股通净卖出13.98亿港元",
+          "url": "http://finance.eastmoney.com/a/202608053832886948.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "南向资金今日成交活跃股名单（8月5日）",
+          "url": "http://finance.eastmoney.com/a/202608053832906376.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "宇树科技今起询价 这些影子股公司坐等IPO红利",
+          "url": "http://finance.eastmoney.com/a/202608053832595091.html",
+          "time": "2026-08-05",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "早报丨贝森特称即将达成协议开放海峡，道指、标普500指数齐创新高；Palantir、卡特彼勒绩后大涨；Anthropic再签百亿美元算力采购协议；Circle、闪迪、西部数据今日将发布业绩",
+          "url": "http://hk.eastmoney.com/a/202608053831845121.html",
+          "time": "2026-08-05",
+          "source": "哈富证券"
+        },
         {
           "title": "8月4日南向资金净买入25.70亿港元",
           "url": "http://finance.eastmoney.com/a/202608043831521327.html",
@@ -6209,12 +6305,6 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202608043831524828.html",
           "time": "2026-08-04",
           "source": "证券时报网"
-        },
-        {
-          "title": "早报丨特朗普称霍尔木兹海峡可能最迟明天重开；亚马逊市值首破3万亿美元，马斯克称认同SpaceX“买入良机”；白宫拟举办人工智能企业会议，谷歌、Meta等将参会；SpaceX、AMD、卡特彼勒将放榜",
-          "url": "http://hk.eastmoney.com/a/202608043830406255.html",
-          "time": "2026-08-04",
-          "source": "哈富证券"
         },
         {
           "title": "阿里巴巴、百度、腾讯，集体大涨",
@@ -6236,13 +6326,13 @@ const NEWS_COUNT = {
         },
         {
           "title": "8月3日港股通净买入110.31亿港元",
-          "url": "http://finance.eastmoney.com/a/202608033829956424.html",
+          "url": "http://stock.eastmoney.com/a/202608033829956424.html",
           "time": "2026-08-03",
           "source": "证券时报网"
         },
         {
           "title": "南向资金今日净买入110.31亿港元，盈富基金净买入47.50亿港元",
-          "url": "http://finance.eastmoney.com/a/202608033829956296.html",
+          "url": "http://stock.eastmoney.com/a/202608033829956296.html",
           "time": "2026-08-03",
           "source": "证券时报网"
         },
@@ -6271,121 +6361,31 @@ const NEWS_COUNT = {
           "source": "财联社"
         },
         {
-          "title": "早报丨特朗普称哈马斯同意解除武装，以色列将撤军；Meta报告称未来支出承诺接近7000亿美元，亚马逊绩后大涨9%，上调全年资本支出至2200亿美元；日股铠侠盘后将公布财报",
-          "url": "http://hk.eastmoney.com/a/202607313827473214.html",
-          "time": "2026-07-31",
-          "source": "哈富证券"
-        },
-        {
           "title": "美芯片指数大涨8% 微软市值暴增4500亿美元；宇树科技8月10日申购；小米澎程双车开启预售丨每经早参",
           "url": "http://finance.eastmoney.com/a/202607313827190465.html",
           "time": "2026-07-31",
           "source": "每日经济新闻"
-        },
-        {
-          "title": "南向资金追踪｜净卖出近86亿港元 抛售中芯国际及阿里巴巴加仓腾讯",
-          "url": "http://finance.eastmoney.com/a/202607303826835223.html",
-          "time": "2026-07-30",
-          "source": "财联社"
-        },
-        {
-          "title": "港股通（深）净卖出50.77亿港元",
-          "url": "http://finance.eastmoney.com/a/202607303827012691.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金今日净卖出85.71亿港元 盈富基金净卖出19.72亿港元",
-          "url": "http://finance.eastmoney.com/a/202607303827011849.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "早报丨特朗普称将痛击伊朗，美军拟定两周的空袭方案；三星电子Q2营业利润同比增长超18倍；绩优股微软夜盘涨近8%，拉姆研究涨超8%；苹果、亚马逊今日盘后将发布业绩；中际旭创港股今日上市",
-          "url": "http://hk.eastmoney.com/a/202607303825792355.html",
-          "time": "2026-07-30",
-          "source": "哈富证券"
-        },
-        {
-          "title": "港股通（沪）净卖出40.93亿港元",
-          "url": "http://finance.eastmoney.com/a/202607293825296163.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金追踪｜净卖出近56亿港元 减仓中芯国际和小米流入阿里巴巴",
-          "url": "http://finance.eastmoney.com/a/202607293825209829.html",
-          "time": "2026-07-29",
-          "source": "财联社"
-        },
-        {
-          "title": "即时零售开新局：朴朴超市入驻淘宝闪购、线下开火锅店",
-          "url": "http://finance.eastmoney.com/a/202607293825391579.html",
-          "time": "2026-07-29",
-          "source": "财联社"
-        },
-        {
-          "title": "南向资金今日净卖出55.89亿港元 中芯国际净卖出20.08亿港元",
-          "url": "http://finance.eastmoney.com/a/202607293825292765.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "早报丨伊朗突袭美军基地，WTI原油反弹3%；SK海力士、希捷科技、福特汽车、Bloom Energy、泰瑞达绩后上涨；中际旭创今日港股暗盘；微软、Meta、高通美股盘后将公布业绩",
-          "url": "http://hk.eastmoney.com/a/202607293824195212.html",
-          "time": "2026-07-29",
-          "source": "哈富证券"
-        },
-        {
-          "title": "南向资金追踪｜净卖出约25亿港元 抛售多只AI硬件热门股流入小米集团",
-          "url": "http://finance.eastmoney.com/a/202607283823601990.html",
-          "time": "2026-07-28",
-          "source": "财联社"
-        },
-        {
-          "title": "港股通净卖出24.95亿港元",
-          "url": "http://finance.eastmoney.com/a/202607283823770649.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金今日净卖出24.95亿港元 美团-W净卖出9.24亿港元",
-          "url": "http://finance.eastmoney.com/a/202607283823778064.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "港股卖空潮全面降温 机构指8月有望率先开启“秋季行情”",
-          "url": "http://finance.eastmoney.com/a/202607283823423262.html",
-          "time": "2026-07-28",
-          "source": "财联社"
-        },
-        {
-          "title": "港股美团-W涨超4%",
-          "url": "http://finance.eastmoney.com/a/202607273821885342.html",
-          "time": "2026-07-27",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "港股通连续净买入股名单",
-          "url": "http://finance.eastmoney.com/a/202607273822364161.html",
-          "time": "2026-07-27",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-20",
       "initialized": true,
       "empty": false
     },
     "09633.HK": {
       "counts": {
-        "d7": 0,
-        "d30": 2,
-        "d90": 5,
-        "d365": 27
+        "d7": 1,
+        "d30": 3,
+        "d90": 6,
+        "d365": 28
       },
       "trend": "up",
       "items": [
+        {
+          "title": "钟睒睒再谈电商：农夫山泉300万线下终端，守住5%线上红线",
+          "url": "http://finance.eastmoney.com/a/202608103836512365.html",
+          "time": "2026-08-10",
+          "source": "财中社"
+        },
         {
           "title": "港股评级汇总：招商证券 (香港)维持潍柴动力买入评级",
           "url": "http://finance.eastmoney.com/a/202607143805555515.html",
@@ -6549,19 +6549,25 @@ const NEWS_COUNT = {
           "source": "红星资本局"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "09863.HK": {
       "counts": {
-        "d7": 2,
-        "d30": 13,
-        "d90": 55,
+        "d7": 1,
+        "d30": 14,
+        "d90": 53,
         "d365": 97
       },
       "trend": "down",
       "items": [
+        {
+          "title": "故障率检出高逾20倍：中创新航“老三”不保",
+          "url": "http://finance.eastmoney.com/a/202608073835384046.html",
+          "time": "2026-08-07",
+          "source": "财中社"
+        },
         {
           "title": "新势力车企7月战报：零跑首家达成月销超10万台，小米蔚来小鹏理想极氪超3万台",
           "url": "http://finance.eastmoney.com/a/202608013829016293.html",
@@ -6735,27 +6741,51 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202606173773459541.html",
           "time": "2026-06-17",
           "source": "红星资本局"
-        },
-        {
-          "title": "港股评级汇总：国海证券首予中芯国际买入评级",
-          "url": "http://finance.eastmoney.com/a/202606093766651828.html",
-          "time": "2026-06-09",
-          "source": "财联社"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "09880.HK": {
       "counts": {
-        "d7": 0,
-        "d30": 12,
-        "d90": 58,
+        "d7": 5,
+        "d30": 11,
+        "d90": 63,
         "d365": 98
       },
       "trend": "down",
       "items": [
+        {
+          "title": "金融“工具箱”持续扩容 护航“硬科技”出海",
+          "url": "http://finance.eastmoney.com/a/202608083835584622.html",
+          "time": "2026-08-08",
+          "source": "中国经营网"
+        },
+        {
+          "title": "港股速报 | 港股早盘分化，恒科小幅高开 张忆东最新判断：底部区域基本确认即将迎来转机",
+          "url": "http://finance.eastmoney.com/a/202608073834916682.html",
+          "time": "2026-08-07",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "押注情感陪伴路线？优必选张钜：人形机器人一定会成为家庭成员之一",
+          "url": "http://finance.eastmoney.com/a/202608073835233984.html",
+          "time": "2026-08-07",
+          "source": "时代周报"
+        },
+        {
+          "title": "杭州最大科创板IPO！美团、红杉、腾讯、Deepseek、阿里集体入股，王兴兴身家200亿，核心员工人均千万| 原创",
+          "url": "http://finance.eastmoney.com/a/202608073835313258.html",
+          "time": "2026-08-07",
+          "source": "新财富杂志"
+        },
+        {
+          "title": "尽管概念和技术仍未收敛 但世界模型热潮涌动",
+          "url": "http://finance.eastmoney.com/a/202608063834086720.html",
+          "time": "2026-08-06",
+          "source": "中国经营报"
+        },
         {
           "title": "优必选在盐城成立智能机器人公司",
           "url": "http://finance.eastmoney.com/a/202607243820081974.html",
@@ -6905,46 +6935,16 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202606303788742422.html",
           "time": "2026-06-30",
           "source": "证券时报网"
-        },
-        {
-          "title": "南向资金今日成交活跃股名单（6月30日）",
-          "url": "http://finance.eastmoney.com/a/202606303788741320.html",
-          "time": "2026-06-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金追踪｜6月净流入约271亿港元 重仓AI硬件赛道减持红利资产",
-          "url": "http://finance.eastmoney.com/a/202606303788495377.html",
-          "time": "2026-06-30",
-          "source": "财联社"
-        },
-        {
-          "title": "“投”出一支半导体上市军团，无锡国资这样操盘",
-          "url": "http://finance.eastmoney.com/a/202606303788334647.html",
-          "time": "2026-06-30",
-          "source": "21世纪经济报道"
-        },
-        {
-          "title": "港股优必选早盘涨超5%",
-          "url": "http://finance.eastmoney.com/a/202606293785897271.html",
-          "time": "2026-06-29",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "优必选涨超5% 资金等待超仿生人形机器人发售",
-          "url": "http://finance.eastmoney.com/a/202606293786528752.html",
-          "time": "2026-06-29",
-          "source": "21世纪经济报道"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "09961.HK": {
       "counts": {
-        "d7": 1,
-        "d30": 8,
+        "d7": 0,
+        "d30": 7,
         "d90": 16,
         "d365": 37
       },
@@ -7131,22 +7131,112 @@ const NEWS_COUNT = {
           "source": "深圳商报·读创"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "09992.HK": {
       "counts": {
-        "d7": 4,
-        "d30": 16,
+        "d7": 15,
+        "d30": 27,
         "d90": 99,
         "d365": 100
       },
       "trend": "down",
       "items": [
         {
+          "title": "港股通成交活跃股追踪 MINIMAX-W近一个月首次上榜",
+          "url": "http://finance.eastmoney.com/a/202608063834220777.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "段永平被动减持泡泡玛特，曾戏称开张了“泡泡玛特保险公司”",
+          "url": "http://finance.eastmoney.com/a/202608063833700945.html",
+          "time": "2026-08-06",
+          "source": "南方都市报"
+        },
+        {
+          "title": "澄清：段永平不是主动减持！",
+          "url": "http://finance.eastmoney.com/a/202608053832752110.html",
+          "time": "2026-08-06",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "8月6日南向资金净卖出14.61亿港元",
+          "url": "http://finance.eastmoney.com/a/202608063834220997.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股通8月6日成交活跃股名单",
+          "url": "http://finance.eastmoney.com/a/202608063834219897.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "港股早报｜外交部回应美国拟禁止进口中国光收发模块 热门中概股多数走低",
+          "url": "http://finance.eastmoney.com/a/202608063832990193.html",
+          "time": "2026-08-06",
+          "source": "财联社"
+        },
+        {
+          "title": "年内3次重金加仓！段永平的泡泡玛特投资学：卖put补贴建仓，买正股吃成长，卖call补贴持有",
+          "url": "http://finance.eastmoney.com/a/202608063834016945.html",
+          "time": "2026-08-06",
+          "source": "时代财经"
+        },
+        {
+          "title": "段永平减持泡泡玛特？股价下跌，潮玩“神话”的AB面",
+          "url": "http://finance.eastmoney.com/a/202608063833932649.html",
+          "time": "2026-08-06",
+          "source": "理财周刊-财事汇"
+        },
+        {
+          "title": "伊朗称霍尔木兹海峡协议接近达成；SpaceX市值蒸发2250亿美元；中国AI连续14周“霸榜”全球；余承东：手机可能要大规模涨价丨每经早参",
+          "url": "http://finance.eastmoney.com/a/202608063832969966.html",
+          "time": "2026-08-06",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "早报丨道指续创历史新高，黄金逼近4300美元/盎司；谷歌AI部门进行领导层大调整，闪迪、西部数据指引不及预期夜盘重挫；MINIMAX、三环集团、立讯精密获纳入港股通；SpaceX将迎首次解禁，拿森科技今日港股暗盘",
+          "url": "http://hk.eastmoney.com/a/202608063833209480.html",
+          "time": "2026-08-06",
+          "source": "哈富证券"
+        },
+        {
+          "title": "段永平泡泡玛特“好仓”骤降 或因衍生品交割影响",
+          "url": "http://finance.eastmoney.com/a/202608053832762393.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
+        {
+          "title": "段永平持仓从7.65%降至5.55% 泡泡玛特澄清：不是主动减持",
+          "url": "http://finance.eastmoney.com/a/202608053832736035.html",
+          "time": "2026-08-05",
+          "source": "每日经济新闻"
+        },
+        {
+          "title": "“10年大概率不卖”泡泡玛特的段永平持仓再变 系期权履约交付股份",
+          "url": "http://finance.eastmoney.com/a/202608053832862463.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
+        {
+          "title": "段永平“减持”泡泡玛特？其称系期权被动履约",
+          "url": "http://finance.eastmoney.com/a/202608053832822724.html",
+          "time": "2026-08-05",
+          "source": "广州日报"
+        },
+        {
+          "title": "段永平38亿投资泡泡玛特账本",
+          "url": "http://finance.eastmoney.com/a/202608053832893982.html",
+          "time": "2026-08-05",
+          "source": "蓝鲸财经"
+        },
+        {
           "title": "40亿拿下猛犸象，蜜雪冰城、泡泡玛特投资方的户外新棋局",
-          "url": "http://finance.eastmoney.com/a/202608023829161478.html",
+          "url": "http://biz.eastmoney.com/a/202608023829161478.html",
           "time": "2026-08-02",
           "source": "红星资本局"
         },
@@ -7188,7 +7278,7 @@ const NEWS_COUNT = {
         },
         {
           "title": "泡泡玛特创始人王宁与投资人段永平纽约会面",
-          "url": "http://finance.eastmoney.com/a/202607203812023762.html",
+          "url": "http://hk.eastmoney.com/a/202607203812023762.html",
           "time": "2026-07-20",
           "source": "澎湃新闻"
         },
@@ -7233,111 +7323,171 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607103802072620.html",
           "time": "2026-07-10",
           "source": "红星资本局"
-        },
-        {
-          "title": "段永平再度加仓泡泡玛特，持股比例升至7.65%",
-          "url": "http://finance.eastmoney.com/a/202607103802135989.html",
-          "time": "2026-07-10",
-          "source": "界面新闻"
-        },
-        {
-          "title": "LABUBU新品溢价退潮 跨界拓展喜忧参半 泡泡玛特多元化业务布局成效待考",
-          "url": "http://finance.eastmoney.com/a/202607023790672818.html",
-          "time": "2026-07-02",
-          "source": "经济参考报"
-        },
-        {
-          "title": "新品遇冷 高基数下泡泡玛特压力渐显 段永平持仓又变了",
-          "url": "http://finance.eastmoney.com/a/202606263784827293.html",
-          "time": "2026-06-26",
-          "source": "财联社"
-        },
-        {
-          "title": "蹲谷子、抢三坑、追星卡：年轻人在天猫给618换了个过法",
-          "url": "http://finance.eastmoney.com/a/202606243781509863.html",
-          "time": "2026-06-24",
-          "source": "财中社"
-        },
-        {
-          "title": "产业巨变，这届年轻人不爱吃传统粽子了",
-          "url": "http://finance.eastmoney.com/a/202606233779831530.html",
-          "time": "2026-06-23",
-          "source": "21世纪经济报道"
-        },
-        {
-          "title": "泡泡玛特游戏业务生变：自研手游《梦想家园》将停服",
-          "url": "http://finance.eastmoney.com/a/202606203776891257.html",
-          "time": "2026-06-20",
-          "source": "中国经营网"
-        },
-        {
-          "title": "港股通（深）净卖出64.42亿港元",
-          "url": "http://finance.eastmoney.com/a/202606183776487757.html",
-          "time": "2026-06-18",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金追踪｜本周累计卖出逾44亿港元 大举抛售阿里巴巴及中海油追涨建滔系",
-          "url": "http://finance.eastmoney.com/a/202606183776278416.html",
-          "time": "2026-06-18",
-          "source": "财联社"
-        },
-        {
-          "title": "南向资金今日成交活跃股名单（6月18日）",
-          "url": "http://finance.eastmoney.com/a/202606183776489213.html",
-          "time": "2026-06-18",
-          "source": "证券时报网"
-        },
-        {
-          "title": "南向资金今日成交活跃股名单（6月16日）",
-          "url": "http://finance.eastmoney.com/a/202606163773418264.html",
-          "time": "2026-06-16",
-          "source": "证券时报网"
-        },
-        {
-          "title": "港股评级汇总：招商证券首予智谱强烈推荐评级",
-          "url": "http://finance.eastmoney.com/a/202606163772994381.html",
-          "time": "2026-06-16",
-          "source": "财联社"
-        },
-        {
-          "title": "港股通净买入21.10亿港元",
-          "url": "http://finance.eastmoney.com/a/202606153771808668.html",
-          "time": "2026-06-15",
-          "source": "证券时报网"
-        },
-        {
-          "title": "3只个股获南向资金连续净买入",
-          "url": "http://finance.eastmoney.com/a/202606153771815284.html",
-          "time": "2026-06-15",
-          "source": "证券时报网"
-        },
-        {
-          "title": "港股通（深）净卖出24.00亿港元",
-          "url": "http://finance.eastmoney.com/a/202606153770815519.html",
-          "time": "2026-06-15",
-          "source": "证券时报网"
-        },
-        {
-          "title": "港股通连续净买入股名单",
-          "url": "http://finance.eastmoney.com/a/202606153770819158.html",
-          "time": "2026-06-15",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "300750.SZ": {
       "counts": {
-        "d7": 23,
+        "d7": 25,
         "d30": 102,
         "d90": 102,
         "d365": 102
       },
       "trend": "up",
       "items": [
+        {
+          "title": "9只个股大宗交易超5000万元",
+          "url": "http://finance.eastmoney.com/a/202608103836857733.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "电力设备行业今日净流入资金17.27亿元，宁德时代等14股净流入资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836630330.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "海辰储能罗广生：今年全球多数市场长时储能占比将过半",
+          "url": "http://finance.eastmoney.com/a/202608103836546067.html",
+          "time": "2026-08-10",
+          "source": "界面新闻"
+        },
+        {
+          "title": "创业板公司融资余额四连增 其间累计增加103.46亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836361175.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "杠杆资金持续回流 两融余额四连升",
+          "url": "http://finance.eastmoney.com/a/202608103836360859.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "上半年亏损28.90亿，数亿“奖金”没送出去，储能新业务能为天合光能扛起大梁吗？",
+          "url": "http://finance.eastmoney.com/a/202608103836724128.html",
+          "time": "2026-08-10",
+          "source": "理财周刊-财事汇"
+        },
+        {
+          "title": "二季度亏损超6亿元 小康人寿回应：对投保人实际利益及满期给付不构成实质性影响",
+          "url": "http://insurance.eastmoney.com/a/202608083835792785.html",
+          "time": "2026-08-08",
+          "source": "中国经营报"
+        },
+        {
+          "title": "斥资逾47亿元“押注”钠电 容百科技底气何在？",
+          "url": "http://finance.eastmoney.com/a/202608083835596926.html",
+          "time": "2026-08-08",
+          "source": "中国经营网"
+        },
+        {
+          "title": "多省公布上半年经济“成绩单”：制造业贷款持续高增",
+          "url": "http://finance.eastmoney.com/a/202608083835586250.html",
+          "time": "2026-08-08",
+          "source": "中国经营网"
+        },
+        {
+          "title": "杠杆资金大手笔加仓股名单",
+          "url": "http://finance.eastmoney.com/a/202608073834873345.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月7日特大单净流入381.27亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835258612.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "创业板公司融资余额三连增 其间累计增加100.83亿元",
+          "url": "http://finance.eastmoney.com/a/202608073834893355.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "两融余额三连升 373.33亿增量杠杆资金进场",
+          "url": "http://finance.eastmoney.com/a/202608073834902748.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "故障率检出高逾20倍：中创新航“老三”不保",
+          "url": "http://finance.eastmoney.com/a/202608073835384046.html",
+          "time": "2026-08-07",
+          "source": "财中社"
+        },
+        {
+          "title": "锂电产业链周记 | 上半年全球动力电池前十榜中企份额创新高 刚果(金)禁止铜精矿、钴精矿出口",
+          "url": "http://finance.eastmoney.com/a/202608073835367432.html",
+          "time": "2026-08-07",
+          "source": "界面新闻"
+        },
+        {
+          "title": "德聚技术IPO：77%超高毛利率背后的财务悖论与合规隐患",
+          "url": "http://finance.eastmoney.com/a/202608073835482661.html",
+          "time": "2026-08-07",
+          "source": "财中社"
+        },
+        {
+          "title": "8只个股大宗交易超5000万元",
+          "url": "http://finance.eastmoney.com/a/202608063834220434.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "71.22亿元资金今日流出电力设备股",
+          "url": "http://finance.eastmoney.com/a/202608063833914144.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "32股特大单净流入资金超2亿元",
+          "url": "http://finance.eastmoney.com/a/202608063833920338.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "斥资逾47亿元“押注”钠电 容百科技底气何在？",
+          "url": "http://finance.eastmoney.com/a/202608063833819827.html",
+          "time": "2026-08-06",
+          "source": "中国经营报"
+        },
+        {
+          "title": "诺德股份半年报透视：营收翻倍靠储能，AI铜箔贡献有限",
+          "url": "http://finance.eastmoney.com/a/202608063834018465.html",
+          "time": "2026-08-06",
+          "source": "时代周报"
+        },
+        {
+          "title": "券商8月金股转向价值风格 食品饮料、传媒行业权重明显增加",
+          "url": "http://finance.eastmoney.com/a/202608053832379682.html",
+          "time": "2026-08-05",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "主力动向：8月5日特大单净流入520.08亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832637776.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "市占率超七成，中国动力电池军团再创新高 | 动力电池排名⑥",
+          "url": "http://finance.eastmoney.com/a/202608053832814645.html",
+          "time": "2026-08-05",
+          "source": "界面新闻"
+        },
+        {
+          "title": "深圳再添千亿级IPO 嘉立创登陆深交所主板",
+          "url": "http://finance.eastmoney.com/a/202608053832381125.html",
+          "time": "2026-08-05",
+          "source": "央广财经"
+        },
         {
           "title": "宁德时代A股2026年中期分红总额约61.8亿元",
           "url": "http://finance.eastmoney.com/a/202608043830406696.html",
@@ -7367,171 +7517,33 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202608033829905915.html",
           "time": "2026-08-03",
           "source": "证券时报网"
-        },
-        {
-          "title": "43股获杠杆资金净买入超亿元",
-          "url": "http://finance.eastmoney.com/a/202608033829354426.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "8月3日晚间公告集锦 | 五粮液累计回购股份金额达10.02亿元；药明康德上半年净利润111亿元同比增长29%",
-          "url": "http://finance.eastmoney.com/a/202608033830059446.html",
-          "time": "2026-08-03",
-          "source": "界面新闻"
-        },
-        {
-          "title": "深沪北百元股数量达170只，电子行业占比最高",
-          "url": "http://finance.eastmoney.com/a/202608033829906556.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "药明康德、宁德时代获机构扎堆推荐，修复行情有望开启丨券商金股",
-          "url": "http://finance.eastmoney.com/a/202608033829794736.html",
-          "time": "2026-08-03",
-          "source": "21世纪经济报道"
-        },
-        {
-          "title": "超47亿元扩产30万吨产能 容百科技“豪赌”钠电未来",
-          "url": "http://finance.eastmoney.com/a/202608033829628812.html",
-          "time": "2026-08-03",
-          "source": "界面新闻"
-        },
-        {
-          "title": "主力动向：7月31日特大单净流入848.43亿元",
-          "url": "http://finance.eastmoney.com/a/202607313828410447.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "创业板公司融资余额六连降 其间累计减少450.67亿元",
-          "url": "http://finance.eastmoney.com/a/202607313828001488.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "小康人寿业绩“变脸”：二季度亏损6.01亿元，综合投资收益率为-7.30%",
-          "url": "http://finance.eastmoney.com/a/202607313828690115.html",
-          "time": "2026-07-31",
-          "source": "澎湃新闻"
-        },
-        {
-          "title": "容百科技重仓钠电产业化：中报业绩扭亏负债率走高，百亿扩产承压前行",
-          "url": "http://finance.eastmoney.com/a/202607313828654064.html",
-          "time": "2026-07-31",
-          "source": "时代周报"
-        },
-        {
-          "title": "16股今日获机构买入评级 5股上涨空间超20%",
-          "url": "http://finance.eastmoney.com/a/202607303826826344.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "拟投47亿元 容百科技加码钠电正极材料｜速读公告",
-          "url": "http://finance.eastmoney.com/a/202607303826828429.html",
-          "time": "2026-07-30",
-          "source": "财联社"
-        },
-        {
-          "title": "25股受融资客青睐，净买入超5000万元",
-          "url": "http://finance.eastmoney.com/a/202607303826107911.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "25股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202607303826815377.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "创业板公司融资余额五连降 其间累计减少306.92亿元",
-          "url": "http://finance.eastmoney.com/a/202607303826108336.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "中央再提“资本市场韧性”，A股提信心行动发力",
-          "url": "http://finance.eastmoney.com/a/202607303826792135.html",
-          "time": "2026-07-30",
-          "source": "央广财经"
-        },
-        {
-          "title": "大股东减持与400亿注销式回购交错：宁德时代资本运作引质疑",
-          "url": "http://finance.eastmoney.com/a/202607303825985143.html",
-          "time": "2026-07-30",
-          "source": "财中社"
-        },
-        {
-          "title": "股价失守400元关口，宁德时代抛出史上最大回购方案",
-          "url": "http://finance.eastmoney.com/a/202607303825790649.html",
-          "time": "2026-07-30",
-          "source": "华夏时报网"
-        },
-        {
-          "title": "百元股数量达169只，一日减少13只",
-          "url": "http://finance.eastmoney.com/a/202607303826818689.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "10股今日获机构买入评级",
-          "url": "http://finance.eastmoney.com/a/202607293825292057.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "29家公司公布半年报 12家业绩增幅翻倍",
-          "url": "http://finance.eastmoney.com/a/202607293824885817.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "72只股中线走稳 站上半年线",
-          "url": "http://finance.eastmoney.com/a/202607293824909357.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "杠杆资金连续四日减仓创业板股",
-          "url": "http://finance.eastmoney.com/a/202607293824538336.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "百元股数量达182只 ，较上一日减少9只",
-          "url": "http://finance.eastmoney.com/a/202607293825301687.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "26家公司公布半年报 11家业绩增幅翻倍",
-          "url": "http://finance.eastmoney.com/a/202607283823259196.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "17股今日获机构买入评级 6股上涨空间超20%",
-          "url": "http://finance.eastmoney.com/a/202607283823628924.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "300760.SZ": {
       "counts": {
-        "d7": 11,
-        "d30": 30,
-        "d90": 86,
+        "d7": 2,
+        "d30": 28,
+        "d90": 74,
         "d365": 100
       },
-      "trend": "flat",
+      "trend": "up",
       "items": [
+        {
+          "title": "医药生物行业今日涨4.77%，主力资金净流入88.46亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835258533.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "杠杆资金大手笔加仓股名单",
+          "url": "http://finance.eastmoney.com/a/202608073834873345.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
         {
           "title": "深沪北百元股数量达170只，电子行业占比最高",
           "url": "http://finance.eastmoney.com/a/202608033829906556.html",
@@ -7699,33 +7711,27 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607093799360539.html",
           "time": "2026-07-09",
           "source": "证券时报网"
-        },
-        {
-          "title": "两融余额五连降 累计缩水708.17亿元",
-          "url": "http://finance.eastmoney.com/a/202607093799356556.html",
-          "time": "2026-07-09",
-          "source": "证券时报网"
-        },
-        {
-          "title": "杠杆资金连续四日减仓创业板股",
-          "url": "http://finance.eastmoney.com/a/202607083797699367.html",
-          "time": "2026-07-08",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600028.SH": {
       "counts": {
-        "d7": 6,
-        "d30": 36,
-        "d90": 94,
+        "d7": 1,
+        "d30": 34,
+        "d90": 87,
         "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "石油石化行业资金流入榜：中国石化、广汇能源等净流入资金居前",
+          "url": "http://finance.eastmoney.com/a/202608063833920819.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
         {
           "title": "83股特大单净流入资金超2亿元",
           "url": "http://finance.eastmoney.com/a/202608043831312962.html",
@@ -7859,12 +7865,6 @@ const NEWS_COUNT = {
           "source": "第一财经"
         },
         {
-          "title": "15家央企上市公司公告：增持、回购、分红",
-          "url": "http://finance.eastmoney.com/a/202607213815247480.html",
-          "time": "2026-07-21",
-          "source": "中新经纬"
-        },
-        {
           "title": "3.67亿主力资金净流入，可燃冰概念涨3.14%",
           "url": "http://finance.eastmoney.com/a/202607203813312972.html",
           "time": "2026-07-20",
@@ -7907,18 +7907,18 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600048.SH": {
       "counts": {
-        "d7": 3,
-        "d30": 21,
-        "d90": 55,
+        "d7": 0,
+        "d30": 16,
+        "d90": 45,
         "d365": 98
       },
-      "trend": "up",
+      "trend": "flat",
       "items": [
         {
           "title": "上海浦东唐镇地块15.80亿元成交：溢价率28.5% 楼面价超4.8万元/平米",
@@ -7985,12 +7985,6 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607233819160571.html",
           "time": "2026-07-23",
           "source": "财联社"
-        },
-        {
-          "title": "7月23日晚间沪深上市公司重大事项公告最新快递",
-          "url": "http://finance.eastmoney.com/a/202607233819129565.html",
-          "time": "2026-07-23",
-          "source": "东方财富Choice数据"
         },
         {
           "title": "融资客看好2股 买入占成交比例超三成",
@@ -8099,21 +8093,93 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202606113768445975.html",
           "time": "2026-06-11",
           "source": "界面新闻"
+        },
+        {
+          "title": "保利发展5月签约额276.14亿元 同比降3.15%",
+          "url": "http://finance.eastmoney.com/a/202606113768434027.html",
+          "time": "2026-06-11",
+          "source": "财中社"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600066.SH": {
       "counts": {
-        "d7": 4,
-        "d30": 17,
-        "d90": 84,
+        "d7": 11,
+        "d30": 24,
+        "d90": 89,
         "d365": 100
       },
       "trend": "down",
       "items": [
+        {
+          "title": "宇通客车：2026年上半年净利润18.67亿元",
+          "url": "http://finance.eastmoney.com/a/202608113836978910.html",
+          "time": "2026-08-11",
+          "source": "中国证券报·中证网"
+        },
+        {
+          "title": "宇通客车：上半年净利润18.67亿元 同比下降3.52%",
+          "url": "http://finance.eastmoney.com/a/202608103836693594.html",
+          "time": "2026-08-10",
+          "source": "财联社"
+        },
+        {
+          "title": "宇通客车：上半年扣非归母净利润18亿元，同比上升15.8%",
+          "url": "http://finance.eastmoney.com/a/202608103836703847.html",
+          "time": "2026-08-10",
+          "source": "财中社"
+        },
+        {
+          "title": "销量下滑销售费用反涨！宇通客车上半年净利下降3.52%，现金流暴增247%",
+          "url": "http://finance.eastmoney.com/a/202608103836768452.html",
+          "time": "2026-08-10",
+          "source": "深圳商报·读创"
+        },
+        {
+          "title": "宇通客车上半年扣非净利润同比增长15.83% 盈利质量稳步提升",
+          "url": "http://finance.eastmoney.com/a/202608103836933610.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "19股今日获机构买入评级",
+          "url": "http://finance.eastmoney.com/a/202608103836700555.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "0.0181%！人形机器人龙头公布网上发行最终中签率|盘后公告集锦",
+          "url": "http://finance.eastmoney.com/a/202608103836829870.html",
+          "time": "2026-08-10",
+          "source": "财联社"
+        },
+        {
+          "title": "8月10日晚间沪深上市公司重大事项公告最新快递",
+          "url": "http://finance.eastmoney.com/a/202608103836804547.html",
+          "time": "2026-08-10",
+          "source": "东方财富Choice数据"
+        },
+        {
+          "title": "102家公司获机构调研（附名单）",
+          "url": "http://finance.eastmoney.com/a/202608073834873771.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "119家公司获机构调研（附名单）",
+          "url": "http://finance.eastmoney.com/a/202608063833624220.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "126家公司获机构调研（附名单）",
+          "url": "http://finance.eastmoney.com/a/202608053832281684.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "宇通客车：7月产量同比降17.10% 销量同比降9.13%",
           "url": "http://finance.eastmoney.com/a/202608043831290978.html",
@@ -8227,87 +8293,27 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607063795110212.html",
           "time": "2026-07-06",
           "source": "证券时报网"
-        },
-        {
-          "title": "194家公司获机构调研（附名单）",
-          "url": "http://finance.eastmoney.com/a/202607063794405842.html",
-          "time": "2026-07-06",
-          "source": "证券时报网"
-        },
-        {
-          "title": "61.15亿主力资金净流入，汽车热管理概念涨4.03%",
-          "url": "http://finance.eastmoney.com/a/202607033793602197.html",
-          "time": "2026-07-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "203家公司获机构调研（附名单）",
-          "url": "http://finance.eastmoney.com/a/202607033792861743.html",
-          "time": "2026-07-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "宇通客车披露6月产销数据 当月销量为5213辆",
-          "url": "http://finance.eastmoney.com/a/202607023792015113.html",
-          "time": "2026-07-02",
-          "source": "央广财经"
-        },
-        {
-          "title": "宇通客车：6月产、销同比回落 年内累计销量降5.73%",
-          "url": "http://finance.eastmoney.com/a/202607023791959069.html",
-          "time": "2026-07-02",
-          "source": "财中社"
-        },
-        {
-          "title": "宇通客车“灰色”的上半年：产销双降，股价冲高回落跌去13%",
-          "url": "http://finance.eastmoney.com/a/202607023792011826.html",
-          "time": "2026-07-02",
-          "source": "深圳商报·读创"
-        },
-        {
-          "title": "两融余额增加100.78亿元 杠杆资金大幅加仓362股",
-          "url": "http://finance.eastmoney.com/a/202607023791222853.html",
-          "time": "2026-07-02",
-          "source": "证券时报网"
-        },
-        {
-          "title": "高股息率股票排行榜（附股）",
-          "url": "http://finance.eastmoney.com/a/202606303787556829.html",
-          "time": "2026-06-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "股息率排行榜：153只股连续三年股息率超3%",
-          "url": "http://finance.eastmoney.com/a/202606293785755046.html",
-          "time": "2026-06-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "高股息率股票排行榜（附股）",
-          "url": "http://finance.eastmoney.com/a/202606263783957381.html",
-          "time": "2026-06-26",
-          "source": "证券时报网"
-        },
-        {
-          "title": "股息率排行榜：153只股连续三年股息率超3%",
-          "url": "http://finance.eastmoney.com/a/202606243780645887.html",
-          "time": "2026-06-24",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600309.SH": {
       "counts": {
-        "d7": 18,
-        "d30": 59,
+        "d7": 1,
+        "d30": 43,
         "d90": 102,
         "d365": 103
       },
       "trend": "up",
       "items": [
+        {
+          "title": "基础化工行业今日净流入资金16.62亿元，多氟多等10股净流入资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608063833914452.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
         {
           "title": "万华化学600309.SH)：烟台MDI装置按计划停产检修",
           "url": "http://finance.eastmoney.com/a/202608043831251262.html",
@@ -8387,16 +8393,16 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         },
         {
-          "title": "月涨10%！MDI再掀涨价潮，多家全球聚氨酯巨头业绩大增",
-          "url": "http://finance.eastmoney.com/a/202607313828719378.html",
-          "time": "2026-07-31",
-          "source": "澎湃新闻"
-        },
-        {
           "title": "万华化学(600309.SH)：福建工业园80万吨/年MDI装置检修完成，恢复生产",
           "url": "http://finance.eastmoney.com/a/202607313828367168.html",
           "time": "2026-07-31",
           "source": "界面新闻"
+        },
+        {
+          "title": "月涨10%！MDI再掀涨价潮，多家全球聚氨酯巨头业绩大增",
+          "url": "http://finance.eastmoney.com/a/202607313828719378.html",
+          "time": "2026-07-31",
+          "source": "澎湃新闻"
         },
         {
           "title": "主力动向：7月31日特大单净流入848.43亿元",
@@ -8481,27 +8487,27 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607223817735943.html",
           "time": "2026-07-22",
           "source": "财联社"
-        },
-        {
-          "title": "全球己内酯龙头今日申购，另有一只新股上市丨打新早知道",
-          "url": "http://finance.eastmoney.com/a/202607223816122513.html",
-          "time": "2026-07-22",
-          "source": "21世纪经济报道"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600600.SH": {
       "counts": {
-        "d7": 4,
+        "d7": 1,
         "d30": 18,
         "d90": 49,
         "d365": 99
       },
       "trend": "up",
       "items": [
+        {
+          "title": "15.03亿元资金今日流入食品饮料股",
+          "url": "http://finance.eastmoney.com/a/202608103836630786.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
         {
           "title": "食品饮料行业今日跌1.71%，主力资金净流出15.57亿元",
           "url": "http://finance.eastmoney.com/a/202608043831237316.html",
@@ -8585,12 +8591,6 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607243820672311.html",
           "time": "2026-07-24",
           "source": "第一财经"
-        },
-        {
-          "title": "7月24日晚间沪深上市公司重大事项公告最新快递",
-          "url": "http://finance.eastmoney.com/a/202607243820651915.html",
-          "time": "2026-07-24",
-          "source": "东方财富Choice数据"
         },
         {
           "title": "17.99亿元主力资金今日撤离食品饮料板块",
@@ -8683,15 +8683,15 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600660.SH": {
       "counts": {
-        "d7": 2,
-        "d30": 11,
-        "d90": 25,
+        "d7": 0,
+        "d30": 9,
+        "d90": 19,
         "d365": 82
       },
       "trend": "up",
@@ -8877,16 +8877,16 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600795.SH": {
       "counts": {
-        "d7": 3,
-        "d30": 18,
-        "d90": 37,
-        "d365": 83
+        "d7": 0,
+        "d30": 16,
+        "d90": 30,
+        "d365": 82
       },
       "trend": "up",
       "items": [
@@ -8949,12 +8949,6 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607213816031662.html",
           "time": "2026-07-21",
           "source": "澎湃新闻"
-        },
-        {
-          "title": "15家央企上市公司公告：增持、回购、分红",
-          "url": "http://finance.eastmoney.com/a/202607213815247480.html",
-          "time": "2026-07-21",
-          "source": "中新经纬"
         },
         {
           "title": "国电电力：稳步推进国家能源集团常规能源发电资产整合注入",
@@ -9069,21 +9063,51 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202605193742031558.html",
           "time": "2026-05-19",
           "source": "证券时报网"
+        },
+        {
+          "title": "险资一季度调仓路线图：增配消费 加筑银行等高股息底仓",
+          "url": "http://finance.eastmoney.com/a/202605153738875758.html",
+          "time": "2026-05-15",
+          "source": "界面新闻"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600900.SH": {
       "counts": {
-        "d7": 7,
-        "d30": 28,
-        "d90": 55,
+        "d7": 4,
+        "d30": 27,
+        "d90": 56,
         "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "杠杆资金持续回流 两融余额四连升",
+          "url": "http://finance.eastmoney.com/a/202608103836360859.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "两融余额三连升 373.33亿增量杠杆资金进场",
+          "url": "http://finance.eastmoney.com/a/202608073834902748.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "57股获融资客大手笔净买入",
+          "url": "http://finance.eastmoney.com/a/202608063833596969.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "券商8月金股转向价值风格 食品饮料、传媒行业权重明显增加",
+          "url": "http://finance.eastmoney.com/a/202608053832379682.html",
+          "time": "2026-08-05",
+          "source": "澎湃新闻"
+        },
         {
           "title": "17.03亿元主力资金今日撤离公用事业板块",
           "url": "http://finance.eastmoney.com/a/202608043831238174.html",
@@ -9239,45 +9263,51 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607083798108277.html",
           "time": "2026-07-08",
           "source": "证券时报网"
-        },
-        {
-          "title": "今日31只股长线走稳 站上年线",
-          "url": "http://finance.eastmoney.com/a/202607083798164092.html",
-          "time": "2026-07-08",
-          "source": "证券时报网"
-        },
-        {
-          "title": "长江电力：上半年境内六座梯级电站总发电量1327.44亿千瓦时 同期增加4.81%",
-          "url": "http://finance.eastmoney.com/a/202607073795963480.html",
-          "time": "2026-07-07",
-          "source": "中国证券报·中证网"
-        },
-        {
-          "title": "长江电力600900.SH)：2026年上半年发电量1327.44亿千瓦时，同比增加4.81%",
-          "url": "http://finance.eastmoney.com/a/202607063795236723.html",
-          "time": "2026-07-06",
-          "source": "界面新闻"
-        },
-        {
-          "title": "长江电力(600900.SH)：2026年上半年发电量1327.44亿千瓦时，同比增加4.81%",
-          "url": "http://finance.eastmoney.com/a/202607063795236723.html",
-          "time": "2026-07-06",
-          "source": "界面新闻"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600941.SH": {
       "counts": {
-        "d7": 11,
-        "d30": 35,
-        "d90": 94,
+        "d7": 5,
+        "d30": 37,
+        "d90": 96,
         "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "通信行业今日净流出资金163.10亿元，中际旭创等15股净流出资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836630935.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "通信行业资金流出榜：中际旭创等6股净流出资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835257613.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "通信行业资金流入榜：天孚通信、光库科技等净流入资金居前",
+          "url": "http://finance.eastmoney.com/a/202608063833919652.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "2.33亿元资金今日流入通信股",
+          "url": "http://finance.eastmoney.com/a/202608053832637080.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "宇树科技今起询价 这些影子股公司坐等IPO红利",
+          "url": "http://finance.eastmoney.com/a/202608053832595091.html",
+          "time": "2026-08-05",
+          "source": "21世纪经济报道"
+        },
         {
           "title": "通信行业今日净流入资金219.78亿元，中际旭创等21股净流入资金超亿元",
           "url": "http://finance.eastmoney.com/a/202608043831236746.html",
@@ -9427,51 +9457,27 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607173811078421.html",
           "time": "2026-07-17",
           "source": "证券时报网"
-        },
-        {
-          "title": "超290亿到账！五粮液等多家A股公司分红",
-          "url": "http://finance.eastmoney.com/a/202607163809349814.html",
-          "time": "2026-07-17",
-          "source": "界面新闻"
-        },
-        {
-          "title": "月之暗面开源Kimi K3",
-          "url": "http://finance.eastmoney.com/a/202607173811390514.html",
-          "time": "2026-07-17",
-          "source": "财中社"
-        },
-        {
-          "title": "通信行业今日跌1.96%，主力资金净流出23.63亿元",
-          "url": "http://finance.eastmoney.com/a/202607153807497395.html",
-          "time": "2026-07-15",
-          "source": "证券时报网"
-        },
-        {
-          "title": "中国AI 50概念下跌1.06%，主力资金净流出40股",
-          "url": "http://finance.eastmoney.com/a/202607143805734889.html",
-          "time": "2026-07-14",
-          "source": "证券时报网"
-        },
-        {
-          "title": "88.37亿元资金今日流入通信股",
-          "url": "http://finance.eastmoney.com/a/202607143805743411.html",
-          "time": "2026-07-14",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "600989.SH": {
       "counts": {
         "d7": 1,
-        "d30": 27,
-        "d90": 60,
+        "d30": 26,
+        "d90": 58,
         "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "基础化工行业今日净流入资金16.62亿元，多氟多等10股净流入资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608063833914452.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
         {
           "title": "今日盘中突破五日均线个股一览",
           "url": "http://finance.eastmoney.com/a/202607303826820874.html",
@@ -9645,27 +9651,81 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202606293786608458.html",
           "time": "2026-06-29",
           "source": "界面新闻"
-        },
-        {
-          "title": "55股获融资客大手笔净买入",
-          "url": "http://finance.eastmoney.com/a/202606243780641931.html",
-          "time": "2026-06-24",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "601012.SH": {
       "counts": {
-        "d7": 6,
-        "d30": 37,
+        "d7": 10,
+        "d30": 36,
         "d90": 99,
         "d365": 99
       },
-      "trend": "up",
+      "trend": "flat",
       "items": [
+        {
+          "title": "近日海外机构调研股名单",
+          "url": "http://finance.eastmoney.com/a/202608103836630480.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "光伏龙头发出积极信号，熬过今年就有希望？",
+          "url": "http://finance.eastmoney.com/a/202608103836807974.html",
+          "time": "2026-08-10",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "近日海外机构调研股名单",
+          "url": "http://finance.eastmoney.com/a/202608073835257957.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "102家公司获机构调研（附名单）",
+          "url": "http://finance.eastmoney.com/a/202608073834873771.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "美国设定进口地板价并加征关税！光伏反内卷再升级，八大硅料巨头承诺产品售价不低于成本",
+          "url": "http://finance.eastmoney.com/a/202608073835542224.html",
+          "time": "2026-08-07",
+          "source": "时代财经"
+        },
+        {
+          "title": "海外机构调研股名单 东鹏饮料最受关注",
+          "url": "http://finance.eastmoney.com/a/202608063833918841.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "119家公司获机构调研（附名单）",
+          "url": "http://finance.eastmoney.com/a/202608063833624220.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "62家公司获海外机构调研",
+          "url": "http://finance.eastmoney.com/a/202608053832894114.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "126家公司获机构调研（附名单）",
+          "url": "http://finance.eastmoney.com/a/202608053832281684.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "8月5日国内四大证券报纸、重要财经媒体头版头条内容精华摘要",
+          "url": "http://finance.eastmoney.com/a/202608053831561432.html",
+          "time": "2026-08-05",
+          "source": "东方财富研究中心"
+        },
         {
           "title": "61家公司获海外机构调研",
           "url": "http://finance.eastmoney.com/a/202608043831236892.html",
@@ -9785,81 +9845,33 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607143805970344.html",
           "time": "2026-07-14",
           "source": "北京商报"
-        },
-        {
-          "title": "隆基绿能：预计上半年净亏损34亿元-38亿元 组件销量和收入同比下降",
-          "url": "http://finance.eastmoney.com/a/202607143805782816.html",
-          "time": "2026-07-14",
-          "source": "科创板日报"
-        },
-        {
-          "title": "隆基绿能：预计2026年上半年亏损34亿元-38亿元",
-          "url": "http://finance.eastmoney.com/a/202607143806141153.html",
-          "time": "2026-07-14",
-          "source": "中国证券报·中证网"
-        },
-        {
-          "title": "预计同比大幅增亏！两大光伏厂商隆基、爱旭“剧透”半年报",
-          "url": "http://finance.eastmoney.com/a/202607143806130655.html",
-          "time": "2026-07-14",
-          "source": "北京商报"
-        },
-        {
-          "title": "关税成本暴增151%仍坚守美国，阿特斯变身“包租公”预计年入11亿，存贷双高遭问询",
-          "url": "http://finance.eastmoney.com/a/202607143806086383.html",
-          "time": "2026-07-14",
-          "source": "时代财经"
-        },
-        {
-          "title": "净利同比最高增长49.35倍！800亿锂矿龙头发布半年度业绩预告|盘后公告集锦",
-          "url": "http://finance.eastmoney.com/a/202607143805984927.html",
-          "time": "2026-07-14",
-          "source": "财联社"
-        },
-        {
-          "title": "82家公司获海外机构调研",
-          "url": "http://finance.eastmoney.com/a/202607133803838052.html",
-          "time": "2026-07-13",
-          "source": "证券时报网"
-        },
-        {
-          "title": "出任不足四个月，晶科能源副董事长再离职",
-          "url": "http://finance.eastmoney.com/a/202607113802539743.html",
-          "time": "2026-07-11",
-          "source": "界面新闻"
-        },
-        {
-          "title": "阳光电源SST签定战略协议，管理层预计2028年进入大规模商用部署阶段",
-          "url": "http://finance.eastmoney.com/a/202607103801977587.html",
-          "time": "2026-07-10",
-          "source": "第一财经"
-        },
-        {
-          "title": "67.02亿元资金今日流出电力设备股",
-          "url": "http://finance.eastmoney.com/a/202607103801940620.html",
-          "time": "2026-07-10",
-          "source": "证券时报网"
-        },
-        {
-          "title": "近日海外机构调研股名单",
-          "url": "http://finance.eastmoney.com/a/202607103801830331.html",
-          "time": "2026-07-10",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "601088.SH": {
       "counts": {
-        "d7": 3,
-        "d30": 54,
+        "d7": 2,
+        "d30": 49,
         "d90": 98,
         "d365": 99
       },
       "trend": "up",
       "items": [
+        {
+          "title": "今年以来112家公司完成定增，募资总额3989.70亿元",
+          "url": "http://finance.eastmoney.com/a/202608073834964314.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "煤炭行业8月6日资金流向日报",
+          "url": "http://finance.eastmoney.com/a/202608063833914634.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
         {
           "title": "2.42亿元资金今日流出煤炭股",
           "url": "http://finance.eastmoney.com/a/202608033829905079.html",
@@ -9921,12 +9933,6 @@ const NEWS_COUNT = {
           "source": "财中社"
         },
         {
-          "title": "7月23日晚间沪深上市公司重大事项公告最新快递",
-          "url": "http://finance.eastmoney.com/a/202607233819129565.html",
-          "time": "2026-07-23",
-          "source": "东方财富Choice数据"
-        },
-        {
           "title": "煤炭行业资金流入榜：大有能源、兖矿能源等净流入资金居前",
           "url": "http://finance.eastmoney.com/a/202607223817357564.html",
           "time": "2026-07-22",
@@ -9949,12 +9955,6 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607213814323536.html",
           "time": "2026-07-21",
           "source": "界面新闻"
-        },
-        {
-          "title": "15家央企上市公司公告：增持、回购、分红",
-          "url": "http://finance.eastmoney.com/a/202607213815247480.html",
-          "time": "2026-07-21",
-          "source": "中新经纬"
         },
         {
           "title": "两大央企600亿布局A股，万亿险资接力看多",
@@ -10041,19 +10041,91 @@ const NEWS_COUNT = {
           "source": "财联社"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "601138.SH": {
       "counts": {
-        "d7": 17,
-        "d30": 98,
+        "d7": 12,
+        "d30": 82,
         "d90": 100,
         "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "英伟达概念下跌0.68%，13股主力资金净流出超亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836629591.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "共封装光学(CPO)概念下跌1.26%，36股主力资金净流出超亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836632262.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "282.97亿元资金今日流入电子股",
+          "url": "http://finance.eastmoney.com/a/202608073835261379.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月7日特大单净流入381.27亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835258612.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "19.68亿元主力资金今日抢筹电子板块",
+          "url": "http://finance.eastmoney.com/a/202608063833915682.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "57股获融资客大手笔净买入",
+          "url": "http://finance.eastmoney.com/a/202608063833596969.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "午后不到2分钟，万亿巨头601138，涨停！",
+          "url": "http://finance.eastmoney.com/a/202608053832540443.html",
+          "time": "2026-08-05",
+          "source": "华夏时报"
+        },
+        {
+          "title": "1.3万亿巨头，午后2分钟涨停",
+          "url": "http://finance.eastmoney.com/a/202608053832508331.html",
+          "time": "2026-08-05",
+          "source": "大河财立方"
+        },
+        {
+          "title": "海外再传利好，算力硬件板块午后狂飙！2300亿龙头股逼近涨停",
+          "url": "http://finance.eastmoney.com/a/202608053832526669.html",
+          "time": "2026-08-05",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "电子行业今日净流入资金313.18亿元，工业富联等80股净流入资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832635452.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月5日特大单净流入520.08亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832637776.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "小K播早报|SpaceX、AMD财报出炉 三星公布业界首款zHBM架构概念模型",
+          "url": "http://finance.eastmoney.com/a/202608053831832712.html",
+          "time": "2026-08-05",
+          "source": "财联社"
+        },
         {
           "title": "工业富联：截至7月末尚未实施股份回购",
           "url": "http://finance.eastmoney.com/a/202608043831249425.html",
@@ -10161,93 +10233,57 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607293825299877.html",
           "time": "2026-07-29",
           "source": "证券时报网"
-        },
-        {
-          "title": "上证早知道｜301526，机构净买入9.54亿元；601138，拟大额回购不低于10亿元",
-          "url": "http://finance.eastmoney.com/a/202607283822540397.html",
-          "time": "2026-07-28",
-          "source": "上海证券报"
-        },
-        {
-          "title": "工业富联：拟10亿元至20亿元回购股份用于维护公司价值及股东权益",
-          "url": "http://finance.eastmoney.com/a/202607283822963274.html",
-          "time": "2026-07-28",
-          "source": "中国证券报·中证网"
-        },
-        {
-          "title": "电子行业资金流出榜：兆易创新、东山精密等净流出资金居前",
-          "url": "http://finance.eastmoney.com/a/202607283823620095.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "沪市回购增持分红等继续加码 科创板单日出炉14份利好公告",
-          "url": "http://finance.eastmoney.com/a/202607283823817166.html",
-          "time": "2026-07-28",
-          "source": "澎湃新闻"
-        },
-        {
-          "title": "A股回购阵营再扩容 工业富联推最高20亿元回购方案",
-          "url": "http://finance.eastmoney.com/a/202607283822499413.html",
-          "time": "2026-07-28",
-          "source": "证券时报"
-        },
-        {
-          "title": "主力动向：7月28日特大单净流出789.09亿元",
-          "url": "http://finance.eastmoney.com/a/202607283823623011.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "万亿龙头“护盘” 工业富联拟以10亿至20亿元回购股份",
-          "url": "http://finance.eastmoney.com/a/202607273822441795.html",
-          "time": "2026-07-28",
-          "source": "财联社"
-        },
-        {
-          "title": "共封装光学(CPO)概念下跌5.78%，53股主力资金净流出超亿元",
-          "url": "http://finance.eastmoney.com/a/202607283823544248.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "东方财富财经早餐 7月28日周二",
-          "url": "http://finance.eastmoney.com/a/202607273822449526.html",
-          "time": "2026-07-28",
-          "source": "东方财富Choice数据"
-        },
-        {
-          "title": "布油跌近9% 苹果市值再登全球第一；长鑫科技暴涨465% 市值登顶A股；瑞幸告赢泰国假瑞幸丨每经早参",
-          "url": "http://finance.eastmoney.com/a/202607283822529774.html",
-          "time": "2026-07-28",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "AI万亿巨头，利好来了！601138盘后发布",
-          "url": "http://finance.eastmoney.com/a/202607273822261468.html",
-          "time": "2026-07-27",
-          "source": "中国基金报"
-        },
-        {
-          "title": "601138，拟不低于10亿元回购股份！",
-          "url": "http://finance.eastmoney.com/a/202607273822240254.html",
-          "time": "2026-07-27",
-          "source": "证券时报"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "601398.SH": {
       "counts": {
-        "d7": 15,
-        "d30": 73,
+        "d7": 6,
+        "d30": 68,
         "d90": 100,
         "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "个贷利率上限“明白纸”：你的贷款利率为什么是别人的四倍？",
+          "url": "http://finance.eastmoney.com/a/202608083835588053.html",
+          "time": "2026-08-08",
+          "source": "中国经营网"
+        },
+        {
+          "title": "银行行业今日净流出资金10.61亿元，工商银行等9股净流出资金超5000万元",
+          "url": "http://finance.eastmoney.com/a/202608073835260580.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "跨境支付(CIPS)概念下跌1.82%，主力资金净流出54股",
+          "url": "http://finance.eastmoney.com/a/202608073835258492.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月7日特大单净流入381.27亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835258612.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "银行行业资金流出榜：平安银行、农业银行等净流出资金居前",
+          "url": "http://finance.eastmoney.com/a/202608053832637240.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月5日特大单净流入520.08亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832637776.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "银行行业资金流出榜：农业银行、平安银行等净流出资金居前",
           "url": "http://finance.eastmoney.com/a/202608043831237874.html",
@@ -10391,53 +10427,17 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607283823681481.html",
           "time": "2026-07-28",
           "source": "第一财经"
-        },
-        {
-          "title": "跨境支付(CIPS)概念上涨2.09%，7股主力资金净流入超亿元",
-          "url": "http://finance.eastmoney.com/a/202607283823621243.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "A股低开低走，创指跌7.35%：银行板块走强，超2600股收涨",
-          "url": "http://stock.eastmoney.com/a/202607283823473111.html",
-          "time": "2026-07-28",
-          "source": "澎湃新闻"
-        },
-        {
-          "title": "长鑫科技上市后续：券商的叙事逻辑变了",
-          "url": "http://finance.eastmoney.com/a/202607283823608271.html",
-          "time": "2026-07-28",
-          "source": "央广财经"
-        },
-        {
-          "title": "浮盈千亿计！长鑫科技上市首日市值登顶，哪些银行、保险成了赢家？",
-          "url": "http://finance.eastmoney.com/a/202607273822365179.html",
-          "time": "2026-07-27",
-          "source": "界面新闻"
-        },
-        {
-          "title": "1.98亿元资金今日流出银行股",
-          "url": "http://finance.eastmoney.com/a/202607273822272359.html",
-          "time": "2026-07-27",
-          "source": "证券时报网"
-        },
-        {
-          "title": "长鑫科技“空降”A股市值榜一 硬科技重塑A股前十大市值版图",
-          "url": "http://finance.eastmoney.com/a/202607273822136932.html",
-          "time": "2026-07-27",
-          "source": "第一财经"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "601615.SH": {
       "counts": {
-        "d7": 4,
-        "d30": 18,
-        "d90": 49,
+        "d7": 0,
+        "d30": 15,
+        "d90": 39,
         "d365": 98
       },
       "trend": "up",
@@ -10623,19 +10623,49 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "601668.SH": {
       "counts": {
         "d7": 5,
-        "d30": 45,
+        "d30": 46,
         "d90": 98,
         "d365": 99
       },
       "trend": "up",
       "items": [
+        {
+          "title": "【中证快报】8月9日中证投资资讯",
+          "url": "http://finance.eastmoney.com/a/202608093836005260.html",
+          "time": "2026-08-09",
+          "source": "中国证券报·中证金牛座"
+        },
+        {
+          "title": "多家A股，公告增持、回购！",
+          "url": "http://finance.eastmoney.com/a/202608083835788317.html",
+          "time": "2026-08-08",
+          "source": "证券时报"
+        },
+        {
+          "title": "中国建筑：控股股东获工商银行不超9亿元贷款增持股份",
+          "url": "http://finance.eastmoney.com/a/202608073835297298.html",
+          "time": "2026-08-07",
+          "source": "财联社"
+        },
+        {
+          "title": "8月7日晚间上市公司利好消息一览(附名单)",
+          "url": "http://finance.eastmoney.com/a/202608073835413845.html",
+          "time": "2026-08-07",
+          "source": "东方财富研究中心"
+        },
+        {
+          "title": "8月7日晚间沪深上市公司重大事项公告最新快递",
+          "url": "http://finance.eastmoney.com/a/202608073835369671.html",
+          "time": "2026-08-07",
+          "source": "东方财富Choice数据"
+        },
         {
           "title": "地下管网概念涨2.82%，主力资金净流入这些股",
           "url": "http://finance.eastmoney.com/a/202608033829905553.html",
@@ -10785,47 +10815,17 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607233819058573.html",
           "time": "2026-07-23",
           "source": "证券时报网"
-        },
-        {
-          "title": "中国建筑：控股股东中建集团拟增持5亿元至10亿元股份",
-          "url": "http://finance.eastmoney.com/a/202607213814415611.html",
-          "time": "2026-07-21",
-          "source": "南方财经网"
-        },
-        {
-          "title": "新增大批回购增持，稳市资金“扫货”方向曝光",
-          "url": "http://finance.eastmoney.com/a/202607213814343498.html",
-          "time": "2026-07-21",
-          "source": "第一财经"
-        },
-        {
-          "title": "15家央企上市公司发布公告 持续提振市场信心",
-          "url": "http://finance.eastmoney.com/a/202607213814323536.html",
-          "time": "2026-07-21",
-          "source": "界面新闻"
-        },
-        {
-          "title": "主力动向：7月21日特大单净流入395.12亿元",
-          "url": "http://finance.eastmoney.com/a/202607213815597113.html",
-          "time": "2026-07-21",
-          "source": "证券时报网"
-        },
-        {
-          "title": "A股回购增持潮来袭 两日逾百份公告密集披露",
-          "url": "http://finance.eastmoney.com/a/202607213815756673.html",
-          "time": "2026-07-21",
-          "source": "第一财经"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "601717.SH": {
       "counts": {
-        "d7": 9,
+        "d7": 0,
         "d30": 23,
-        "d90": 57,
+        "d90": 50,
         "d365": 100
       },
       "trend": "up",
@@ -11011,19 +11011,25 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "601766.SH": {
       "counts": {
-        "d7": 4,
-        "d30": 34,
-        "d90": 66,
+        "d7": 1,
+        "d30": 31,
+        "d90": 64,
         "d365": 99
       },
       "trend": "up",
       "items": [
+        {
+          "title": "机械设备行业今日涨3.20%，主力资金净流入47.01亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832637680.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "6股获重要股东大手笔增持（附股）",
           "url": "http://finance.eastmoney.com/a/202608033829354046.html",
@@ -11127,12 +11133,6 @@ const NEWS_COUNT = {
           "source": "红星资本局"
         },
         {
-          "title": "15家央企上市公司公告：增持、回购、分红",
-          "url": "http://finance.eastmoney.com/a/202607213815247480.html",
-          "time": "2026-07-21",
-          "source": "中新经纬"
-        },
-        {
           "title": "两大央企600亿布局A股，万亿险资接力看多",
           "url": "http://finance.eastmoney.com/a/202607213815303012.html",
           "time": "2026-07-21",
@@ -11205,19 +11205,115 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "601899.SH": {
       "counts": {
-        "d7": 9,
-        "d30": 89,
-        "d90": 99,
-        "d365": 99
+        "d7": 16,
+        "d30": 79,
+        "d90": 100,
+        "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "金属钴概念涨2.72%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608103836631462.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "金属铅概念上涨3.03%，7股主力资金净流入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836629656.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "金属锌概念涨2.93%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608103836632184.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "45股获杠杆资金净买入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836075321.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "70.77亿元资金今日流入有色金属股",
+          "url": "http://finance.eastmoney.com/a/202608073835259652.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "刚果（金）资源政策收紧，中资矿企影响几何？",
+          "url": "http://finance.eastmoney.com/a/202608073835350589.html",
+          "time": "2026-08-07",
+          "source": "界面新闻"
+        },
+        {
+          "title": "全球央行黄金净买量大增62% 创二季度历史新高",
+          "url": "http://finance.eastmoney.com/a/202608073835082264.html",
+          "time": "2026-08-07",
+          "source": "央广财经"
+        },
+        {
+          "title": "5个月超30亿！“矿茅”开矿藏格矿业忙着收分红 “奶牛”效应才开始？",
+          "url": "http://finance.eastmoney.com/a/202608063834166290.html",
+          "time": "2026-08-07",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "8只个股大宗交易超5000万元",
+          "url": "http://finance.eastmoney.com/a/202608063834220434.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "32股特大单净流入资金超2亿元",
+          "url": "http://finance.eastmoney.com/a/202608063833920338.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "贵金属概念盘中走强，黄金中长期逻辑仍获看好丨异动情报",
+          "url": "http://finance.eastmoney.com/a/202608053832350417.html",
+          "time": "2026-08-05",
+          "source": "南方财经网"
+        },
+        {
+          "title": "贵金属板块盘中走强，黄金中长期逻辑仍获看好丨异动情报",
+          "url": "http://finance.eastmoney.com/a/202608053832379445.html",
+          "time": "2026-08-05",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "31股受融资客青睐，净买入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832055192.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "有色金属行业资金流入榜：紫金矿业、洛阳钼业等净流入资金居前",
+          "url": "http://finance.eastmoney.com/a/202608053832634728.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月5日特大单净流入520.08亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832637776.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "券商8月金股转向价值风格 食品饮料、传媒行业权重明显增加",
+          "url": "http://finance.eastmoney.com/a/202608053832379682.html",
+          "time": "2026-08-05",
+          "source": "澎湃新闻"
+        },
         {
           "title": "贵金属概念盘中走弱，金价两大压制因素或边际缓和，机构建议逢回调积极增配| 异动情报",
           "url": "http://finance.eastmoney.com/a/202608033829599389.html",
@@ -11301,117 +11397,33 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607293825288873.html",
           "time": "2026-07-29",
           "source": "证券时报网"
-        },
-        {
-          "title": "交割条件难满足，紫金矿业55亿加元收购联合黄金“告吹”，认购9.2%股份改当小股东",
-          "url": "http://finance.eastmoney.com/a/202607293825407796.html",
-          "time": "2026-07-29",
-          "source": "深圳商报·读创"
-        },
-        {
-          "title": "沪主板蓝筹逆势走强 业绩确定叠加分红稳定成“避风港”",
-          "url": "http://finance.eastmoney.com/a/202607293825256756.html",
-          "time": "2026-07-29",
-          "source": "央广财经"
-        },
-        {
-          "title": "沪市主板蓝筹股逆势走强，建行股价创历史新高，什么信号？",
-          "url": "http://finance.eastmoney.com/a/202607293825408844.html",
-          "time": "2026-07-29",
-          "source": "澎湃新闻"
-        },
-        {
-          "title": "斥资最高20亿元！2500亿存储芯片龙头董事长提议回购A股股份用于注销|盘后公告集锦",
-          "url": "http://finance.eastmoney.com/a/202607293825315290.html",
-          "time": "2026-07-29",
-          "source": "财联社"
-        },
-        {
-          "title": "A股分红潮密集来袭 一天内107亿现金“红包”到账",
-          "url": "http://finance.eastmoney.com/a/202607283823650482.html",
-          "time": "2026-07-28",
-          "source": "第一财经"
-        },
-        {
-          "title": "金属钴概念下跌4.27%，6股主力资金净流出超亿元",
-          "url": "http://finance.eastmoney.com/a/202607243820500436.html",
-          "time": "2026-07-24",
-          "source": "证券时报网"
-        },
-        {
-          "title": "金属铅概念下跌4.61%，5股主力资金净流出超亿元",
-          "url": "http://finance.eastmoney.com/a/202607243820498073.html",
-          "time": "2026-07-24",
-          "source": "证券时报网"
-        },
-        {
-          "title": "金属锌概念下跌4.49%，14股主力资金净流出超5000万元",
-          "url": "http://finance.eastmoney.com/a/202607243820497742.html",
-          "time": "2026-07-24",
-          "source": "证券时报网"
-        },
-        {
-          "title": "67.71亿元主力资金今日撤离有色金属板块",
-          "url": "http://finance.eastmoney.com/a/202607243820498874.html",
-          "time": "2026-07-24",
-          "source": "证券时报网"
-        },
-        {
-          "title": "17股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202607243820496691.html",
-          "time": "2026-07-24",
-          "source": "证券时报网"
-        },
-        {
-          "title": "单季加仓电子13个百分点！公募科技持仓冲上历史峰值",
-          "url": "http://finance.eastmoney.com/a/202607243820246881.html",
-          "time": "2026-07-24",
-          "source": "第一财经"
-        },
-        {
-          "title": "千股抢筹、千股清仓！基金资金“大挪移”抢先看，下半年的投资机会在哪里？",
-          "url": "http://finance.eastmoney.com/a/202607243820572047.html",
-          "time": "2026-07-24",
-          "source": "理财周刊-财事汇"
-        },
-        {
-          "title": "7月23日紫金矿业A股成交额突破百亿元",
-          "url": "http://finance.eastmoney.com/a/202607233818672749.html",
-          "time": "2026-07-23",
-          "source": "央广财经"
-        },
-        {
-          "title": "44只股中线走稳 站上半年线",
-          "url": "http://finance.eastmoney.com/a/202607233818642079.html",
-          "time": "2026-07-23",
-          "source": "证券时报网"
-        },
-        {
-          "title": "11.07亿主力资金净流入，金属铅概念涨3.94%",
-          "url": "http://finance.eastmoney.com/a/202607233819056593.html",
-          "time": "2026-07-23",
-          "source": "证券时报网"
-        },
-        {
-          "title": "金属锌概念涨4.53%，主力资金净流入这些股",
-          "url": "http://finance.eastmoney.com/a/202607233819056837.html",
-          "time": "2026-07-23",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "601919.SH": {
       "counts": {
-        "d7": 4,
-        "d30": 23,
-        "d90": 63,
+        "d7": 2,
+        "d30": 20,
+        "d90": 55,
         "d365": 101
       },
       "trend": "flat",
       "items": [
+        {
+          "title": "3.38亿元主力资金今日撤离交通运输板块",
+          "url": "http://finance.eastmoney.com/a/202608073835259577.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "中远海控已回购2912万股 金额4.22亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832661319.html",
+          "time": "2026-08-05",
+          "source": "财中社"
+        },
         {
           "title": "6.52亿元资金今日流出交通运输股",
           "url": "http://finance.eastmoney.com/a/202608043831237438.html",
@@ -11477,12 +11489,6 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607213815756673.html",
           "time": "2026-07-21",
           "source": "第一财经"
-        },
-        {
-          "title": "15家央企上市公司公告：增持、回购、分红",
-          "url": "http://finance.eastmoney.com/a/202607213815247480.html",
-          "time": "2026-07-21",
-          "source": "中新经纬"
         },
         {
           "title": "中远海控回购150万股 金额2219万元",
@@ -11585,27 +11591,39 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607063795373593.html",
           "time": "2026-07-06",
           "source": "券商中国"
-        },
-        {
-          "title": "净利同比最高增超8.57倍！250亿锂矿概念股发布半年度业绩预告|盘后公告集锦",
-          "url": "http://finance.eastmoney.com/a/202607063795358991.html",
-          "time": "2026-07-06",
-          "source": "财联社"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "603288.SH": {
       "counts": {
-        "d7": 5,
-        "d30": 31,
-        "d90": 58,
+        "d7": 3,
+        "d30": 32,
+        "d90": 61,
         "d365": 100
       },
       "trend": "up",
       "items": [
+        {
+          "title": "15.03亿元资金今日流入食品饮料股",
+          "url": "http://finance.eastmoney.com/a/202608103836630786.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "中国蚝油开启“新鲜元年” 海天味业发布“六新鲜”品质标准",
+          "url": "http://finance.eastmoney.com/a/202608073835538716.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "食品饮料行业今日跌1.07%，主力资金净流出11.52亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832636658.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
         {
           "title": "食品饮料行业今日跌1.71%，主力资金净流出15.57亿元",
           "url": "http://finance.eastmoney.com/a/202608043831237316.html",
@@ -11673,14 +11691,14 @@ const NEWS_COUNT = {
           "source": "证券时报网"
         },
         {
-          "title": "今日42只个股突破半年线",
-          "url": "http://finance.eastmoney.com/a/202607283823576816.html",
+          "title": "今日突破年线个股",
+          "url": "http://finance.eastmoney.com/a/202607283823543772.html",
           "time": "2026-07-28",
           "source": "证券时报网"
         },
         {
-          "title": "今日突破年线个股",
-          "url": "http://finance.eastmoney.com/a/202607283823543772.html",
+          "title": "今日42只个股突破半年线",
+          "url": "http://finance.eastmoney.com/a/202607283823576816.html",
           "time": "2026-07-28",
           "source": "证券时报网"
         },
@@ -11767,39 +11785,75 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607153806672515.html",
           "time": "2026-07-15",
           "source": "中国证券报·中证网"
-        },
-        {
-          "title": "食品饮料行业资金流入榜：贵州茅台等6股净流入资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202607153807496389.html",
-          "time": "2026-07-15",
-          "source": "证券时报网"
-        },
-        {
-          "title": "海天味业拟斥资10亿元至20亿元回购，70%或以上用于注销并减少注册资本",
-          "url": "http://finance.eastmoney.com/a/202607143805972214.html",
-          "time": "2026-07-14",
-          "source": "财中社"
-        },
-        {
-          "title": "8只个股大宗交易超5000万元",
-          "url": "http://finance.eastmoney.com/a/202607103802182117.html",
-          "time": "2026-07-10",
-          "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "688017.SH": {
       "counts": {
-        "d7": 20,
-        "d30": 70,
+        "d7": 9,
+        "d30": 63,
         "d90": 99,
         "d365": 99
       },
       "trend": "up",
       "items": [
+        {
+          "title": "科创板平均股价52.63元，107股股价超百元",
+          "url": "http://finance.eastmoney.com/a/202608103836629744.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "周末证券丨急跌不改长期逻辑！科技股“黄金坑”机会渐显→",
+          "url": "http://finance.eastmoney.com/a/202608073835331011.html",
+          "time": "2026-08-07",
+          "source": "金融投资报"
+        },
+        {
+          "title": "106只科创板股票跻身百元股阵营",
+          "url": "http://finance.eastmoney.com/a/202608073835264531.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "融资客大幅净买入的科创板股（附股）",
+          "url": "http://finance.eastmoney.com/a/202608063833594414.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "57股获融资客大手笔净买入",
+          "url": "http://finance.eastmoney.com/a/202608063833596969.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "科创板平均股价51.53元，22股股价超300元",
+          "url": "http://finance.eastmoney.com/a/202608063833918087.html",
+          "time": "2026-08-06",
+          "source": "证券时报网"
+        },
+        {
+          "title": "机械设备行业今日涨3.20%，主力资金净流入47.01亿元",
+          "url": "http://finance.eastmoney.com/a/202608053832637680.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "科创板平均股价51.52元 19股股价超300元",
+          "url": "http://finance.eastmoney.com/a/202608053832894422.html",
+          "time": "2026-08-05",
+          "source": "证券时报网"
+        },
+        {
+          "title": "宇树科技今起询价 这些影子股公司坐等IPO红利",
+          "url": "http://finance.eastmoney.com/a/202608053832595091.html",
+          "time": "2026-08-05",
+          "source": "21世纪经济报道"
+        },
         {
           "title": "杠杆资金大手笔加仓股名单",
           "url": "http://finance.eastmoney.com/a/202608043830658182.html",
@@ -11925,269 +11979,281 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607293825303687.html",
           "time": "2026-07-29",
           "source": "证券时报网"
-        },
-        {
-          "title": "科创板平均股价49.75元，20股股价超300元",
-          "url": "http://finance.eastmoney.com/a/202607293825301394.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "百元股数量达182只 ，较上一日减少9只",
-          "url": "http://finance.eastmoney.com/a/202607293825301687.html",
-          "time": "2026-07-29",
-          "source": "证券时报网"
-        },
-        {
-          "title": "253只科创板股融资余额环比增加",
-          "url": "http://finance.eastmoney.com/a/202607283823177798.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "51只科创板股融资余额增加超1000万元",
-          "url": "http://finance.eastmoney.com/a/202607283823170395.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "科创板平均股价48.77元，19股股价超300元",
-          "url": "http://finance.eastmoney.com/a/202607283823621044.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "深沪北百元股排行榜",
-          "url": "http://finance.eastmoney.com/a/202607283823542751.html",
-          "time": "2026-07-28",
-          "source": "证券时报网"
-        },
-        {
-          "title": "机械设备行业今日净流入资金37.89亿元，正帆科技等15股净流入资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202607273822271421.html",
-          "time": "2026-07-27",
-          "source": "证券时报网"
-        },
-        {
-          "title": "科创板平均股价51.72元，26股股价超300元",
-          "url": "http://finance.eastmoney.com/a/202607273822271824.html",
-          "time": "2026-07-27",
-          "source": "证券时报网"
-        },
-        {
-          "title": "绿的谐波等成立机器人精密轴承公司",
-          "url": "http://finance.eastmoney.com/a/202607243820085112.html",
-          "time": "2026-07-24",
-          "source": "人民财讯"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "688256.SH": {
       "counts": {
-        "d7": 26,
-        "d30": 99,
-        "d90": 100,
-        "d365": 100
+        "d7": 59,
+        "d30": 101,
+        "d90": 102,
+        "d365": 102
       },
       "trend": "up",
       "items": [
         {
-          "title": "8月4日科创板主力资金净流入75.51亿元",
-          "url": "http://finance.eastmoney.com/a/202608043831314742.html",
-          "time": "2026-08-04",
+          "title": "寒武纪半年报净利超去年全年，单日市值为何蒸发480亿？",
+          "url": "http://finance.eastmoney.com/a/202608103836855284.html",
+          "time": "2026-08-10",
+          "source": "国际金融报"
+        },
+        {
+          "title": "192.08亿元资金今日流出电子股",
+          "url": "http://finance.eastmoney.com/a/202608103836633327.html",
+          "time": "2026-08-10",
           "source": "证券时报网"
         },
         {
-          "title": "电子行业资金流入榜：东山精密等73股净流入资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202608043831236057.html",
-          "time": "2026-08-04",
+          "title": "45股获杠杆资金净买入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836075321.html",
+          "time": "2026-08-10",
           "source": "证券时报网"
         },
         {
-          "title": "83股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202608043831312962.html",
-          "time": "2026-08-04",
+          "title": "杠杆资金持续回流 两融余额四连升",
+          "url": "http://finance.eastmoney.com/a/202608103836360859.html",
+          "time": "2026-08-10",
           "source": "证券时报网"
         },
         {
-          "title": "92只科创板股票跻身百元股阵营",
-          "url": "http://finance.eastmoney.com/a/202608043831237935.html",
-          "time": "2026-08-04",
+          "title": "科创板平均股价52.63元，107股股价超百元",
+          "url": "http://finance.eastmoney.com/a/202608103836629744.html",
+          "time": "2026-08-10",
           "source": "证券时报网"
         },
         {
-          "title": "8只个股大宗交易超5000万元",
-          "url": "http://finance.eastmoney.com/a/202608033829918487.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
+          "title": "牛市早报｜宇树科技今日申购，7月CPI同比涨幅有所回落",
+          "url": "http://finance.eastmoney.com/a/202608103836059691.html",
+          "time": "2026-08-10",
+          "source": "澎湃新闻"
         },
         {
-          "title": "电子行业今日净流出资金265.85亿元，兆易创新等58股净流出资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202608033829900751.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
+          "title": "金证互通：A股、港股业务双线开花，服务大批明星项目",
+          "url": "http://finance.eastmoney.com/a/202608103836428444.html",
+          "time": "2026-08-10",
+          "source": "南方都市报"
         },
         {
-          "title": "43股获杠杆资金净买入超亿元",
-          "url": "http://finance.eastmoney.com/a/202608033829354426.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
+          "title": "小K播早报|宇树科技今日申购 英伟达拟投最高30亿美元押注AIDC电力基建",
+          "url": "http://finance.eastmoney.com/a/202608103836070822.html",
+          "time": "2026-08-10",
+          "source": "财联社"
         },
         {
-          "title": "主力动向：8月3日特大单净流出248.39亿元",
-          "url": "http://finance.eastmoney.com/a/202608033829903122.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "科创板平均股价48.05元，82股股价超百元",
-          "url": "http://finance.eastmoney.com/a/202608033829905225.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "先进封装概念下跌2.29%，27股主力资金净流出超亿元",
-          "url": "http://finance.eastmoney.com/a/202608033829904569.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "深沪北百元股数量达170只，电子行业占比最高",
-          "url": "http://finance.eastmoney.com/a/202608033829906556.html",
-          "time": "2026-08-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "100只股中线走稳 站上半年线",
-          "url": "http://finance.eastmoney.com/a/202607313828405757.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "【盘中播报】117只个股突破半年线",
-          "url": "http://finance.eastmoney.com/a/202607313828412065.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "109只股中线走稳 站上半年线",
-          "url": "http://finance.eastmoney.com/a/202607313828138033.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "【盘中播报】103只个股突破半年线",
-          "url": "http://finance.eastmoney.com/a/202607313828069889.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "科创板资金动向：28股主力资金净流入超亿元",
-          "url": "http://finance.eastmoney.com/a/202607313828410238.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "电子行业今日净流入资金307.65亿元，东山精密等69股净流入资金超亿元",
-          "url": "http://finance.eastmoney.com/a/202607313828409015.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "主力动向：7月31日特大单净流入848.43亿元",
-          "url": "http://finance.eastmoney.com/a/202607313828410447.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "海外“聪明钱”来了 华尔街机构抢筹长鑫科技",
-          "url": "http://finance.eastmoney.com/a/202607303826996858.html",
-          "time": "2026-07-31",
-          "source": "界面新闻"
-        },
-        {
-          "title": "科创板平均股价49.08元，87股股价超百元",
-          "url": "http://finance.eastmoney.com/a/202607313828406741.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "两融余额三连降 杠杆资金大幅减仓41股",
-          "url": "http://finance.eastmoney.com/a/202607313827891189.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "深沪北百元股数量达181只，科创板股票占48.07%",
-          "url": "http://finance.eastmoney.com/a/202607313828416972.html",
-          "time": "2026-07-31",
-          "source": "证券时报网"
-        },
-        {
-          "title": "电子行业7月30日资金流向日报",
-          "url": "http://finance.eastmoney.com/a/202607303826825345.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "25股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202607303826815377.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "科创板平均股价47.50元，82股股价超百元",
-          "url": "http://finance.eastmoney.com/a/202607303826992272.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "百元股数量达169只，一日减少13只",
-          "url": "http://finance.eastmoney.com/a/202607303826818689.html",
-          "time": "2026-07-30",
-          "source": "证券时报网"
-        },
-        {
-          "title": "寒武纪2026年限制性股票激励计划：拟授予500万股覆盖945人 授予价格750元/股",
-          "url": "http://finance.eastmoney.com/a/202607293824265237.html",
-          "time": "2026-07-29",
-          "source": "财中社"
-        },
-        {
-          "title": "85%的员工都有！寒武纪拟推500万股股票激励计划",
-          "url": "http://finance.eastmoney.com/a/202607293824911644.html",
-          "time": "2026-07-29",
+          "title": "现货黄金单周涨幅超7%；沪深交易所拟完善LOF退出机制｜周末要闻速递",
+          "url": "http://finance.eastmoney.com/a/202608093835935075.html",
+          "time": "2026-08-09",
           "source": "21世纪经济报道"
         },
         {
-          "title": "科创板今日大宗交易成交7450.44万元",
-          "url": "http://finance.eastmoney.com/a/202607293825288984.html",
-          "time": "2026-07-29",
+          "title": "周末要闻汇总：北京购房政策调整，宇树科技10日开启IPO申购",
+          "url": "http://finance.eastmoney.com/a/202608093835917240.html",
+          "time": "2026-08-09",
+          "source": "财联社"
+        },
+        {
+          "title": "寒武纪688256.SH)：2026年中报净利润为23.11亿元",
+          "url": "http://finance.eastmoney.com/a/202608083835805122.html",
+          "time": "2026-08-08",
+          "source": "界面新闻"
+        },
+        {
+          "title": "机构风向标 | 寒武纪6882562026年二季度已披露持股减少机构超200家",
+          "url": "http://finance.eastmoney.com/a/202608083835799492.html",
+          "time": "2026-08-08",
+          "source": "界面新闻"
+        },
+        {
+          "title": "寒武纪(688256.SH)：2026年中报净利润为23.11亿元",
+          "url": "http://finance.eastmoney.com/a/202608083835805122.html",
+          "time": "2026-08-08",
+          "source": "界面新闻"
+        },
+        {
+          "title": "机构风向标 | 寒武纪(688256)2026年二季度已披露持股减少机构超200家",
+          "url": "http://finance.eastmoney.com/a/202608083835799492.html",
+          "time": "2026-08-08",
+          "source": "界面新闻"
+        },
+        {
+          "title": "“牛散”章建平退出寒武纪前十大股东 去年持股数仅次于董事长 或已套现走人",
+          "url": "http://finance.eastmoney.com/a/202608083835819877.html",
+          "time": "2026-08-08",
+          "source": "红星资本局"
+        },
+        {
+          "title": "寒武纪半年报：翻倍增长是怎么跑出来的？",
+          "url": "http://finance.eastmoney.com/a/202608083835821358.html",
+          "time": "2026-08-08",
+          "source": "红星资本局"
+        },
+        {
+          "title": "寒武纪2026年上半年净利润达23.11亿元 同比增长122.61%",
+          "url": "http://finance.eastmoney.com/a/202608073835571484.html",
+          "time": "2026-08-07",
+          "source": "央广财经"
+        },
+        {
+          "title": "寒武纪：上半年净利润23.11亿元，同比增122.61%",
+          "url": "http://finance.eastmoney.com/a/202608073835386592.html",
+          "time": "2026-08-07",
           "source": "证券时报网"
         },
         {
-          "title": "32股特大单净流入资金超2亿元",
-          "url": "http://finance.eastmoney.com/a/202607293825298750.html",
-          "time": "2026-07-29",
+          "title": "寒武纪：2026年半年度净利润同比增长122.61%",
+          "url": "http://finance.eastmoney.com/a/202608073835385851.html",
+          "time": "2026-08-07",
+          "source": "财联社"
+        },
+        {
+          "title": "寒武纪上半年净利23.11亿元，同比增长122.61%",
+          "url": "http://finance.eastmoney.com/a/202608073835425518.html",
+          "time": "2026-08-07",
+          "source": "北京商报"
+        },
+        {
+          "title": "寒武纪：上半年净利润23.11亿元，同比增长122%",
+          "url": "http://finance.eastmoney.com/a/202608073835432289.html",
+          "time": "2026-08-07",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "张炜第二季度增持寒武纪 持股市值或超89亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835412557.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
+        {
+          "title": "寒武纪上半年营收净利翻倍，净利润23亿元，同比增123%",
+          "url": "http://finance.eastmoney.com/a/202608073835427867.html",
+          "time": "2026-08-07",
+          "source": "时代周报"
+        },
+        {
+          "title": "寒武纪：上半年净利同比增长122%",
+          "url": "http://finance.eastmoney.com/a/202608073835418662.html",
+          "time": "2026-08-07",
+          "source": "广州日报新花城"
+        },
+        {
+          "title": "寒武纪：上半年净利润23.11亿元 同比增长123%",
+          "url": "http://finance.eastmoney.com/a/202608073835390637.html",
+          "time": "2026-08-07",
+          "source": "科创板日报"
+        },
+        {
+          "title": "寒武纪上半年归母净利润23.1亿元，同比增长122.6%",
+          "url": "http://finance.eastmoney.com/a/202608073835411467.html",
+          "time": "2026-08-07",
+          "source": "财中社"
+        },
+        {
+          "title": "122.61%！寒武纪，最新发布",
+          "url": "http://finance.eastmoney.com/a/202608073835440293.html",
+          "time": "2026-08-07",
+          "source": "券商中国"
+        },
+        {
+          "title": "寒武纪上半年营收净利润双双翻倍，“牛散”章建平退出前十大股东",
+          "url": "http://finance.eastmoney.com/a/202608073835492978.html",
+          "time": "2026-08-07",
+          "source": "第一财经"
+        },
+        {
+          "title": "寒武纪上半年营收翻番，净利润23亿元增长1.2倍",
+          "url": "http://finance.eastmoney.com/a/202608073835542082.html",
+          "time": "2026-08-07",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "8月7日科创板主力资金净流入104.35亿元",
+          "url": "http://finance.eastmoney.com/a/202608073835259753.html",
+          "time": "2026-08-07",
           "source": "证券时报网"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-11",
       "initialized": true,
       "empty": false
     },
     "689009.SH": {
       "counts": {
-        "d7": 5,
-        "d30": 18,
-        "d90": 84,
+        "d7": 11,
+        "d30": 22,
+        "d90": 87,
         "d365": 100
       },
       "trend": "down",
       "items": [
+        {
+          "title": "九号公司披露2026年半年报 上半年归母净利润同比下滑18.79%",
+          "url": "http://finance.eastmoney.com/a/202608103836806076.html",
+          "time": "2026-08-10",
+          "source": "央广财经"
+        },
+        {
+          "title": "九号公司：2026年半年度净利润同比下降18.79%",
+          "url": "http://finance.eastmoney.com/a/202608103836733326.html",
+          "time": "2026-08-10",
+          "source": "财联社"
+        },
+        {
+          "title": "九号公司上半年智能电动两轮车销量284.4万台，大涨19%！",
+          "url": "http://finance.eastmoney.com/a/202608103836802385.html",
+          "time": "2026-08-10",
+          "source": "时代周报"
+        },
+        {
+          "title": "多家两轮车企发布半年报 九号公司上半年两轮车销量同比增长19%",
+          "url": "http://finance.eastmoney.com/a/202608103836976977.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "九号公司上半年营收143.6亿元，同比增22%",
+          "url": "http://finance.eastmoney.com/a/202608103836941848.html",
+          "time": "2026-08-10",
+          "source": "经济参考网"
+        },
+        {
+          "title": "英伟达概念下跌0.68%，13股主力资金净流出超亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836629591.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "九号公司：2026年上半年净利润10.08亿元",
+          "url": "http://finance.eastmoney.com/a/202608103836971565.html",
+          "time": "2026-08-10",
+          "source": "中国证券报·中证网"
+        },
+        {
+          "title": "股东户数降幅榜：14股最新股东户数降逾一成",
+          "url": "http://finance.eastmoney.com/a/202608103836700418.html",
+          "time": "2026-08-10",
+          "source": "证券时报网"
+        },
+        {
+          "title": "0.0181%！人形机器人龙头公布网上发行最终中签率|盘后公告集锦",
+          "url": "http://finance.eastmoney.com/a/202608103836829870.html",
+          "time": "2026-08-10",
+          "source": "财联社"
+        },
+        {
+          "title": "8月10日晚间沪深上市公司重大事项公告最新快递",
+          "url": "http://finance.eastmoney.com/a/202608103836804547.html",
+          "time": "2026-08-10",
+          "source": "东方财富Choice数据"
+        },
+        {
+          "title": "筹码新动向：184股筹码趋向集中",
+          "url": "http://finance.eastmoney.com/a/202608073835262972.html",
+          "time": "2026-08-07",
+          "source": "证券时报网"
+        },
         {
           "title": "科创板股融资融券余额每日变动（8月3日）",
           "url": "http://finance.eastmoney.com/a/202608043830659781.html",
@@ -12301,75 +12367,397 @@ const NEWS_COUNT = {
           "url": "http://finance.eastmoney.com/a/202607063794879121.html",
           "time": "2026-07-06",
           "source": "证券时报网"
-        },
+        }
+      ],
+      "fetchedAt": "2026-08-11",
+      "initialized": true,
+      "empty": false
+    },
+    "600519": {
+      "counts": {
+        "d7": 50,
+        "d30": 95,
+        "d90": 101,
+        "d365": 101
+      },
+      "trend": "up",
+      "items": [
         {
-          "title": "近日海外机构调研股名单",
-          "url": "http://finance.eastmoney.com/a/202607063795177414.html",
-          "time": "2026-07-06",
+          "title": "48股今日获机构买入评级 15股上涨空间超20%",
+          "url": "http://finance.eastmoney.com/a/202608183844652178.html",
+          "time": "2026-08-18",
           "source": "证券时报网"
         },
         {
-          "title": "百亿私募6月调研路线图：电子行业独占三成，这些个股被关注",
-          "url": "http://finance.eastmoney.com/a/202607033793886169.html",
-          "time": "2026-07-04",
+          "title": "54股受融资客青睐，净买入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608183844104732.html",
+          "time": "2026-08-18",
+          "source": "证券时报网"
+        },
+        {
+          "title": "海量财经丨茅台股价失守1300元：利润十年首降，一场“拆墙”正在付出代价",
+          "url": "http://finance.eastmoney.com/a/202608183843876866.html",
+          "time": "2026-08-18",
+          "source": "海报新闻"
+        },
+        {
+          "title": "33股今日获机构买入评级",
+          "url": "http://finance.eastmoney.com/a/202608173843305991.html",
+          "time": "2026-08-17",
+          "source": "证券时报网"
+        },
+        {
+          "title": "白酒概念盘中走弱，机构：行业整体进入筑底期 | 异动情报",
+          "url": "http://finance.eastmoney.com/a/202608173842921753.html",
+          "time": "2026-08-17",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "减持白酒股，不等于看空白酒",
+          "url": "http://finance.eastmoney.com/a/202608173842891441.html",
+          "time": "2026-08-17",
+          "source": "中国经营报"
+        },
+        {
+          "title": "“股王”罕见失速！贵州茅台股价失守1300元",
+          "url": "http://finance.eastmoney.com/a/202608173843197856.html",
+          "time": "2026-08-17",
+          "source": "金融投资网"
+        },
+        {
+          "title": "万亿茅台，失守1300元整数关",
+          "url": "http://finance.eastmoney.com/a/202608173842923691.html",
+          "time": "2026-08-17",
+          "source": "华夏时报"
+        },
+        {
+          "title": "白酒股走跌，贵州茅台股价失守1300元关口",
+          "url": "http://finance.eastmoney.com/a/202608173843229559.html",
+          "time": "2026-08-17",
+          "source": "红星资本局"
+        },
+        {
+          "title": "长鑫科技，市值涨至约2.5个茅台",
+          "url": "http://finance.eastmoney.com/a/202608173843176860.html",
+          "time": "2026-08-17",
+          "source": "广州日报"
+        },
+        {
+          "title": "长鑫科技股价创新高，市值约等于2.5个茅台",
+          "url": "http://finance.eastmoney.com/a/202608173843115669.html",
+          "time": "2026-08-17",
+          "source": "第一财经"
+        },
+        {
+          "title": "食品饮料行业资金流出榜：贵州茅台等5股净流出资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608173843300129.html",
+          "time": "2026-08-17",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月17日特大单净流入512.03亿元",
+          "url": "http://finance.eastmoney.com/a/202608173843301569.html",
+          "time": "2026-08-17",
+          "source": "证券时报网"
+        },
+        {
+          "title": "A股高开高走，三大股指集体收涨：半导体、算力硬件产业链爆发",
+          "url": "http://finance.eastmoney.com/a/202608173843124392.html",
+          "time": "2026-08-17",
           "source": "澎湃新闻"
         },
         {
-          "title": "近日海外机构调研股名单",
-          "url": "http://finance.eastmoney.com/a/202607033793601461.html",
-          "time": "2026-07-03",
-          "source": "证券时报网"
+          "title": "上半年净利下滑1.95% 贵州茅台护城河打开了一缺口",
+          "url": "http://finance.eastmoney.com/a/202608173842622798.html",
+          "time": "2026-08-17",
+          "source": "国际金融报"
         },
         {
-          "title": "203家公司获机构调研（附名单）",
-          "url": "http://finance.eastmoney.com/a/202607033792861743.html",
-          "time": "2026-07-03",
-          "source": "证券时报网"
-        },
-        {
-          "title": "57家公司获海外机构调研",
-          "url": "http://finance.eastmoney.com/a/202607023792001514.html",
-          "time": "2026-07-02",
-          "source": "证券时报网"
-        },
-        {
-          "title": "197家公司获机构调研（附名单）",
-          "url": "http://finance.eastmoney.com/a/202607023791113588.html",
-          "time": "2026-07-02",
-          "source": "证券时报网"
-        },
-        {
-          "title": "近日海外机构调研股名单",
-          "url": "http://finance.eastmoney.com/a/202607013790243675.html",
-          "time": "2026-07-01",
-          "source": "证券时报网"
-        },
-        {
-          "title": "192家公司获机构调研（附名单）",
-          "url": "http://finance.eastmoney.com/a/202607013789087828.html",
-          "time": "2026-07-01",
-          "source": "证券时报网"
-        },
-        {
-          "title": "九号公司回应投资者：不参与两轮车低价竞争；对东南亚等海外市场持审慎态度",
-          "url": "http://finance.eastmoney.com/a/202606303788549648.html",
-          "time": "2026-06-30",
-          "source": "每日经济新闻"
-        },
-        {
-          "title": "九号公司首次回购40万份存托凭证，金额1499万元",
-          "url": "http://finance.eastmoney.com/a/202606293786679957.html",
-          "time": "2026-06-29",
+          "title": "贵州茅台交出上市最差半年报，20余家机构仍联手力挺",
+          "url": "http://finance.eastmoney.com/a/202608173843157676.html",
+          "time": "2026-08-17",
           "source": "财中社"
         },
         {
-          "title": "6月28日券商研报对A股公司盈利预测一览：下调4家，上调2家",
-          "url": "http://finance.eastmoney.com/a/202606293786849430.html",
-          "time": "2026-06-29",
-          "source": "每日经济新闻"
+          "title": "偏爱科技、有色！40万亿险资二季度权益加仓4897亿，中国人寿增持鹏鼎控股、神火股份",
+          "url": "http://finance.eastmoney.com/a/202608173843477481.html",
+          "time": "2026-08-17",
+          "source": "时代财经"
+        },
+        {
+          "title": "涨价也顶不住了！茅台半年报“爆冷” 利润罕见下跌",
+          "url": "http://finance.eastmoney.com/a/202608163842473519.html",
+          "time": "2026-08-16",
+          "source": "国际金融报"
+        },
+        {
+          "title": "周末要闻汇总：英伟达缩减对OpenAI数据中心项目担保计划；全国首个算力“Token贷”落地",
+          "url": "http://finance.eastmoney.com/a/202608163842515597.html",
+          "time": "2026-08-16",
+          "source": "财联社"
+        },
+        {
+          "title": "贵州茅台600519.SH)：2026年中报净利润为445.17亿元、同比较去年同期下降1.95%",
+          "url": "http://finance.eastmoney.com/a/202608153842377958.html",
+          "time": "2026-08-15",
+          "source": "界面新闻"
+        },
+        {
+          "title": "贵州茅台(600519.SH)：2026年中报净利润为445.17亿元、同比较去年同期下降1.95%",
+          "url": "http://finance.eastmoney.com/a/202608153842377958.html",
+          "time": "2026-08-15",
+          "source": "界面新闻"
+        },
+        {
+          "title": "贵州茅台前十大股东有变：中央汇金、证金公司退出，中国人寿加仓",
+          "url": "http://finance.eastmoney.com/a/202608153842398611.html",
+          "time": "2026-08-15",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "茅台半年报：营收微增净利首降，“i茅台”挑起近半壁江山",
+          "url": "http://finance.eastmoney.com/a/202608153842394529.html",
+          "time": "2026-08-15",
+          "source": "海报新闻"
+        },
+        {
+          "title": "922.78亿元！贵州茅台半年报出炉",
+          "url": "http://finance.eastmoney.com/a/202608153842383322.html",
+          "time": "2026-08-15",
+          "source": "经济参考网"
+        },
+        {
+          "title": "上半年净赚445亿，茅台市场化动刀半年：i茅台收入涨270%，国内经销商减少266家",
+          "url": "http://finance.eastmoney.com/a/202608153842115237.html",
+          "time": "2026-08-15",
+          "source": "时代财经"
+        },
+        {
+          "title": "特朗普称“很快将宣布霍尔木兹海峡为美国领土”；国内汽、柴油价格下调｜21早新闻",
+          "url": "http://finance.eastmoney.com/a/202608153842164545.html",
+          "time": "2026-08-15",
+          "source": "21世纪经济报道"
+        },
+        {
+          "title": "茅台上半年营收907亿:i茅台贡献超4成，巨额现金或推动下一步回购",
+          "url": "http://finance.eastmoney.com/a/202608153842426010.html",
+          "time": "2026-08-15",
+          "source": "蓝鲸财经"
+        },
+        {
+          "title": "贵州茅台上半年净利下滑1.95% 中央汇金、证金公司退出其前十大股东",
+          "url": "http://finance.eastmoney.com/a/202608153842242593.html",
+          "time": "2026-08-15",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "贵州茅台上半年净利下滑1.95%，i茅台收入超400亿元贡献四成营收",
+          "url": "http://finance.eastmoney.com/a/202608153842162531.html",
+          "time": "2026-08-15",
+          "source": "澎湃新闻"
+        },
+        {
+          "title": "茅台的“减速带”",
+          "url": "http://finance.eastmoney.com/a/202608153842442169.html",
+          "time": "2026-08-15",
+          "source": "红星资本局"
         }
       ],
-      "fetchedAt": "2026-08-05",
+      "fetchedAt": "2026-08-19",
+      "initialized": true,
+      "empty": false
+    },
+    "600522.SH": {
+      "counts": {
+        "d7": 11,
+        "d30": 60,
+        "d90": 100,
+        "d365": 100
+      },
+      "trend": "up",
+      "items": [
+        {
+          "title": "8月25日20只股盘后交易额超500万元",
+          "url": "http://finance.eastmoney.com/a/202608253852908519.html",
+          "time": "2026-08-25",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月25日特大单净流入139.38亿元",
+          "url": "http://finance.eastmoney.com/a/202608253852896343.html",
+          "time": "2026-08-25",
+          "source": "证券时报网"
+        },
+        {
+          "title": "两融余额四连降 51股仍获杠杆资金大幅加仓",
+          "url": "http://finance.eastmoney.com/a/202608253852501533.html",
+          "time": "2026-08-25",
+          "source": "证券时报网"
+        },
+        {
+          "title": "134.28亿元资金今日流出通信股",
+          "url": "http://finance.eastmoney.com/a/202608243851133359.html",
+          "time": "2026-08-24",
+          "source": "证券时报网"
+        },
+        {
+          "title": "两融余额三连降 52股仍获杠杆资金大幅加仓",
+          "url": "http://finance.eastmoney.com/a/202608243850513911.html",
+          "time": "2026-08-24",
+          "source": "证券时报网"
+        },
+        {
+          "title": "优刻得：罗瑞华获聘副总裁，曾任天能股份董事长助理",
+          "url": "http://finance.eastmoney.com/a/202608213849522121.html",
+          "time": "2026-08-21",
+          "source": "财中社"
+        },
+        {
+          "title": "8月21日31只股盘后交易额超500万元",
+          "url": "http://finance.eastmoney.com/a/202608213849282345.html",
+          "time": "2026-08-21",
+          "source": "证券时报网"
+        },
+        {
+          "title": "铜缆高速连接概念涨1.62%，主力资金净流入27股",
+          "url": "http://finance.eastmoney.com/a/202608213849302671.html",
+          "time": "2026-08-21",
+          "source": "证券时报网"
+        },
+        {
+          "title": "通信行业今日净流入资金83.05亿元，中际旭创等16股净流入资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608213849314293.html",
+          "time": "2026-08-21",
+          "source": "证券时报网"
+        },
+        {
+          "title": "通信行业8月20日资金流向日报",
+          "url": "http://finance.eastmoney.com/a/202608203847890592.html",
+          "time": "2026-08-20",
+          "source": "证券时报网"
+        },
+        {
+          "title": "8月19日11只股盘后交易额超千万元",
+          "url": "http://finance.eastmoney.com/a/202608193846305556.html",
+          "time": "2026-08-19",
+          "source": "证券时报网"
+        },
+        {
+          "title": "通信行业今日跌1.38%，主力资金净流出116.93亿元",
+          "url": "http://finance.eastmoney.com/a/202608183844642626.html",
+          "time": "2026-08-18",
+          "source": "证券时报网"
+        },
+        {
+          "title": "54股受融资客青睐，净买入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608183844104732.html",
+          "time": "2026-08-18",
+          "source": "证券时报网"
+        },
+        {
+          "title": "5万亿投资开闸 新型电网产业链机会何在？ | 拆解“六张网”",
+          "url": "http://finance.eastmoney.com/a/202608183843874536.html",
+          "time": "2026-08-18",
+          "source": "界面新闻"
+        },
+        {
+          "title": "8月17日3868只股发生盘后交易，长鑫科技、京东方A、长电科技等盘后交易额居前",
+          "url": "http://finance.eastmoney.com/a/202608173843183938.html",
+          "time": "2026-08-17",
+          "source": "证券时报网"
+        },
+        {
+          "title": "28股获融资客大手笔净买入",
+          "url": "http://finance.eastmoney.com/a/202608173842638864.html",
+          "time": "2026-08-17",
+          "source": "证券时报网"
+        },
+        {
+          "title": "通信行业今日净流入资金54.27亿元，中际旭创等16股净流入资金超亿元",
+          "url": "http://finance.eastmoney.com/a/202608173843299725.html",
+          "time": "2026-08-17",
+          "source": "证券时报网"
+        },
+        {
+          "title": "共封装光学(CPO)概念上涨4.22%，42股主力资金净流入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608173843304920.html",
+          "time": "2026-08-17",
+          "source": "证券时报网"
+        },
+        {
+          "title": "8月14日盘后固定价格交易额11.96亿元",
+          "url": "http://finance.eastmoney.com/a/202608143841770266.html",
+          "time": "2026-08-14",
+          "source": "证券时报网"
+        },
+        {
+          "title": "铜缆高速连接概念涨2.33%，主力资金净流入25股",
+          "url": "http://finance.eastmoney.com/a/202608143841768535.html",
+          "time": "2026-08-14",
+          "source": "证券时报网"
+        },
+        {
+          "title": "PET铜箔概念上涨2.24%，5股主力资金净流入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608143841765769.html",
+          "time": "2026-08-14",
+          "source": "证券时报网"
+        },
+        {
+          "title": "通信行业8月14日资金流向日报",
+          "url": "http://finance.eastmoney.com/a/202608143841769561.html",
+          "time": "2026-08-14",
+          "source": "证券时报网"
+        },
+        {
+          "title": "主力动向：8月14日特大单净流入60.76亿元",
+          "url": "http://finance.eastmoney.com/a/202608143841827731.html",
+          "time": "2026-08-14",
+          "source": "证券时报网"
+        },
+        {
+          "title": "光纤概念上涨2.45%，18股主力资金净流入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608143841766743.html",
+          "time": "2026-08-14",
+          "source": "证券时报网"
+        },
+        {
+          "title": "共封装光学(CPO)概念上涨2.95%，35股主力资金净流入超亿元",
+          "url": "http://finance.eastmoney.com/a/202608143841767233.html",
+          "time": "2026-08-14",
+          "source": "证券时报网"
+        },
+        {
+          "title": "8月12日盘后固定价格交易额11.93亿元",
+          "url": "http://finance.eastmoney.com/a/202608123839235265.html",
+          "time": "2026-08-12",
+          "source": "证券时报网"
+        },
+        {
+          "title": "铜缆高速连接概念涨2.45%，主力资金净流入26股",
+          "url": "http://finance.eastmoney.com/a/202608123839222384.html",
+          "time": "2026-08-12",
+          "source": "证券时报网"
+        },
+        {
+          "title": "通信行业资金流入榜：中际旭创、永鼎股份等净流入资金居前",
+          "url": "http://finance.eastmoney.com/a/202608123839220858.html",
+          "time": "2026-08-12",
+          "source": "证券时报网"
+        },
+        {
+          "title": "光纤概念涨3.29%，主力资金净流入71股",
+          "url": "http://finance.eastmoney.com/a/202608123839218923.html",
+          "time": "2026-08-12",
+          "source": "证券时报网"
+        },
+        {
+          "title": "共封装光学(CPO)概念涨2.98%，主力资金净流入这些股",
+          "url": "http://finance.eastmoney.com/a/202608123839217230.html",
+          "time": "2026-08-12",
+          "source": "证券时报网"
+        }
+      ],
+      "fetchedAt": "2026-08-25",
       "initialized": true,
       "empty": false
     }

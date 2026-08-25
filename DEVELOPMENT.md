@@ -1506,7 +1506,7 @@ for f in $HX_SRC; do grep -qE "placeholder-empty|>暂无|无数据|待接入" "$
 
 ### 四、必须遵守的工程约束
 
-- **纯 vanilla**：不引入模块系统 / 框架 / 打包；新增函数一律 `function xxx(){}` 全局声明。
+- **纯 vanilla（仅限 `js/*.js` 全局脚本）**：不引入模块系统 / 框架 / 打包；新增函数一律 `function xxx(){}` 全局声明。`src/`、`server/`、`py-backend/` 等新构建路径按各自技术栈（Vite/React/TS）组织，不受此条约束。
 - **显式探针**：全局 `const` 不挂 `window`，跨文件访问一律 `typeof XXX !== 'undefined'`，禁止 `window['XXX']` 动态查表。
 - **惰性构建**：L0 绝不在脚本加载时预热 facts，`hxFacts` 首次调用才组装（否则读不到后加载的数据源）。
 - **降级不白屏**：所有地基 API 调用前置 `typeof` 探针 + `try/catch`，地基缺席时回退旧渲染。

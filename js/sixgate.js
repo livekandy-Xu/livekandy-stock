@@ -290,6 +290,7 @@ function renderSixGateOverview(targetId) {
     </div>
     <div class="sg-ov-summary">${summary}</div>
     <div class="note">综合建议由六关程序化打分汇总；🟢不代表买入建议，请结合能力圈与一手财报独立判断。点击公司名查看个股六关详情。</div>
+    <div class="src-note">数据来源：六关财务比率（ROE / 毛利率 / 净利率 / 资产负债率 / 经营现金流÷净利润 / 资本开支÷营收 / 净利增速）取自个股六关快照（<code>s.sixgate</code>，年报期 <code>fetched_period</code>），由 <code>fetch_financials.py</code> 抓取新浪单季利润表 + 东财现金流推算；ROE 同时取 <code>ROE_HISTORY</code>（东方财富年报）。价格为实时行情快照。属静态快照，刷新见个股详情「基本面·🔄 刷新财报类数据」。</div>
   `;
 }
 
